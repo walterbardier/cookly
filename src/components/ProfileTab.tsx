@@ -247,7 +247,7 @@ export default function ProfileTab() {
         }}
         className="sticky top-0 z-30 select-none bg-[#F2F2F7]/85 pb-7 pt-[calc(env(safe-area-inset-top,44px)+12px)] backdrop-blur-[20px] backdrop-saturate-[180%]"
       >
-        <div className="flex items-center justify-between px-5 pb-3 pt-3">
+        <div className="flex items-center justify-between px-5 pb-3 pt-1">
           <motion.h1
             animate={{ color: isScrolled ? "#FF6B35" : "#18181B" }}
             transition={{ duration: 0.25, ease: iosEase }}

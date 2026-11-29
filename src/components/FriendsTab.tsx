@@ -36,13 +36,10 @@ export default function FriendsTab() {
   const [following, setFollowing] = useState<string[]>([]);
   const [commentsCounts, setCommentsCounts] = useState<Record<string, number>>({});
 
-  // Referencias y estados para el scroll horizontal y arrastre de la barra
+  // Referencias y estados para el carrusel horizontal y sus flechas de navegación
   const scrollRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [thumbWidth, setThumbWidth] = useState(30);
-  const [thumbLeft, setThumbLeft] = useState(0);
-
-  const isThumbDragging = useRef(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   const { initializeLikes, getLikes, isLiked, toggleLike } = useLikes();
 
@@ -52,59 +49,36 @@ export default function FriendsTab() {
 
   useEffect(() => {
     const handleWindowScroll = () => {
-      setIsScrolled(window.scrollY > 18);
+      setIsScrolled(window.scrollY > 16);
     };
 
     window.addEventListener('scroll', handleWindowScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', handleWindowScroll);
-      window.removeEventListener('mousemove', handleWindowMouseMove);
-      window.removeEventListener('mouseup', handleWindowMouseUp);
     };
   }, []);
 
-  // Actualizar la posición de la barra de desplazamiento horizontal
-  const handleScroll = () => {
-    if (scrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-      const maxScroll = scrollWidth - clientWidth;
-      if (maxScroll > 0) {
-        const ratio = clientWidth / scrollWidth;
-        const width = Math.max(ratio * 100, 20);
-        setThumbWidth(width);
-        const progress = scrollLeft / maxScroll;
-        setThumbLeft(progress * (100 - width));
-      }
-    }
+  const updateScrollButtons = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 4);
   };
 
-  // Funciones para hacer "Click and Hold" y arrastrar la barra horizontal suavemente
-  const handleTrackMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    isThumbDragging.current = true;
-    updateScrollFromMouseX(e.clientX);
+  useEffect(() => {
+    updateScrollButtons();
+    window.addEventListener('resize', updateScrollButtons, { passive: true });
+    return () => window.removeEventListener('resize', updateScrollButtons);
+  }, [users.length]);
 
-    window.addEventListener('mousemove', handleWindowMouseMove);
-    window.addEventListener('mouseup', handleWindowMouseUp);
-  };
-
-  const handleWindowMouseMove = (e: MouseEvent) => {
-    if (!isThumbDragging.current) return;
-    updateScrollFromMouseX(e.clientX);
-  };
-
-  const handleWindowMouseUp = () => {
-    isThumbDragging.current = false;
-    window.removeEventListener('mousemove', handleWindowMouseMove);
-    window.removeEventListener('mouseup', handleWindowMouseUp);
-  };
-
-  const updateScrollFromMouseX = (clientX: number) => {
-    if (!trackRef.current || !scrollRef.current) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    const clickX = clientX - rect.left;
-    const percentage = Math.max(0, Math.min(1, clickX / rect.width));
-    const maxScroll = scrollRef.current.scrollWidth - scrollRef.current.clientWidth;
-    scrollRef.current.scrollLeft = percentage * maxScroll;
+  const scrollSuggestionsBy = (direction: 'left' | 'right') => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const step = Math.max(180, Math.round(el.clientWidth * 0.72));
+    el.scrollBy({
+      left: direction === 'left' ? -step : step,
+      behavior: 'smooth',
+    });
   };
 
   async function loadCommentsCounts(recipeIds: string[]) {
@@ -194,6 +168,7 @@ export default function FriendsTab() {
       .eq('follower_id', user.id);
 
     setFollowing(follows?.map((f) => f.following_id) ?? []);
+    requestAnimationFrame(updateScrollButtons);
   }
 
   async function toggleFollow(id: string) {
@@ -269,43 +244,43 @@ export default function FriendsTab() {
   );
 
   return (
-    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[100px]">
-      {/* Header fijo con degradé de desvanecimiento (100% arriba -> 0% abajo) */}
+    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[112px]">
+      {/* Header fijo iOS 26 con degradé suave y glassmorphism */}
       <header
         style={{
           WebkitMaskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 64%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)',
           maskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 64%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 mt-4 select-none bg-[#F2F2F7]/85 pb-7 pt-[calc(env(safe-area-inset-top,44px)+14px)] backdrop-blur-[20px] backdrop-saturate-[180%]"
+        className="sticky top-0 z-30 select-none bg-[#F2F2F7]/85 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%]"
       >
-        <div className="flex items-end justify-between px-5 pt-3.5">
+        <div className="flex items-center justify-between px-5">
           <motion.h1
-            animate={{ color: isScrolled ? '#FF6B35' : '#18181B' }}
+            animate={{ color: isScrolled ? '#FF6B35' : '#1C1C1E' }}
             transition={{ duration: 0.25, ease: iosEase }}
-            className="m-0 select-none text-3xl font-extrabold tracking-[-0.5px]"
+            className="m-0 select-none text-[30px] font-black leading-[1.12] tracking-[-0.6px]"
           >
             {t.title}
           </motion.h1>
 
-          {/* Botón redondo arriba a la derecha para agregar usuario */}
+          {/* Botón circular superior derecho para agregar/buscar usuario */}
           <motion.button
             type="button"
             aria-label="Add user"
-            whileHover={{ scale: 1.05, y: -1 }}
+            whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 460, damping: 28 }}
             onClick={() => setShowAddFriendModal(true)}
-            className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border-none bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-shadow duration-200 hover:shadow-[0_6px_16px_rgba(0,0,0,0.09)]"
+            className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow duration-200 hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
           >
             <svg
               width="18"
               height="18"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#1C1C1E"
-              strokeWidth="2.2"
+              stroke="currentColor"
+              strokeWidth="2.3"
               strokeLinecap="round"
             >
               <line x1="12" y1="5" x2="12" y2="19" />
@@ -315,122 +290,175 @@ export default function FriendsTab() {
         </div>
       </header>
 
-      <div className="select-none py-4">
-        {/* Suggestions */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.34, ease: iosEase }}
+        className="select-none pt-1"
+      >
+        {/* Personas que quizá conozcas + flechas izquierda y derecha en la misma fila */}
         {suggestions.length > 0 && (
           <section className="mb-6">
-            <div className="mb-2 px-5">
-              <h2 className="m-0 text-[18px] font-extrabold tracking-[-0.3px] text-[#1C1C1E]">
+            <div className="mb-2 flex items-center justify-between gap-2 px-5">
+              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
                 {t.suggestions}
               </h2>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                <motion.button
+                  type="button"
+                  aria-label="Previous profiles"
+                  disabled={!canScrollLeft}
+                  whileTap={canScrollLeft ? { scale: 0.9 } : undefined}
+                  onClick={() => scrollSuggestionsBy('left')}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.04] bg-white text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
+                    canScrollLeft
+                      ? 'cursor-pointer opacity-100 hover:bg-[#FAFAFC] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
+                      : 'cursor-default opacity-35 shadow-none'
+                  }`}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="15 18 9 12 15 6" />
+                  </svg>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  aria-label="Next profiles"
+                  disabled={!canScrollRight}
+                  whileTap={canScrollRight ? { scale: 0.9 } : undefined}
+                  onClick={() => scrollSuggestionsBy('right')}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.04] bg-white text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
+                    canScrollRight
+                      ? 'cursor-pointer opacity-100 hover:bg-[#FAFAFC] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
+                      : 'cursor-default opacity-35 shadow-none'
+                  }`}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                </motion.button>
+              </div>
             </div>
 
             <div
               ref={scrollRef}
-              onScroll={handleScroll}
-              className="flex gap-3 overflow-x-auto px-5 py-2.5 [scrollbar-width:none]"
+              onScroll={updateScrollButtons}
+              className="flex snap-x snap-mandatory scroll-pl-5 gap-3 overflow-x-auto pt-1 pb-5 [scrollbar-width:none]"
             >
-              {suggestions.map((u, index) => (
-                <motion.div
-                  key={u.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.28,
-                    ease: iosEase,
-                    delay: Math.min(index * 0.04, 0.2),
-                  }}
-                  whileHover={{ y: -2, scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => setSelectedUserId(u.id)}
-                  className="flex w-40 shrink-0 cursor-pointer select-none flex-col items-center rounded-3xl bg-white p-4 text-center shadow-[0_2px_8px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_10px_22px_rgba(0,0,0,0.08)]"
-                >
-                  {u.avatar ? (
-                    <img
-                      src={u.avatar}
-                      alt={u.name}
-                      draggable={false}
-                      onContextMenu={(e) => e.preventDefault()}
-                      className="pointer-events-none mb-2 h-14 w-14 select-none rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-[#E5E5EA]">
-                      <svg
-                        width="26"
-                        height="26"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#8E8E93"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                        <circle cx="12" cy="7" r="4" />
-                      </svg>
-                    </div>
-                  )}
+              {/* Espaciador izquierdo de 20px para alinear con el resto de la pantalla */}
+              <div aria-hidden="true" className="w-5 shrink-0" />
 
-                  <p className="m-0 mb-0.5 text-[13px] font-extrabold text-[#1C1C1E]">
-                    {u.name}
-                  </p>
+              {suggestions.map((u, index) => {
+                const isFollowingUser = following.includes(u.id);
 
-                  <p className="m-0 mb-1 text-[11px] font-semibold text-[#AEAEB2]">
-                    @{u.username}
-                  </p>
-
-                  <p className="m-0 mb-3 text-[11px] text-[#636366]">
-                    {u.recipesCount} {t.recipes}
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleFollow(u.id);
+                return (
+                  <motion.div
+                    key={u.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.28,
+                      ease: iosEase,
+                      delay: Math.min(index * 0.04, 0.2),
                     }}
-                    className={`w-full cursor-pointer select-none rounded-full border-none py-2 text-xs font-extrabold transition-all duration-200 ease-out active:scale-95 ${
-                      following.includes(u.id)
-                        ? 'bg-[#F2F2F7] text-[#636366] shadow-none hover:bg-[#E5E5EA]'
-                        : 'bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_12px_rgba(255,107,53,0.35)] hover:scale-[1.03] hover:shadow-[0_8px_20px_rgba(255,107,53,0.45)]'
-                    }`}
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => setSelectedUserId(u.id)}
+                    className="flex w-[166px] shrink-0 snap-start cursor-pointer select-none flex-col items-center rounded-[26px] border border-black/[0.04] bg-white p-4 text-center shadow-[0_6px_20px_rgba(0,0,0,0.045)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
                   >
-                    {following.includes(u.id) ? t.following : t.follow}
-                  </button>
-                </motion.div>
-              ))}
-            </div>
+                    {u.avatar ? (
+                      <img
+                        src={u.avatar}
+                        alt={u.name}
+                        draggable={false}
+                        onContextMenu={(e) => e.preventDefault()}
+                        className="pointer-events-none mb-2.5 h-14 w-14 select-none rounded-full object-cover ring-2 ring-[#F2F2F7]"
+                      />
+                    ) : (
+                      <div className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full bg-[#F2F2F7]">
+                        <svg
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="#8E8E93"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                          <circle cx="12" cy="7" r="4" />
+                        </svg>
+                      </div>
+                    )}
 
-            {/* Barra de desplazamiento horizontal */}
-            <div className="mt-2 px-5">
-              <div
-                ref={trackRef}
-                onMouseDown={handleTrackMouseDown}
-                className="relative h-1.5 w-full cursor-grab select-none overflow-hidden rounded-[3px] bg-[#E5E5EA] active:cursor-grabbing"
-              >
-                <div
-                  style={{
-                    width: `${thumbWidth}%`,
-                    left: `${thumbLeft}%`,
-                  }}
-                  className="absolute top-0 h-full cursor-grab rounded-[3px] bg-[#FF6B35] active:cursor-grabbing"
-                />
-              </div>
+                    <p className="m-0 mb-0.5 line-clamp-1 text-[13.5px] font-extrabold text-[#1C1C1E]">
+                      {u.name}
+                    </p>
+
+                    <p className="m-0 mb-1 line-clamp-1 text-[11px] font-bold text-[#8E8E93]">
+                      @{u.username}
+                    </p>
+
+                    <p className="m-0 mb-3.5 text-[11px] font-semibold text-[#AEAEB2]">
+                      {u.recipesCount} {t.recipes}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFollow(u.id);
+                      }}
+                      className={`w-full cursor-pointer select-none rounded-full border-none py-2 text-xs font-extrabold transition-all duration-200 ease-out active:scale-95 ${
+                        isFollowingUser
+                          ? 'bg-[#F2F2F7] text-[#636366] hover:bg-[#E5E5EA]'
+                          : 'bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_14px_rgba(255,107,53,0.35)] hover:brightness-105'
+                      }`}
+                    >
+                      {isFollowingUser ? t.following : t.follow}
+                    </button>
+                  </motion.div>
+                );
+              })}
+
+              {/* Espaciador derecho de 20px para simetría al final del carrusel */}
+              <div aria-hidden="true" className="w-5 shrink-0" />
             </div>
           </section>
         )}
 
-        {/* Following feed */}
+        {/* Actividad de seguidos */}
         <section>
           <div className="mb-3 px-5">
-            <h2 className="m-0 text-[18px] font-extrabold tracking-[-0.3px] text-[#1C1C1E]">
+            <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
               {t.recentActivity}
             </h2>
           </div>
 
           {followingRecipes.length === 0 ? (
-            <div className="flex h-[220px] items-center justify-center px-10 text-center">
-              <p className="m-0 text-[15px] font-semibold leading-[1.4] text-[#8E8E93]">
+            <div className="mx-5 flex h-[210px] flex-col items-center justify-center rounded-[26px] border border-black/[0.04] bg-white px-8 text-center shadow-[0_4px_16px_rgba(0,0,0,0.03)]">
+              <span className="mb-2 text-3xl">✨</span>
+              <p className="m-0 text-sm font-bold leading-[1.45] text-[#8E8E93]">
                 {t.emptyActivity}
               </p>
             </div>
@@ -451,26 +479,26 @@ export default function FriendsTab() {
                       ease: iosEase,
                       delay: Math.min(index * 0.05, 0.2),
                     }}
-                    className="select-none overflow-hidden rounded-[24px] bg-white shadow-[0_2px_8px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_8px_22px_rgba(0,0,0,0.07)]"
+                    className="select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
                   >
                     {/* Post header */}
                     <div
                       onClick={() =>
                         recipe.author?.id && setSelectedUserId(recipe.author.id)
                       }
-                      className="flex cursor-pointer items-center justify-between px-4 pb-2.5 pt-3.5"
+                      className="flex cursor-pointer items-center justify-between gap-2 px-4 pb-2.5 pt-3.5"
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         {recipe.author?.avatar ? (
                           <img
                             src={recipe.author.avatar}
                             alt={recipe.author?.name}
                             draggable={false}
                             onContextMenu={(e) => e.preventDefault()}
-                            className="pointer-events-none h-[38px] w-[38px] select-none rounded-full object-cover"
+                            className="pointer-events-none h-[38px] w-[38px] shrink-0 select-none rounded-full object-cover ring-2 ring-[#F2F2F7]"
                           />
                         ) : (
-                          <div className="flex h-[38px] w-[38px] items-center justify-center rounded-full bg-[#E5E5EA]">
+                          <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[#F2F2F7]">
                             <svg
                               width="20"
                               height="20"
@@ -487,11 +515,11 @@ export default function FriendsTab() {
                           </div>
                         )}
 
-                        <div>
-                          <p className="m-0 text-sm font-extrabold text-[#1C1C1E]">
+                        <div className="min-w-0">
+                          <p className="m-0 truncate text-sm font-extrabold text-[#1C1C1E]">
                             {recipe.author?.name}
                           </p>
-                          <p className="m-0 text-[11px] font-semibold text-[#AEAEB2]">
+                          <p className="m-0 truncate text-[11px] font-bold text-[#8E8E93]">
                             @{recipe.author?.username}
                           </p>
                         </div>
@@ -504,10 +532,10 @@ export default function FriendsTab() {
                           e.stopPropagation();
                           toggleFollow(recipe.author?.id);
                         }}
-                        className={`cursor-pointer select-none rounded-[10px] border-none px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200 hover:-translate-y-0.5 ${
+                        className={`shrink-0 cursor-pointer select-none rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200 ${
                           isFollowingAuthor
-                            ? 'bg-[#F2F2F7] text-[#636366] shadow-none hover:bg-[#E5E5EA]'
-                            : 'bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_12px_rgba(255,107,53,0.35)]'
+                            ? 'bg-[#F2F2F7] text-[#636366] hover:bg-[#E5E5EA]'
+                            : 'bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_12px_rgba(255,107,53,0.35)]'
                         }`}
                       >
                         {isFollowingAuthor ? t.following : t.follow}
@@ -520,41 +548,42 @@ export default function FriendsTab() {
                       onClick={() => setOpenRecipe(recipe)}
                       className="block w-full cursor-pointer select-none border-none bg-transparent p-0"
                     >
-                      <div className="relative h-[200px] overflow-hidden bg-[#F2F2F7]">
+                      <div className="relative h-[206px] overflow-hidden bg-[#F2F2F7]">
                         <img
                           src={recipe.image}
                           alt={recipe.title}
                           draggable={false}
                           onContextMenu={(e) => e.preventDefault()}
-                          className="pointer-events-none h-full w-full select-none object-cover transition-transform duration-300 ease-out hover:scale-[1.02]"
+                          className="pointer-events-none h-full w-full select-none object-cover transition-transform duration-500 ease-out hover:scale-[1.02]"
                         />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
                         {category && (
                           <div
-                            style={{ backgroundColor: category.bgColor }}
-                            className="absolute bottom-2.5 left-3 flex items-center gap-1 rounded-[16px] px-2.5 py-1"
+                            style={{
+                              backgroundColor: category.bgColor,
+                              color: category.color,
+                            }}
+                            className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold shadow-xs backdrop-blur-md"
                           >
-                            <span className="text-xs">{category.emoji}</span>
-                            <span
-                              style={{ color: category.color }}
-                              className="text-[10px] font-bold"
-                            >
-                              {category.name[language]}
-                            </span>
+                            <span>{category.emoji}</span>
+                            <span>{category.name[language]}</span>
                           </div>
                         )}
                       </div>
                     </button>
 
                     {/* Post footer */}
-                    <div className="px-4 pb-3.5 pt-3">
+                    <div className="px-4 pb-4 pt-3">
                       <p className="m-0 mb-1 text-[15px] font-extrabold text-[#1C1C1E]">
                         {recipe.title}
                       </p>
-                      <p className="m-0 mb-3 text-[13px] text-[#636366]">
-                        {recipe.description && recipe.description.length > 60
-                          ? `${recipe.description.slice(0, 60)}…`
-                          : recipe.description}
-                      </p>
+                      {recipe.description && (
+                        <p className="m-0 mb-3 text-[13px] leading-[1.45] text-[#636366]">
+                          {recipe.description.length > 68
+                            ? `${recipe.description.slice(0, 68)}…`
+                            : recipe.description}
+                        </p>
+                      )}
 
                       <div className="flex items-center gap-4">
                         <LikeButton
@@ -566,7 +595,7 @@ export default function FriendsTab() {
                         <button
                           type="button"
                           onClick={() => setOpenCommentsRecipe(recipe)}
-                          className="flex cursor-pointer select-none items-center gap-1.5 border-none bg-transparent p-0 text-[#AEAEB2] transition-colors duration-200 hover:text-[#1C1C1E]"
+                          className="flex cursor-pointer select-none items-center gap-1.5 rounded-full border-none bg-transparent px-2 py-1 text-[#8E8E93] transition-colors duration-200 hover:bg-[#F2F2F7] hover:text-[#1C1C1E]"
                         >
                           <svg
                             width="16"
@@ -579,7 +608,7 @@ export default function FriendsTab() {
                           >
                             <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
                           </svg>
-                          <span className="text-[13px] font-semibold">
+                          <span className="text-[13px] font-bold">
                             {commentsCount > 0 ? commentsCount : t.comment}
                           </span>
                         </button>
@@ -589,7 +618,7 @@ export default function FriendsTab() {
                           aria-label={t.share}
                           whileTap={{ scale: 0.88 }}
                           onClick={() => handleShareRecipe(recipe)}
-                          className="flex cursor-pointer select-none items-center justify-center rounded-full border-none bg-transparent p-1 text-[#AEAEB2] transition-colors duration-200 hover:bg-[#F2F2F7] hover:text-[#1C1C1E]"
+                          className="flex cursor-pointer select-none items-center justify-center rounded-full border-none bg-transparent p-1.5 text-[#8E8E93] transition-colors duration-200 hover:bg-[#F2F2F7] hover:text-[#1C1C1E]"
                         >
                           {copiedRecipeId === recipe.id ? (
                             <svg
@@ -630,7 +659,7 @@ export default function FriendsTab() {
             </div>
           )}
         </section>
-      </div>
+      </motion.div>
 
       {/* Modal para buscar y agregar usuarios */}
       <AnimatePresence>
@@ -639,23 +668,25 @@ export default function FriendsTab() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: iosEase }}
+            transition={{ duration: 0.24, ease: iosEase }}
             onClick={() => {
               setShowAddFriendModal(false);
               setFriendSearchQuery('');
             }}
-            className="fixed inset-0 z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-[4px] sm:items-center sm:p-5"
+            className="fixed inset-0 z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
           >
             <motion.div
               onClick={(e) => e.stopPropagation()}
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 280, damping: 28 }}
-              className="flex h-[76vh] max-h-[82vh] w-full max-w-[440px] select-none flex-col overflow-hidden rounded-t-[28px] bg-white p-5 shadow-[0_-12px_40px_rgba(0,0,0,0.16)] sm:h-[620px] sm:rounded-[28px]"
+              initial={{ y: '100%', scale: 0.98 }}
+              animate={{ y: 0, scale: 1 }}
+              exit={{ y: '100%', scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+              className="flex h-[76vh] max-h-[82vh] w-full max-w-[440px] select-none flex-col overflow-hidden rounded-t-[34px] bg-[#F7F7FA] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:h-[620px] sm:rounded-[34px]"
             >
+              <div className="mx-auto mb-2.5 h-1 w-9 shrink-0 rounded-full bg-black/15 sm:hidden" />
+
               <div className="mb-4 flex shrink-0 items-center justify-between">
-                <h2 className="m-0 text-[18px] font-extrabold tracking-[-0.3px] text-[#1C1C1E]">
+                <h2 className="m-0 text-[19px] font-black tracking-[-0.35px] text-[#1C1C1E]">
                   {t.suggestions}
                 </h2>
                 <motion.button
@@ -666,13 +697,12 @@ export default function FriendsTab() {
                     setShowAddFriendModal(false);
                     setFriendSearchQuery('');
                   }}
-                  className="flex h-8 w-8 cursor-pointer select-none items-center justify-center rounded-full border-none bg-[#F2F2F7] text-xs font-bold text-[#636366] transition-colors duration-200 hover:bg-[#E5E5EA]"
+                  className="flex h-8 w-8 cursor-pointer select-none items-center justify-center rounded-full border border-black/[0.04] bg-white text-xs font-extrabold text-[#636366] shadow-2xs transition-colors duration-200 hover:bg-[#EFEFF4] hover:text-[#1C1C1E]"
                 >
                   ✕
                 </motion.button>
               </div>
 
-              {/* Buscador con fade blanco suave hacia abajo sobre la lista */}
               <div className="relative z-20 shrink-0 pb-2">
                 <input
                   type="text"
@@ -680,16 +710,14 @@ export default function FriendsTab() {
                   onChange={(e) => setFriendSearchQuery(e.target.value)}
                   placeholder="@usuario"
                   autoFocus
-                  className="w-full select-none rounded-[14px] border border-[#E5E5EA] bg-[#F9F9FB] px-4 py-3 text-sm font-semibold text-[#1C1C1E] outline-none transition-all duration-200 focus:border-[1.5px] focus:border-[#FF6B35] focus:bg-[#FFFDFB] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.12)]"
+                  className="w-full select-text rounded-[18px] border border-black/[0.04] bg-white px-4 py-3 text-sm font-semibold text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[#FF6B35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.14)]"
                 />
-                {/* Fade blanco hacia abajo (blanco arriba -> 0% opacidad abajo) */}
-                <div className="pointer-events-none absolute -bottom-5 left-0 right-0 h-6 bg-gradient-to-b from-white via-white/90 to-transparent" />
+                <div className="pointer-events-none absolute -bottom-5 left-0 right-0 h-6 bg-gradient-to-b from-[#F7F7FA] via-[#F7F7FA]/90 to-transparent" />
               </div>
 
-              {/* Lista de usuarios encontrados con altura fija del modal */}
               <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto pb-2 pt-3">
                 {filteredAddUsers.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center text-center text-sm font-semibold text-[#8E8E93]">
+                  <div className="flex flex-1 items-center justify-center text-center text-sm font-bold text-[#8E8E93]">
                     @{friendSearchQuery.trim().replace(/^@/, '')}
                   </div>
                 ) : (
@@ -704,7 +732,7 @@ export default function FriendsTab() {
                           setFriendSearchQuery('');
                           setSelectedUserId(u.id);
                         }}
-                        className="flex cursor-pointer select-none items-center justify-between rounded-2xl bg-[#F7F7FA] p-3 transition-colors duration-200 hover:bg-[#EFEFF4]"
+                        className="flex cursor-pointer select-none items-center justify-between rounded-[22px] border border-black/[0.04] bg-white p-3 shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-colors duration-200 hover:bg-[#FAFAFC]"
                       >
                         <div className="flex items-center gap-3">
                           {u.avatar ? (
@@ -716,7 +744,7 @@ export default function FriendsTab() {
                               className="pointer-events-none h-11 w-11 select-none rounded-full object-cover"
                             />
                           ) : (
-                            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#E5E5EA]">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F2F2F7]">
                               <svg
                                 width="22"
                                 height="22"
@@ -752,8 +780,8 @@ export default function FriendsTab() {
                           }}
                           className={`cursor-pointer select-none rounded-full border-none px-4 py-2 text-xs font-extrabold transition-all duration-200 ${
                             isFollowingUser
-                              ? 'bg-[#E5E5EA] text-[#636366]'
-                              : 'bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_12px_rgba(255,107,53,0.3)]'
+                              ? 'bg-[#F2F2F7] text-[#636366] hover:bg-[#E5E5EA]'
+                              : 'bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_12px_rgba(255,107,53,0.3)]'
                           }`}
                         >
                           {isFollowingUser ? t.following : t.follow}
@@ -809,14 +837,14 @@ function LikeButton({
       type="button"
       whileTap={{ scale: 0.88 }}
       onClick={onClick}
-      className="flex cursor-pointer select-none items-center gap-[5px] border-none bg-transparent p-0"
+      className="flex cursor-pointer select-none items-center gap-[5px] rounded-full border-none bg-transparent px-2 py-1"
     >
       <svg
         width="16"
         height="16"
         viewBox="0 0 24 24"
         fill={liked ? '#FF2D55' : 'none'}
-        stroke={liked ? '#FF2D55' : '#AEAEB2'}
+        stroke={liked ? '#FF2D55' : '#8E8E93'}
         strokeWidth="2"
         className="transition-colors duration-200"
       >
@@ -824,8 +852,8 @@ function LikeButton({
       </svg>
 
       <span
-        className={`text-[13px] font-semibold transition-colors duration-200 ${
-          liked ? 'text-[#FF2D55]' : 'text-[#AEAEB2]'
+        className={`text-[13px] font-bold transition-colors duration-200 ${
+          liked ? 'text-[#FF2D55]' : 'text-[#8E8E93]'
         }`}
       >
         {count}

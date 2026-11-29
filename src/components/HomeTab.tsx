@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import RecipeCard from './RecipeCard';
 import RecipeModal from './RecipeModal';
@@ -13,6 +13,19 @@ import { supabase } from '../lib/supabase';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 
+const getTimeGreeting = (
+  homeTranslations: Record<string, string | undefined>,
+  hour: number
+): string => {
+  if (hour >= 5 && hour < 12) {
+    return homeTranslations.goodMorning || homeTranslations.greeting || '';
+  }
+  if (hour >= 12 && hour < 20) {
+    return homeTranslations.goodAfternoon || homeTranslations.greeting || '';
+  }
+  return homeTranslations.goodEvening || homeTranslations.greeting || '';
+};
+
 interface HomeTabProps {
   onNavigateTab?: (tab: 'home' | 'discover' | 'search' | 'add' | 'friends' | 'profile') => void;
 }
@@ -25,13 +38,27 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
   const [openRecipe, setOpenRecipe] = useState<Recipe | null>(null);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
 
   // Estados para notificaciones
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
 
+  // Referencias y estados para las flechas del carrusel Popular
+  const popularScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollPopularLeft, setCanScrollPopularLeft] = useState(false);
+  const [canScrollPopularRight, setCanScrollPopularRight] = useState(false);
+
   const { initializeLikes } = useLikes();
   const { recipes, loading } = useRecipes();
+
+  // Sincronizar hora actual para el saludo dinámico
+  useEffect(() => {
+    const syncHour = () => setCurrentHour(new Date().getHours());
+    syncHour();
+    const interval = window.setInterval(syncHour, 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   // Filtrar exclusivamente las recetas públicas para todo el Home
   const publicRecipes = recipes.filter((recipe) => recipe.is_public !== false);
@@ -67,6 +94,40 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
     fetchUnreadCount();
   }, [user]);
 
+  const popular = publicRecipes.slice(0, 4);
+
+  const suggested = activeCategory
+    ? publicRecipes.filter((r) => r.category === activeCategory)
+    : publicRecipes;
+
+  const updatePopularScrollButtons = () => {
+    const el = popularScrollRef.current;
+    if (!el) return;
+    setCanScrollPopularLeft(el.scrollLeft > 4);
+    setCanScrollPopularRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 4);
+  };
+
+  useEffect(() => {
+    updatePopularScrollButtons();
+    window.addEventListener('resize', updatePopularScrollButtons, { passive: true });
+    return () => window.removeEventListener('resize', updatePopularScrollButtons);
+  }, [popular.length]);
+
+  const scrollPopularBy = (direction: 'left' | 'right') => {
+    const el = popularScrollRef.current;
+    if (!el) return;
+
+    const firstCard = el.querySelector<HTMLElement>('[data-popular-card]');
+    const cardWidth = firstCard ? firstCard.getBoundingClientRect().width : 282;
+    const gap = 14; // coincide con gap-3.5
+    const step = Math.round(cardWidth + gap);
+
+    el.scrollBy({
+      left: direction === 'left' ? -step : step,
+      behavior: 'smooth',
+    });
+  };
+
   const handleNavigate = (tab: 'discover' | 'search' | 'add') => {
     if (onNavigateTab) {
       onNavigateTab(tab);
@@ -78,11 +139,10 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
     );
   };
 
-  const popular = publicRecipes.slice(0, 4);
-
-  const suggested = activeCategory
-    ? publicRecipes.filter((r) => r.category === activeCategory)
-    : publicRecipes;
+  const timeGreeting = getTimeGreeting(
+    t as Record<string, string | undefined>,
+    currentHour
+  );
 
   // Pantalla de carga minimalista estilo iOS
   if (loading) {
@@ -104,7 +164,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
 
   return (
     <div className="min-h-screen select-none bg-[#F2F2F7] pb-[112px]">
-      {/* 1. Header Fijo iOS 26 un poquito más abajo con degradé suave y glassmorphism */}
+      {/* 1. Header Fijo iOS 26 con degradé suave y glassmorphism */}
       <header
         style={{
           WebkitMaskImage:
@@ -194,7 +254,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         </div>
       </header>
 
-      {/* 2. Hero Editorial de Bienvenida */}
+      {/* 2. Hero Editorial de Bienvenida con saludo según la hora */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -202,7 +262,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         className="mb-6 mt-1 px-5"
       >
         <p className="m-0 mb-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[#8E8E93]">
-          {t.greeting}
+          {timeGreeting}
         </p>
         <h1 className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px] text-[#1C1C1E]">
           {t.title}
@@ -218,39 +278,98 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         {/* Carrusel Popular */}
         {popular.length > 0 && (
           <section className="mb-7 mt-2.5">
-            <div className="mb-3.5 flex items-center justify-between px-5">
+            <div className="mb-3.5 flex items-center justify-between gap-2 px-5">
               <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
                 {t.popular}
               </h2>
 
-              <motion.button
-                type="button"
-                onClick={() => handleNavigate('discover')}
-                whileHover={{ x: 2 }}
-                whileTap={{ scale: 0.95 }}
-                className="flex cursor-pointer select-none items-center gap-1 rounded-full border-none bg-[#FF6B35]/10 px-3 py-1 text-[12px] font-extrabold text-[#FF6B35] transition-colors hover:bg-[#FF6B35]/18"
-              >
-                <span>{t.seeAll}</span>
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+              <div className="flex shrink-0 items-center gap-1.5">
+                <motion.button
+                  type="button"
+                  onClick={() => handleNavigate('discover')}
+                  whileHover={{ x: 2 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="flex cursor-pointer select-none items-center gap-1 rounded-full border-none bg-[#FF6B35]/10 px-3 py-1.5 text-[12px] font-extrabold text-[#FF6B35] transition-colors hover:bg-[#FF6B35]/18"
                 >
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-              </motion.button>
+                  <span>{t.seeAll}</span>
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  aria-label="Previous popular recipes"
+                  disabled={!canScrollPopularLeft}
+                  whileTap={canScrollPopularLeft ? { scale: 0.9 } : undefined}
+                  onClick={() => scrollPopularBy('left')}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.04] bg-white text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
+                    canScrollPopularLeft
+                      ? 'cursor-pointer opacity-100 hover:bg-[#FAFAFC] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
+                      : 'cursor-default opacity-35 shadow-none'
+                  }`}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="15 18 9 12 15 6" />
+                  </svg>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  aria-label="Next popular recipes"
+                  disabled={!canScrollPopularRight}
+                  whileTap={canScrollPopularRight ? { scale: 0.9 } : undefined}
+                  onClick={() => scrollPopularBy('right')}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.04] bg-white text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
+                    canScrollPopularRight
+                      ? 'cursor-pointer opacity-100 hover:bg-[#FAFAFC] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
+                      : 'cursor-default opacity-35 shadow-none'
+                  }`}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                </motion.button>
+              </div>
             </div>
 
-            {/* py-4 da margen arriba y abajo para que la sombra y el hover no se corten */}
-            <div className="flex gap-3.5 overflow-x-auto px-5 pt-1 pb-5 [scrollbar-width:none]">
+            {/* pb-5 evita que se corte la sombra inferior */}
+            <div
+              ref={popularScrollRef}
+              onScroll={updatePopularScrollButtons}
+              className="flex gap-3.5 overflow-x-auto px-5 pt-1 pb-5 [scrollbar-width:none]"
+            >
               {popular.map((recipe, index) => (
                 <motion.div
                   key={recipe.id}
+                  data-popular-card
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{
@@ -260,7 +379,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                   }}
                   whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.98 }}
-                  className="shrink-0 transition-transform duration-200"
+                  className="shrink-0 snap-start transition-transform duration-200"
                 >
                   <RecipeCard recipe={recipe} size="large" onOpen={setOpenRecipe} />
                 </motion.div>

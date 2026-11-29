@@ -38,7 +38,11 @@ export const translations = {
       missingFieldsError: "Por favor completa todos los campos",
     },
     home: {
-      greeting: "Buenos días 👋",
+      goodMorning: 'Buenos días ☀️',
+      goodAfternoon: 'Buenas tardes ☀️',
+      goodEvening: 'Buenas noches 🌙',
+      greeting: '¡Hola!',
+
       title: "¿Tienes antojo de algo?",
       popular: "🔥 Populares",
       seeAll: "Ver todo",
@@ -203,7 +207,11 @@ export const translations = {
       missingFieldsError: "Please fill in all fields",
     },
     home: {
-      greeting: "Good morning 👋",
+      goodMorning: 'Good morning ☀️',
+      goodAfternoon: 'Good afternoon ☀️',
+      goodEvening: 'Good evening 🌙',
+      greeting: 'Hello!',
+
       title: "Craving something?",
       popular: "🔥 Popular",
       seeAll: "See all",
