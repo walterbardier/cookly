@@ -203,7 +203,7 @@ export default function CommentsModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.32, ease: iosEase }}
+      transition={{ duration: 0.28, ease: iosEase }}
       style={{
         position: "fixed",
         top: `${vvRect.top}px`,
@@ -212,260 +212,255 @@ export default function CommentsModal({
         height: `${vvRect.height}px`,
         transform: "translate3d(0, 0, 0)",
       }}
-      className="z-[100] flex select-none flex-col overflow-hidden bg-[#E5E5EA]"
+      onClick={onClose}
+      className="z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
     >
-      {/* RESPALDO GRIS SÓLIDO ABAJO PARA QUE NO SE VEA LA PÁGINA ANTERIOR */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1] h-48 bg-[#E5E5EA]" />
-
-      {/* HEADER SUPERIOR FLOTANTE SIN FONDO SÓLIDO, CON DEGRADADO SUAVE HACIA ABAJO */}
+      {/* CONTENEDOR CON ANCHO LIMITADO Y BORDES LATERALES ESTILO APP */}
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.34, ease: iosEase }}
-        className="pointer-events-none fixed left-0 right-0 top-0 z-20 flex flex-col pt-[env(safe-area-inset-top,44px)]"
+        onClick={(e) => e.stopPropagation()}
+        initial={{ y: 24, scale: 0.98, opacity: 0 }}
+        animate={{ y: 0, scale: 1, opacity: 1 }}
+        exit={{ y: 24, scale: 0.98, opacity: 0 }}
+        transition={{ type: "spring", stiffness: 340, damping: 32 }}
+        className="relative flex h-[92%] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[34px] bg-[#E5E5EA] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:h-[84vh] sm:max-h-[820px] sm:rounded-[34px]"
       >
-        {/* Degradado superior suave hacia 0% de opacidad abajo */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[192px] bg-gradient-to-b from-white/100 via-white/70 to-white/80" />
+        {/* HEADER SUPERIOR DENTRO DEL CONTENEDOR */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col pt-3">
+          {/* Degradado superior suave hacia abajo */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[196px] bg-gradient-to-b from-white via-white/80 to-transparent" />
 
-        {/* Barra de navegación */}
-        <div className="pointer-events-auto relative z-10 flex items-center justify-between px-5 pb-3 pt-2">
-          <h3 className="m-0 text-[22px] font-extrabold tracking-[-0.4px] text-[#1C1C1E]">
-            {t.title}
-          </h3>
-          <motion.button
-            type="button"
-            aria-label="Cerrar"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.92 }}
-            onClick={onClose}
-            className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border-none bg-white/90 text-sm font-extrabold text-[#1C1C1E] shadow-sm backdrop-blur-md transition-colors duration-200 hover:bg-white"
-          >
-            ✕
-          </motion.button>
-        </div>
+          {/* Barra de navegación */}
+          <div className="pointer-events-auto relative z-10 flex items-center justify-between px-5 pb-3 pt-1">
+            <h3 className="m-0 text-[21px] font-black tracking-[-0.4px] text-[#1C1C1E]">
+              {t.title}
+            </h3>
+            <motion.button
+              type="button"
+              aria-label="Cerrar"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.92 }}
+              onClick={onClose}
+              className="flex h-9 w-9 cursor-pointer select-none items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-sm font-extrabold text-[#1C1C1E] shadow-xs backdrop-blur-md transition-colors duration-200 hover:bg-white"
+            >
+              ✕
+            </motion.button>
+          </div>
 
-        {/* Hero / Preview flotando libremente */}
-        <div className="pointer-events-auto relative z-10 px-4">
-          <div className="group/hero relative flex h-[132px] w-full flex-col justify-end overflow-hidden rounded-[24px] bg-zinc-900 shadow-[0_10px_28px_rgba(0,0,0,0.14)]">
-            <img
-              src={recipe.image}
-              alt={recipe.title}
-              draggable={false}
-              onContextMenu={(e) => e.preventDefault()}
-              className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover opacity-60 transition-transform duration-500 ease-out group-hover/hero:scale-[1.03]"
-            />
+          {/* Hero / Preview */}
+          <div className="pointer-events-auto relative z-10 px-4">
+            <div className="group/hero relative flex h-[126px] w-full flex-col justify-end overflow-hidden rounded-[24px] bg-zinc-900 shadow-[0_10px_24px_rgba(0,0,0,0.14)]">
+              <img
+                src={recipe.image}
+                alt={recipe.title}
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+                className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover opacity-65 transition-transform duration-500 ease-out group-hover/hero:scale-[1.03]"
+              />
 
-            {/* Degradado oscuro marcado dentro de la card */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/20" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/15" />
 
-            {/* Info de usuario y título un poco más arriba */}
-            <div className="relative z-10 flex items-center justify-between gap-3 px-4 pb-3.5 pt-2">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <h2 className="m-0 line-clamp-1 text-[15px] font-extrabold leading-snug text-white drop-shadow-[0_1px_5px_rgba(0,0,0,0.6)]">
-                  {recipe.title}
-                </h2>
+              <div className="relative z-10 flex items-center justify-between gap-3 px-4 pb-3 pt-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <h2 className="m-0 line-clamp-1 text-[15px] font-extrabold leading-snug text-white drop-shadow-[0_1px_5px_rgba(0,0,0,0.6)]">
+                    {recipe.title}
+                  </h2>
 
-                <div className="flex items-center gap-2">
-                  {recipe.author?.avatar ? (
-                    <img
-                      src={recipe.author.avatar}
-                      alt={recipe.author?.name}
-                      draggable={false}
-                      onContextMenu={(e) => e.preventDefault()}
-                      className="pointer-events-none h-6 w-6 shrink-0 select-none rounded-full border border-white/45 object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/25 text-[10px] font-bold text-white backdrop-blur-sm">
-                      {recipe.author?.name?.[0]}
-                    </div>
-                  )}
-                  <span className="truncate text-xs font-bold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.55)]">
-                    {recipe.author?.name}
-                  </span>
-                  <span className="truncate text-[11px] font-medium text-white/80">
-                    @{recipe.author?.username}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {recipe.author?.avatar ? (
+                      <img
+                        src={recipe.author.avatar}
+                        alt={recipe.author?.name}
+                        draggable={false}
+                        onContextMenu={(e) => e.preventDefault()}
+                        className="pointer-events-none h-6 w-6 shrink-0 select-none rounded-full border border-white/45 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/25 text-[10px] font-bold text-white backdrop-blur-sm">
+                        {recipe.author?.name?.[0]}
+                      </div>
+                    )}
+                    <span className="truncate text-xs font-bold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.55)]">
+                      {recipe.author?.name}
+                    </span>
+                    <span className="truncate text-[11px] font-medium text-white/80">
+                      @{recipe.author?.username}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
+
+          <div className="pointer-events-none relative z-10 h-6 w-full bg-gradient-to-b from-white/60 to-transparent" />
         </div>
 
-        {/* Degradado suave debajo de la card hacia 0% de opacidad */}
-        <div className="pointer-events-none relative z-10 h-8 w-full bg-gradient-to-b from-white/70 via-white/30 to-transparent" />
-      </motion.div>
-
-      {/* PARTE INFERIOR: LISTADO ESTILO X / TWITTER PASANDO POR DEBAJO */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.38, ease: iosEase, delay: 0.06 }}
-        className="relative z-10 h-full w-full overflow-y-auto overscroll-y-contain bg-white pb-28 pt-[calc(env(safe-area-inset-top,44px)+210px)]"
-      >
-        {comments.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center px-6 text-center text-sm text-zinc-400">
-            <p className="m-0 font-semibold">{t.empty}</p>
-          </div>
-        ) : (
-          <AnimatePresence initial={false}>
-            {comments.map((comment, index) => (
-              <motion.article
-                key={comment.id}
-                layout
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{
-                  duration: 0.26,
-                  ease: iosEase,
-                  delay: Math.min(index * 0.03, 0.2),
-                }}
-                className="group/row relative flex gap-3 border-b border-black/[0.06] px-5 py-3.5 transition-colors duration-200 ease-out hover:bg-[#FAFAFC] last:border-b-0"
-              >
-                {comment.user?.avatar ? (
-                  <img
-                    src={comment.user.avatar}
-                    alt={comment.user?.name}
-                    draggable={false}
-                    onContextMenu={(e) => e.preventDefault()}
-                    className="pointer-events-none mt-0.5 h-9 w-9 shrink-0 select-none rounded-full object-cover transition-transform duration-200 ease-out group-hover/row:scale-[1.03]"
-                  />
-                ) : (
-                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F2F7] text-xs font-bold text-zinc-600 transition-transform duration-200 ease-out group-hover/row:scale-[1.03]">
-                    {comment.user?.name?.[0] || "?"}
-                  </div>
-                )}
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-baseline gap-1.5">
-                      <span className="truncate text-[13px] font-extrabold text-[#1C1C1E] transition-colors duration-200 group-hover/row:text-black">
-                        {comment.user?.name}
-                      </span>
-                      <span className="truncate text-xs font-medium text-[#8E8E93]">
-                        @{comment.user?.username}
-                      </span>
-                      <span className="shrink-0 text-[11px] text-[#AEAEB2]">
-                        ·{" "}
-                        {new Date(comment.created_at).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
+        {/* LISTADO DE COMENTARIOS */}
+        <div className="relative z-10 flex-1 overflow-y-auto overscroll-y-contain bg-white pb-24 pt-[196px]">
+          {comments.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center px-6 text-center text-sm text-zinc-400">
+              <p className="m-0 font-semibold">{t.empty}</p>
+            </div>
+          ) : (
+            <AnimatePresence initial={false}>
+              {comments.map((comment, index) => (
+                <motion.article
+                  key={comment.id}
+                  layout
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{
+                    duration: 0.26,
+                    ease: iosEase,
+                    delay: Math.min(index * 0.03, 0.2),
+                  }}
+                  className="group/row relative flex gap-3 border-b border-black/[0.06] px-5 py-3.5 transition-colors duration-200 ease-out hover:bg-[#FAFAFC] last:border-b-0"
+                >
+                  {comment.user?.avatar ? (
+                    <img
+                      src={comment.user.avatar}
+                      alt={comment.user?.name}
+                      draggable={false}
+                      onContextMenu={(e) => e.preventDefault()}
+                      className="pointer-events-none mt-0.5 h-9 w-9 shrink-0 select-none rounded-full object-cover transition-transform duration-200 ease-out group-hover/row:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F2F7] text-xs font-bold text-zinc-600 transition-transform duration-200 ease-out group-hover/row:scale-[1.03]">
+                      {comment.user?.name?.[0] || "?"}
                     </div>
-                  </div>
+                  )}
 
-                  <p className="m-0 mt-1 break-words text-[14px] leading-[1.45] text-[#1C1C1E]/90">
-                    {comment.content}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-baseline gap-1.5">
+                        <span className="truncate text-[13px] font-extrabold text-[#1C1C1E] transition-colors duration-200 group-hover/row:text-black">
+                          {comment.user?.name}
+                        </span>
+                        <span className="truncate text-xs font-medium text-[#8E8E93]">
+                          @{comment.user?.username}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-[#AEAEB2]">
+                          ·{" "}
+                          {new Date(comment.created_at).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    </div>
 
-                  <div className="mt-2.5 flex items-center justify-between">
-                    <motion.button
-                      type="button"
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.88 }}
-                      onClick={() =>
-                        toggleCommentLike(comment.id, !!comment.liked_by_me)
-                      }
-                      className="group/like flex cursor-pointer select-none items-center gap-1.5 rounded-full border-none bg-transparent px-1.5 py-0.5 transition-colors duration-200 hover:bg-[#FF2D55]/[0.07]"
-                    >
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill={comment.liked_by_me ? "#FF2D55" : "none"}
-                        stroke={comment.liked_by_me ? "#FF2D55" : "#AEAEB2"}
-                        strokeWidth="2"
-                        className="transition-all duration-200 group-hover/like:stroke-[#FF2D55]"
-                      >
-                        <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
-                      </svg>
-                      <span
-                        className={`text-xs font-semibold transition-colors duration-200 ${
-                          comment.liked_by_me
-                            ? "text-[#FF2D55]"
-                            : "text-[#AEAEB2] group-hover/like:text-[#FF2D55]"
-                        }`}
-                      >
-                        {comment.likes_count || 0}
-                      </span>
-                    </motion.button>
+                    <p className="m-0 mt-1 break-words text-[14px] leading-[1.45] text-[#1C1C1E]/90">
+                      {comment.content}
+                    </p>
 
-                    <div className="relative">
-                      <button
+                    <div className="mt-2.5 flex items-center justify-between">
+                      <motion.button
                         type="button"
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.88 }}
                         onClick={() =>
-                          setActiveMenuId(
-                            activeMenuId === comment.id ? null : comment.id
-                          )
+                          toggleCommentLike(comment.id, !!comment.liked_by_me)
                         }
-                        className="flex h-7 w-7 cursor-pointer select-none items-center justify-center rounded-full border-none bg-transparent text-xs text-[#AEAEB2] transition-all duration-200 hover:bg-[#F2F2F7] hover:text-[#1C1C1E]"
+                        className="group/like flex cursor-pointer select-none items-center gap-1.5 rounded-full border-none bg-transparent px-1.5 py-0.5 transition-colors duration-200 hover:bg-[#FF2D55]/[0.07]"
                       >
-                        •••
-                      </button>
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill={comment.liked_by_me ? "#FF2D55" : "none"}
+                          stroke={comment.liked_by_me ? "#FF2D55" : "#AEAEB2"}
+                          strokeWidth="2"
+                          className="transition-all duration-200 group-hover/like:stroke-[#FF2D55]"
+                        >
+                          <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+                        </svg>
+                        <span
+                          className={`text-xs font-semibold transition-colors duration-200 ${
+                            comment.liked_by_me
+                              ? "text-[#FF2D55]"
+                              : "text-[#AEAEB2] group-hover/like:text-[#FF2D55]"
+                          }`}
+                        >
+                          {comment.likes_count || 0}
+                        </span>
+                      </motion.button>
 
-                      <AnimatePresence>
-                        {activeMenuId === comment.id && (
-                          <motion.div
-                            initial={{ opacity: 0, scale: 0.94, y: 4 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.94, y: 4 }}
-                            transition={{ duration: 0.18, ease: iosEase }}
-                            className="absolute bottom-8 right-0 z-20 min-w-[112px] overflow-hidden rounded-2xl border border-black/[0.06] bg-white py-1 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-                          >
-                            {comment.user_id === user?.id ? (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteComment(comment.id)}
-                                className="w-full cursor-pointer border-none bg-transparent px-3.5 py-2 text-left text-xs font-bold text-red-500 transition-colors duration-150 hover:bg-red-500/10"
-                              >
-                                {t.delete}
-                              </button>
-                            ) : (
-                              <div className="px-3.5 py-2 text-[11px] italic text-zinc-400">
-                                {t.noOptions}
-                              </div>
-                            )}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveMenuId(
+                              activeMenuId === comment.id ? null : comment.id
+                            )
+                          }
+                          className="flex h-7 w-7 cursor-pointer select-none items-center justify-center rounded-full border-none bg-transparent text-xs text-[#AEAEB2] transition-all duration-200 hover:bg-[#F2F2F7] hover:text-[#1C1C1E]"
+                        >
+                          •••
+                        </button>
+
+                        <AnimatePresence>
+                          {activeMenuId === comment.id && (
+                            <motion.div
+                              initial={{ opacity: 0, scale: 0.94, y: 4 }}
+                              animate={{ opacity: 1, scale: 1, y: 0 }}
+                              exit={{ opacity: 0, scale: 0.94, y: 4 }}
+                              transition={{ duration: 0.18, ease: iosEase }}
+                              className="absolute bottom-8 right-0 z-20 min-w-[112px] overflow-hidden rounded-2xl border border-black/[0.06] bg-white py-1 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                            >
+                              {comment.user_id === user?.id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteComment(comment.id)}
+                                  className="w-full cursor-pointer border-none bg-transparent px-3.5 py-2 text-left text-xs font-bold text-red-500 transition-colors duration-150 hover:bg-red-500/10"
+                                >
+                                  {t.delete}
+                                </button>
+                              ) : (
+                                <div className="px-3.5 py-2 text-[11px] italic text-zinc-400">
+                                  {t.noOptions}
+                                </div>
+                              )}
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </motion.article>
-            ))}
-          </AnimatePresence>
-        )}
-      </motion.div>
+                </motion.article>
+              ))}
+            </AnimatePresence>
+          )}
+        </div>
 
-      {/* BARRA FLOTANTE DE COMENTARIO CON FADE GRIS ABAJO Y 0% ARRIBA */}
-      <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-30 flex flex-col justify-end bg-gradient-to-t from-[#E5E5EA] via-[#E5E5EA]/70 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,12px)+14px)] pt-8">
-        <form
-          onSubmit={handleAddComment}
-          className="pointer-events-auto flex items-center gap-2 rounded-full border border-black/[0.06] bg-white/95 p-1.5 pl-4 shadow-[0_10px_28px_rgba(0,0,0,0.12)] backdrop-blur-xl"
-        >
-          <input
-            type="text"
-            placeholder={t.placeholder}
-            value={newComment}
-            onChange={(e) => setNewComment(e.target.value)}
-            className="flex-1 select-text border-none bg-transparent py-2 text-[16px] text-zinc-900 outline-none placeholder:text-[#8E8E93]"
-          />
-          <motion.button
-            type="submit"
-            whileHover={loading || !newComment.trim() ? undefined : { scale: 1.03 }}
-            whileTap={loading || !newComment.trim() ? undefined : { scale: 0.94 }}
-            disabled={loading || !newComment.trim()}
-            className={`cursor-pointer select-none rounded-full border-none px-5 py-2.5 text-xs font-bold text-white transition-all duration-200 ${
-              loading || !newComment.trim()
-                ? "cursor-not-allowed bg-zinc-300"
-                : "bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] shadow-[0_4px_12px_rgba(255,107,53,0.35)] hover:shadow-[0_6px_16px_rgba(255,107,53,0.45)]"
-            }`}
+        {/* BARRA FLOTANTE DE COMENTARIO DENTRO DEL CONTENEDOR */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col justify-end bg-gradient-to-t from-[#E5E5EA] via-[#E5E5EA]/75 to-transparent px-4 pb-4 pt-8">
+          <form
+            onSubmit={handleAddComment}
+            className="pointer-events-auto flex items-center gap-2 rounded-full border border-black/[0.06] bg-white/95 p-1.5 pl-4 shadow-[0_10px_28px_rgba(0,0,0,0.12)] backdrop-blur-xl"
           >
-            {loading ? t.sending : t.submit}
-          </motion.button>
-        </form>
-      </div>
+            <input
+              type="text"
+              placeholder={t.placeholder}
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              className="flex-1 select-text border-none bg-transparent py-2 text-[15px] text-zinc-900 outline-none placeholder:text-[#8E8E93]"
+            />
+            <motion.button
+              type="submit"
+              whileHover={loading || !newComment.trim() ? undefined : { scale: 1.03 }}
+              whileTap={loading || !newComment.trim() ? undefined : { scale: 0.94 }}
+              disabled={loading || !newComment.trim()}
+              className={`cursor-pointer select-none rounded-full border-none px-5 py-2.5 text-xs font-bold text-white transition-all duration-200 ${
+                loading || !newComment.trim()
+                  ? "cursor-not-allowed bg-zinc-300"
+                  : "bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] shadow-[0_4px_12px_rgba(255,107,53,0.35)] hover:shadow-[0_6px_16px_rgba(255,107,53,0.45)]"
+              }`}
+            >
+              {loading ? t.sending : t.submit}
+            </motion.button>
+          </form>
+        </div>
+      </motion.div>
     </motion.div>
   );
 }
