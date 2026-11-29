@@ -8,6 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { translations } from '../utils/translations';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+const morphSpring = { type: 'spring', stiffness: 420, damping: 34, mass: 0.9 } as const;
 
 export default function DiscoverTab() {
   const { language } = useLanguage();
@@ -15,47 +16,43 @@ export default function DiscoverTab() {
 
   const { recipes } = useRecipes();
 
-  // 1. Filtrar solo las recetas públicas para toda la pestaña Discover
+  // Filtrar solo las recetas públicas para toda la pestaña Discover
   const publicRecipes = recipes.filter((recipe) => recipe.is_public !== false);
 
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [openRecipe, setOpenRecipe] = useState<Recipe | null>(null);
-  const [showSearchBar, setShowSearchBar] = useState(true);
-  const [isScrolled, setIsScrolled] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
-  const lastScrollY = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
-      const currentY = window.scrollY;
-      setIsScrolled(currentY > 18);
-
-      if (currentY <= 24) {
-        setShowSearchBar(true);
-      } else if (currentY > lastScrollY.current + 8) {
-        // Bajando: ocultar suavemente la barra de búsqueda
-        setShowSearchBar(false);
-      } else if (currentY < lastScrollY.current - 6) {
-        // Subiendo: mostrar suavemente la barra de búsqueda
-        setShowSearchBar(true);
-      }
-
-      lastScrollY.current = currentY;
+      // Umbral estable con histéresis para evitar parpadeos al borde
+      const y = window.scrollY;
+      setIsCollapsed((prev) => (prev ? y > 36 : y > 76));
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const handleExpandSearchFromHeader = () => {
+    setIsCollapsed(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 240);
+  };
+
   const filtered = publicRecipes.filter((recipe) => {
-    const search = query.toLowerCase();
+    const search = query.toLowerCase().trim();
 
     const matchesQuery =
       search === '' ||
       recipe.title.toLowerCase().includes(search) ||
-      recipe.description.toLowerCase().includes(search) ||
-      recipe.ingredients.some((i) => i.toLowerCase().includes(search));
+      (recipe.description || '').toLowerCase().includes(search) ||
+      (recipe.ingredients || []).some((i) => i.toLowerCase().includes(search));
 
     const matchesCategory =
       activeCategory === null || recipe.category === activeCategory;
@@ -68,96 +65,133 @@ export default function DiscoverTab() {
     .slice(0, 4);
 
   return (
-    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[100px]">
-      {/* Header fijo solo con el título y degradé de desvanecimiento (100% arriba -> 0% abajo) */}
+    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[112px]">
+      {/* Header fijo con degradé suave, glassmorphism y botón circular morfeado a la derecha */}
       <header
         style={{
           WebkitMaskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 64%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 68%, rgba(0,0,0,0) 100%)',
           maskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 64%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 68%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 select-none bg-[#F2F2F7]/85 px-5 pb-7 pt-[calc(env(safe-area-inset-top,44px)+14px)] backdrop-blur-[20px] backdrop-saturate-[180%]"
+        className="sticky top-0 z-30 flex select-none items-center justify-between gap-3 bg-[#F2F2F7]/85 px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%]"
       >
         <motion.h1
           initial={{ opacity: 0, y: 8 }}
           animate={{
             opacity: 1,
             y: 0,
-            color: isScrolled ? '#FF6B35' : '#1C1C1E',
+            color: isCollapsed ? '#FF6B35' : '#1C1C1E',
           }}
-          transition={{ duration: 0.28, ease: iosEase }}
-          className="m-0 mt-4 pt-1 text-[28px] font-extrabold tracking-[-0.5px]"
+          transition={{ duration: 0.25, ease: iosEase }}
+          className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px]"
         >
           {t.title}
         </motion.h1>
+
+        {/* Contenedor destino cuando la barra se transforma en círculo */}
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center">
+          {isCollapsed && (
+            <motion.button
+              type="button"
+              layoutId="discoverSearchMorph"
+              transition={morphSpring}
+              aria-label="Open search"
+              whileTap={{ scale: 0.9 }}
+              onClick={handleExpandSearchFromHeader}
+              className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-black/[0.05] bg-white/95 text-[#1C1C1E] shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-xl transition-shadow hover:shadow-[0_8px_24px_rgba(255,107,53,0.18)]"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.25"
+                strokeLinecap="round"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+
+              {query.trim() !== '' && (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#FF6B35]" />
+              )}
+            </motion.button>
+          )}
+        </div>
       </header>
 
-      <div className="pt-1">
-        {/* Buscador separado abajo con margen interno para que no se corte el ring naranja */}
-        <AnimatePresence initial={false}>
-          {showSearchBar && (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.34, ease: iosEase }}
+      >
+        {/* Barra de búsqueda expandida arriba; reserva espacio fijo para que el scroll no salte */}
+        <div className="mb-4 flex h-12 items-center px-5 pt-1">
+          {!isCollapsed && (
             <motion.div
-              key="discover-search-bar"
-              initial={{ opacity: 0, y: -10, height: 0, marginBottom: 0 }}
-              animate={{ opacity: 1, y: 0, height: 56, marginBottom: 12 }}
-              exit={{ opacity: 0, y: -12, height: 0, marginBottom: 0 }}
-              transition={{ duration: 0.28, ease: iosEase }}
-              className="overflow-hidden px-4 py-1"
+              layoutId="discoverSearchMorph"
+              transition={morphSpring}
+              className="flex h-12 w-full items-center gap-2.5 rounded-[20px] border border-black/[0.04] bg-white px-4 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-colors duration-200 focus-within:border-[#FF6B35] focus-within:shadow-[0_0_0_4px_rgba(255,107,53,0.14)]"
             >
-              <div className="flex h-12 items-center gap-2.5 rounded-[16px] bg-white px-4 shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-all duration-200 focus-within:ring-2 focus-within:ring-[#FF6B35]">
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#AEAEB2"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  className="shrink-0"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                </svg>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#8E8E93"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                className="shrink-0"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
 
-                <input
-                  type="text"
-                  placeholder={t.searchPlaceholder}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="flex-1 select-text border-none bg-transparent text-[15px] font-medium text-[#1C1C1E] outline-none placeholder:text-[#AEAEB2]"
-                />
+              <input
+                ref={inputRef}
+                type="text"
+                placeholder={t.searchPlaceholder}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="flex-1 select-text border-none bg-transparent text-[15px] font-medium text-[#1C1C1E] outline-none placeholder:text-[#8E8E93]"
+              />
 
-                <AnimatePresence>
-                  {query && (
-                    <motion.button
-                      type="button"
-                      initial={{ opacity: 0, scale: 0.85 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.85 }}
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => setQuery('')}
-                      className="flex cursor-pointer select-none items-center justify-center border-none bg-transparent p-0"
+              <AnimatePresence>
+                {query && (
+                  <motion.button
+                    type="button"
+                    aria-label="Clear search"
+                    initial={{ opacity: 0, scale: 0.85 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.85 }}
+                    transition={{ duration: 0.16, ease: iosEase }}
+                    whileTap={{ scale: 0.88 }}
+                    onClick={() => setQuery('')}
+                    className="flex h-6 w-6 cursor-pointer select-none items-center justify-center rounded-full border-none bg-[#E5E5EA] text-[#636366] transition-colors hover:bg-[#D1D1D6] hover:text-[#1C1C1E]"
+                  >
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
                     >
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="#AEAEB2"
-                      >
-                        <path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z" />
-                      </svg>
-                    </motion.button>
-                  )}
-                </AnimatePresence>
-              </div>
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </motion.div>
           )}
-        </AnimatePresence>
+        </div>
 
-        {/* Category filters */}
-        <div className="mb-5 flex gap-2.5 overflow-x-auto px-5 pb-2 pt-1.5 [scrollbar-width:none]">
-          {/* All Button */}
+        {/* Category filters con color específico al activar */}
+        <div className="mb-6 flex gap-2.5 overflow-x-auto px-5 pb-2 pt-1 [scrollbar-width:none]">
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
@@ -178,7 +212,6 @@ export default function DiscoverTab() {
             {t.allCategories}
           </motion.button>
 
-          {/* Category Buttons */}
           {CATEGORIES.map((cat) => {
             const isSelected = activeCategory === cat.id;
 
@@ -206,16 +239,16 @@ export default function DiscoverTab() {
           })}
         </div>
 
-        {/* Trending (no search) */}
-        {!query && !activeCategory && (
+        {/* Trending (sin búsqueda ni categoría activa) */}
+        {!query && !activeCategory && trending.length > 0 && (
           <motion.section
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, ease: iosEase }}
-            className="mb-6"
+            transition={{ duration: 0.32, ease: iosEase }}
+            className="mb-7"
           >
-            <div className="mb-3 px-5">
-              <h2 className="m-0 text-[18px] font-extrabold tracking-[-0.3px] text-[#1C1C1E]">
+            <div className="mb-3 flex items-center justify-between px-5">
+              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
                 {t.trending}
               </h2>
             </div>
@@ -227,13 +260,13 @@ export default function DiscoverTab() {
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{
-                    duration: 0.28,
+                    duration: 0.3,
                     ease: iosEase,
-                    delay: Math.min(index * 0.04, 0.16),
+                    delay: Math.min(index * 0.045, 0.18),
                   }}
-                  whileHover={{ y: -2, scale: 1.015 }}
+                  whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.98 }}
-                  className="rounded-2xl transition-shadow duration-200 hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)]"
+                  className="rounded-[22px] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)]"
                 >
                   <RecipeCard recipe={r} size="small" onOpen={setOpenRecipe} />
                 </motion.div>
@@ -242,21 +275,23 @@ export default function DiscoverTab() {
           </motion.section>
         )}
 
-        {/* Results */}
+        {/* Resultados */}
         <section className="px-5">
           {(query || activeCategory) && (
-            <p className="mb-3 text-[13px] font-semibold text-[#AEAEB2]">
-              {filtered.length} {t.results}
-              {filtered.length !== 1 ? 's' : ''}
-            </p>
+            <div className="mb-3 flex items-center justify-between">
+              <p className="m-0 text-[13px] font-bold text-[#8E8E93]">
+                {filtered.length} {t.results}
+                {filtered.length !== 1 ? 's' : ''}
+              </p>
+            </div>
           )}
+
           {!query && !activeCategory && (
-            <h2 className="mb-3.5 mt-0 text-[18px] font-extrabold tracking-[-0.3px] text-[#1C1C1E]">
+            <h2 className="mb-3.5 mt-0 text-[19px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
               {t.exploreAll}
             </h2>
           )}
 
-          {/* Card recetas del resultado de busqueda */}
           <div className="flex flex-col gap-3.5">
             <AnimatePresence mode="popLayout">
               {filtered.map((recipe, index) => (
@@ -267,13 +302,13 @@ export default function DiscoverTab() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{
-                    duration: 0.28,
+                    duration: 0.3,
                     ease: iosEase,
                     delay: Math.min(index * 0.035, 0.18),
                   }}
                   whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.985 }}
-                  className="rounded-2xl transition-shadow duration-200 hover:shadow-[0_8px_20px_rgba(0,0,0,0.07)]"
+                  className="rounded-[28px] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.07)]"
                 >
                   <RecipeCard
                     recipe={recipe}
@@ -287,22 +322,24 @@ export default function DiscoverTab() {
 
           {filtered.length === 0 && (
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, ease: iosEase }}
-              className="pt-[60px] text-center"
+              transition={{ duration: 0.28, ease: iosEase }}
+              className="mt-4 flex flex-col items-center justify-center rounded-[28px] border border-black/[0.04] bg-white px-6 py-14 text-center shadow-[0_4px_18px_rgba(0,0,0,0.04)]"
             >
-              <div className="mb-3 text-[48px]">🍽</div>
-              <p className="mb-1 text-[16px] font-bold text-[#1C1C1E]">
+              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#F2F2F7] text-[28px]">
+                🍽
+              </div>
+              <p className="m-0 mb-1 text-[16px] font-extrabold text-[#1C1C1E]">
                 {t.noResultsTitle}
               </p>
-              <p className="m-0 text-[14px] text-[#AEAEB2]">
+              <p className="m-0 text-[13px] font-medium text-[#8E8E93]">
                 {t.noResultsSubtitle}
               </p>
             </motion.div>
           )}
         </section>
-      </div>
+      </motion.div>
 
       <AnimatePresence>
         {openRecipe && (

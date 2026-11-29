@@ -24,6 +24,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
 
   const [openRecipe, setOpenRecipe] = useState<Recipe | null>(null);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   // Estados para notificaciones
   const [unreadCount, setUnreadCount] = useState(0);
@@ -40,6 +41,14 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
       initializeLikes(publicRecipes);
     }
   }, [publicRecipes]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 14);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   // Cargar contador de notificaciones no leídas
   useEffect(() => {
@@ -58,14 +67,14 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
     fetchUnreadCount();
   }, [user]);
 
-  const handleSeeAll = () => {
+  const handleNavigate = (tab: 'discover' | 'search' | 'add') => {
     if (onNavigateTab) {
-      onNavigateTab('discover');
+      onNavigateTab(tab);
       return;
     }
 
     window.dispatchEvent(
-      new CustomEvent('cookly:navigate-tab', { detail: { tab: 'discover' } })
+      new CustomEvent('cookly:navigate-tab', { detail: { tab } })
     );
   };
 
@@ -75,38 +84,42 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
     ? publicRecipes.filter((r) => r.category === activeCategory)
     : publicRecipes;
 
-  // Pantalla de carga con varita mágica girando
+  // Pantalla de carga minimalista estilo iOS
   if (loading) {
     return (
-      <div className="flex min-h-screen select-none flex-col items-center justify-center gap-4 bg-[#F2F2F7]">
+      <div className="flex min-h-screen select-none flex-col items-center justify-center gap-3.5 bg-[#F2F2F7]">
         <motion.div
           animate={{ rotate: 360 }}
-          transition={{ repeat: Infinity, duration: 1.2, ease: 'linear' }}
-          className="flex items-center justify-center text-[42px] drop-shadow-[0_6px_16px_rgba(255,107,53,0.4)]"
+          transition={{ repeat: Infinity, duration: 1.25, ease: 'linear' }}
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-[32px] shadow-[0_8px_24px_rgba(255,107,53,0.18)]"
         >
           🪄
         </motion.div>
-        <span className="text-[13px] font-semibold tracking-[-0.2px] text-[#8E8E93]">
-          Cargando recetas...
+        <span className="text-[13px] font-bold tracking-[-0.2px] text-[#8E8E93]">
+          {language === 'en' ? 'Loading recipes...' : 'Cargando recetas...'}
         </span>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[100px]">
-      {/* 1. Header Fijo (Sticky) con Degradé de Desvanecimiento (100% arriba -> 0% abajo) */}
+    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[112px]">
+      {/* 1. Header Fijo iOS 26 un poquito más abajo con degradé suave y glassmorphism */}
       <header
         style={{
           WebkitMaskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 58%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
           maskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 58%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 flex select-none items-center justify-between bg-[#F2F2F7]/85 px-5 pb-7 pt-5 backdrop-blur-[20px] backdrop-saturate-[180%]"
+        className="sticky top-0 z-30 mt-2 flex select-none items-center justify-between bg-[#F2F2F7]/85 px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+20px)] backdrop-blur-2xl backdrop-saturate-[180%]"
       >
         {/* Logo */}
-        <div className="flex items-center">
+        <motion.div
+          animate={{ scale: isScrolled ? 0.96 : 1 }}
+          transition={{ duration: 0.25, ease: iosEase }}
+          className="flex origin-left items-center"
+        >
           <img
             src="/cookly-txt-beta-logo.png"
             alt="Cookly"
@@ -114,118 +127,160 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
             onContextMenu={(e) => e.preventDefault()}
             draggable={false}
           />
-        </div>
+        </motion.div>
 
-        {/* Botón de notificaciones */}
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.03, y: -1 }}
-          whileTap={{ scale: 0.92 }}
-          transition={{ type: 'spring', stiffness: 460, damping: 28 }}
-          onClick={() => setShowNotifications(true)}
-          className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-[14px] border-none bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-shadow duration-200 hover:shadow-[0_6px_16px_rgba(0,0,0,0.09)]"
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#1C1C1E"
-            strokeWidth="2"
-            strokeLinecap="round"
+        {/* Acciones rápidas derecha: Buscar + Notificaciones */}
+        <div className="flex items-center gap-2">
+          <motion.button
+            type="button"
+            aria-label="Search"
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.92 }}
+            transition={{ type: 'spring', stiffness: 480, damping: 28 }}
+            onClick={() => handleNavigate('search')}
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
           >
-            <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.73 21a2 2 0 01-3.46 0" />
-          </svg>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </motion.button>
 
-          {/* Badge de notificación */}
-          <AnimatePresence>
-            {unreadCount > 0 && (
-              <motion.span
-                initial={{ scale: 0, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0, opacity: 0 }}
-                transition={{ type: 'spring', stiffness: 520, damping: 26 }}
-                className="absolute -right-1 -top-1 flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#FF3B30] text-[10px] font-extrabold text-white"
-              >
-                {unreadCount}
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </motion.button>
+          <motion.button
+            type="button"
+            aria-label="Notifications"
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.92 }}
+            transition={{ type: 'spring', stiffness: 480, damping: 28 }}
+            onClick={() => setShowNotifications(true)}
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+            >
+              <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 01-3.46 0" />
+            </svg>
+
+            <AnimatePresence>
+              {unreadCount > 0 && (
+                <motion.span
+                  initial={{ scale: 0, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 26 }}
+                  className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#FF3B30] px-1 text-[10px] font-black text-white shadow-xs"
+                >
+                  {unreadCount}
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </motion.button>
+        </div>
       </header>
 
-      {/* 2. Título Principal */}
-      <motion.div
+      {/* 2. Hero Editorial de Bienvenida */}
+      <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, ease: iosEase }}
-        className="mb-5 mt-1 px-5"
+        transition={{ duration: 0.34, ease: iosEase }}
+        className="mb-6 mt-1 px-5"
       >
-        <p className="mb-1 text-[13px] font-semibold text-[#AEAEB2]">
+        <p className="m-0 mb-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[#8E8E93]">
           {t.greeting}
         </p>
-        <h1 className="text-[32px] font-extrabold leading-[1.15] tracking-[-0.5px] text-[#1C1C1E]">
+        <h1 className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px] text-[#1C1C1E]">
           {t.title}
         </h1>
-      </motion.div>
+      </motion.section>
 
-      {/* 3. Contenido de las Secciones */}
+      {/* 3. Contenido Principal */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.36, ease: iosEase, delay: 0.06 }}
+        transition={{ duration: 0.38, ease: iosEase, delay: 0.05 }}
       >
-        {/* Popular section */}
-        <section className="mb-7 mt-2.5">
-          <div className="mb-3.5 flex items-center justify-between px-5">
-            <h2 className="text-[20px] font-extrabold tracking-[-0.3px] text-[#1C1C1E]">
-              {t.popular}
-            </h2>
-            <motion.button
-              type="button"
-              onClick={handleSeeAll}
-              whileHover={{ opacity: 0.78 }}
-              whileTap={{ scale: 0.95 }}
-              className="cursor-pointer select-none border-none bg-transparent text-[13px] font-bold text-[#FF6B35] transition-opacity duration-200"
-            >
-              {t.seeAll}
-            </motion.button>
-          </div>
+        {/* Carrusel Popular */}
+        {popular.length > 0 && (
+          <section className="mb-7 mt-2.5">
+            <div className="mb-3.5 flex items-center justify-between px-5">
+              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+                {t.popular}
+              </h2>
 
-          <div className="flex gap-3.5 overflow-x-auto px-5 pb-2 pt-1">
-            {popular.map((recipe, index) => (
-              <motion.div
-                key={recipe.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.32,
-                  ease: iosEase,
-                  delay: Math.min(index * 0.05, 0.2),
-                }}
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.98 }}
-                className="shrink-0 transition-transform duration-200"
+              <motion.button
+                type="button"
+                onClick={() => handleNavigate('discover')}
+                whileHover={{ x: 2 }}
+                whileTap={{ scale: 0.95 }}
+                className="flex cursor-pointer select-none items-center gap-1 rounded-full border-none bg-[#FF6B35]/10 px-3 py-1 text-[12px] font-extrabold text-[#FF6B35] transition-colors hover:bg-[#FF6B35]/18"
               >
-                <RecipeCard recipe={recipe} size="large" onOpen={setOpenRecipe} />
-              </motion.div>
-            ))}
-          </div>
-        </section>
+                <span>{t.seeAll}</span>
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </motion.button>
+            </div>
 
-        {/* Categories */}
+            {/* py-4 da margen arriba y abajo para que la sombra y el hover no se corten */}
+            <div className="flex gap-3.5 overflow-x-auto px-5 pt-1 pb-5 [scrollbar-width:none]">
+              {popular.map((recipe, index) => (
+                <motion.div
+                  key={recipe.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.32,
+                    ease: iosEase,
+                    delay: Math.min(index * 0.05, 0.2),
+                  }}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="shrink-0 transition-transform duration-200"
+                >
+                  <RecipeCard recipe={recipe} size="large" onOpen={setOpenRecipe} />
+                </motion.div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Categorías: cada una con su color específico al seleccionarse */}
         <section className="mb-7">
           <div className="mb-3.5 flex items-center justify-between px-5">
-            <h2 className="text-[20px] font-extrabold tracking-[-0.3px] text-[#1C1C1E]">
+            <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
               {t.categories}
             </h2>
-            <span className="text-[13px] font-semibold text-[#AEAEB2]">
+            <span className="rounded-full bg-white/80 px-2.5 py-1 text-[12px] font-bold text-[#8E8E93] shadow-2xs">
               {suggested.length} {t.recipesCount}
             </span>
           </div>
 
-          <div className="flex gap-2.5 overflow-x-auto px-5 pb-2 pt-1">
+          <div className="flex gap-2.5 overflow-x-auto px-5 pt-1 pb-3 [scrollbar-width:none]">
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
@@ -274,7 +329,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           </div>
         </section>
 
-        {/* Suggested section */}
+        {/* Listado de Recetas Sugeridas como antes */}
         <section>
           <div className="flex flex-col gap-3.5 px-5">
             <AnimatePresence mode="popLayout">
