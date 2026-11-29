@@ -151,7 +151,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ repeat: Infinity, duration: 1.25, ease: 'linear' }}
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-[32px] shadow-[0_8px_24px_rgba(255,107,53,0.18)]"
+          className="flex h-16 w-16 items-center justify-center rounded-full text-[32px]"
         >
           🪄
         </motion.div>
