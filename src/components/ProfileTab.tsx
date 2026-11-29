@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Pencil, Check, Trash2 } from "lucide-react";
 
@@ -15,7 +15,7 @@ const iosEase = [0.22, 1, 0.36, 1] as const;
 
 export default function ProfileTab() {
   const { language, setLanguage } = useLanguage();
-  const t = translations[language].profile;
+  const t = translations[language].profile as Record<string, any>;
   const { user } = useAuth();
 
   const { recipes } = useRecipes();
@@ -45,9 +45,31 @@ export default function ProfileTab() {
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  const avatarPreviewUrl = useMemo(() => {
+    if (!avatarFile) return null;
+    return URL.createObjectURL(avatarFile);
+  }, [avatarFile]);
+
+  const bannerPreviewUrl = useMemo(() => {
+    if (!bannerFile) return null;
+    return URL.createObjectURL(bannerFile);
+  }, [bannerFile]);
+
+  useEffect(() => {
+    return () => {
+      if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    };
+  }, [avatarPreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (bannerPreviewUrl) URL.revokeObjectURL(bannerPreviewUrl);
+    };
+  }, [bannerPreviewUrl]);
+
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 18);
+      setIsScrolled(window.scrollY > 16);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -71,7 +93,6 @@ export default function ProfileTab() {
 
       setProfile(profileData);
 
-      // Cargar contador real de seguidores
       const { count: followersTotal, error: followersError } = await supabase
         .from("follows")
         .select("*", { count: "exact", head: true })
@@ -81,7 +102,6 @@ export default function ProfileTab() {
         setFollowersCount(followersTotal || 0);
       }
 
-      // Cargar contador real de seguidos
       const { count: followingTotal, error: followingError } = await supabase
         .from("follows")
         .select("*", { count: "exact", head: true })
@@ -105,21 +125,20 @@ export default function ProfileTab() {
   }, [user]);
 
   const myRecipes = recipes.filter((recipe) => recipe.author_id === user?.id);
-
   const savedList = recipes.filter((recipe) => savedRecipes.has(recipe.id));
 
   const startEditing = () => {
     setEditData({
-      name: profile.name || "",
-      username: profile.username || "",
-      bio: profile.bio || "",
-      interests: profile.interests || [],
+      name: profile?.name || "",
+      username: profile?.username || "",
+      bio: profile?.bio || "",
+      interests: profile?.interests || [],
     });
 
     setIsEditing(true);
   };
 
-  const handleRemoveAvatar = (e: React.MouseEvent) => {
+  const handleRemoveAvatar = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
     setAvatarFile(null);
@@ -144,7 +163,6 @@ export default function ProfileTab() {
     let avatarUrl = profile.avatar;
     let bannerUrl = profile.banner;
 
-    // Subir Avatar si hay archivo nuevo
     if (avatarFile) {
       const fileName = `${user.id}-avatar-${Date.now()}`;
       const { error: uploadError } = await supabase.storage
@@ -161,7 +179,6 @@ export default function ProfileTab() {
       avatarUrl = null;
     }
 
-    // Subir Banner si hay archivo nuevo
     if (bannerFile) {
       const fileName = `${user.id}-banner-${Date.now()}`;
       const { error: uploadError } = await supabase.storage
@@ -220,9 +237,12 @@ export default function ProfileTab() {
   };
 
   const displayRecipes = activeTab === "recipes" ? myRecipes : savedList;
+  const activeAvatarSrc = avatarPreviewUrl || profile?.avatar || null;
+  const activeBannerSrc = bannerPreviewUrl || profile?.banner || null;
 
   return (
-    <div className="mt-4 min-h-screen select-none bg-[#F2F2F7] pb-[100px]">
+    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[112px]">
+      {/* Toast flotante iOS 26 */}
       <AnimatePresence>
         {toast && (
           <motion.div
@@ -230,64 +250,70 @@ export default function ProfileTab() {
             animate={{ opacity: 1, y: 0, x: "-50%" }}
             exit={{ opacity: 0, y: -14, x: "-50%" }}
             transition={{ duration: 0.25, ease: iosEase }}
-            className="fixed left-1/2 top-6 z-[9999] select-none rounded-[20px] bg-white/85 px-5 py-3 font-bold text-[#1C1C1E] shadow-[0_10px_30px_rgba(0,0,0,0.15)] backdrop-blur-[20px]"
+            className="fixed left-1/2 top-6 z-[9999] flex select-none items-center gap-2 rounded-full border border-black/[0.05] bg-white/95 px-5 py-3 text-sm font-extrabold text-[#1C1C1E] shadow-[0_12px_32px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
           >
-            ✅ {toast}
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#34C759] text-xs text-white">
+              ✓
+            </span>
+            <span>{toast}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Header Sticky con degradé de desvanecimiento (100% arriba -> 0% abajo) */}
+      {/* Header Sticky con degradé suave y glassmorphism iOS 26 */}
       <header
         style={{
           WebkitMaskImage:
-            "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 64%, rgba(0,0,0,0) 100%)",
+            "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)",
           maskImage:
-            "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 64%, rgba(0,0,0,0) 100%)",
+            "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)",
         }}
-        className="sticky top-0 z-30 select-none bg-[#F2F2F7]/85 pb-7 pt-[calc(env(safe-area-inset-top,44px)+12px)] backdrop-blur-[20px] backdrop-saturate-[180%]"
+        className="sticky top-0 z-30 select-none bg-[#F2F2F7]/85 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%]"
       >
-        <div className="flex items-center justify-between px-5 pb-3 pt-1">
+        <div className="flex items-center justify-between px-5">
           <motion.h1
-            animate={{ color: isScrolled ? "#FF6B35" : "#18181B" }}
+            animate={{ color: isScrolled ? "#FF6B35" : "#1C1C1E" }}
             transition={{ duration: 0.25, ease: iosEase }}
-            className="m-0 text-2xl font-extrabold tracking-[-0.4px]"
+            className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px]"
           >
             {t.title}
           </motion.h1>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {isEditing ? (
               <motion.button
                 type="button"
+                aria-label="Save profile"
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.92 }}
+                transition={{ type: "spring", stiffness: 480, damping: 28 }}
                 onClick={saveProfile}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-none bg-[#34C759] text-white shadow-lg transition-shadow duration-200"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-none bg-[#34C759] text-white shadow-[0_6px_18px_rgba(52,199,89,0.35)] transition-shadow hover:shadow-[0_8px_22px_rgba(52,199,89,0.45)]"
               >
-                <Check size={20} strokeWidth={3} />
+                <Check size={19} strokeWidth={3} />
               </motion.button>
             ) : (
               <>
                 <motion.button
                   type="button"
-                  whileHover={{ scale: 1.03, y: -1 }}
+                  whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.95 }}
+                  transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={startEditing}
-                  className="flex cursor-pointer items-center gap-2 rounded-full border-none bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] px-4 py-2 text-[13px] font-bold text-white shadow-[0_6px_18px_rgba(255,107,53,.28)] transition-shadow duration-200 hover:shadow-[0_8px_22px_rgba(255,107,53,.38)]"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-full border-none bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] px-4 py-2 text-[13px] font-extrabold text-white shadow-[0_4px_14px_rgba(255,107,53,0.32)] transition-shadow hover:shadow-[0_6px_18px_rgba(255,107,53,0.42)]"
                 >
-                  <Pencil size={15} />
-                  {t.editProfile}
+                  <Pencil size={14} strokeWidth={2.4} />
+                  <span>{t.editProfile}</span>
                 </motion.button>
 
-                {/* Settings button */}
                 <motion.button
                   type="button"
-                  whileHover={{ scale: 1.05, y: -1 }}
+                  aria-label="Settings"
+                  whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.92 }}
-                  transition={{ type: "spring", stiffness: 460, damping: 28 }}
+                  transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={() => setShowSettings(true)}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-none bg-white text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-shadow duration-200 hover:shadow-[0_6px_16px_rgba(0,0,0,0.09)]"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
                 >
                   <svg
                     width="18"
@@ -295,7 +321,7 @@ export default function ProfileTab() {
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="2"
+                    strokeWidth="2.1"
                     strokeLinecap="round"
                   >
                     <circle cx="12" cy="12" r="3" />
@@ -308,32 +334,29 @@ export default function ProfileTab() {
         </div>
       </header>
 
-      <div className="px-5 pt-3">
-        {/* Contenedor del Perfil con Banner */}
+      <div className="px-5 pt-1">
+        {/* Tarjeta principal de Perfil */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, ease: iosEase }}
-          className="mb-4 overflow-hidden rounded-[32px] bg-white shadow-[0_10px_30px_rgba(0,0,0,.06)]"
+          transition={{ duration: 0.32, ease: iosEase }}
+          className="mb-4 overflow-hidden rounded-[32px] border border-black/[0.04] bg-white shadow-[0_8px_28px_rgba(0,0,0,0.05)]"
         >
-          {/* Banner de fondo */}
+          {/* Banner */}
           <div
             style={{
-              background: bannerFile
-                ? `url(${URL.createObjectURL(bannerFile)}) center/cover no-repeat`
-                : profile?.banner
-                  ? `url(${profile.banner}) center/cover no-repeat`
-                  : "linear-gradient(135deg, #FF6B35, #FF9A5C)",
+              background: activeBannerSrc
+                ? `url(${activeBannerSrc}) center/cover no-repeat`
+                : "linear-gradient(135deg, #FF6B35 0%, #FF9A5C 100%)",
             }}
-            className="relative h-[130px] w-full"
+            className="relative h-[132px] w-full"
           >
-            {/* Botón de lápiz gris oscuro para editar banner en modo edición */}
             {isEditing && (
               <label
-                title="Cambiar banner"
-                className="absolute right-3 top-3 z-[3] flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#3A3A3C] text-white shadow-[0_2px_8px_rgba(0,0,0,0.25)] transition-transform duration-200 hover:scale-105"
+                title={t.changeBanner || "Cambiar banner"}
+                className="absolute right-3.5 top-3.5 z-[3] flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/45 text-white shadow-sm backdrop-blur-md transition-transform duration-200 hover:scale-105 active:scale-95"
               >
-                <Pencil size={15} />
+                <Pencil size={14} strokeWidth={2.4} />
                 <input
                   type="file"
                   accept="image/*"
@@ -343,27 +366,23 @@ export default function ProfileTab() {
               </label>
             )}
 
-            <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-black/15 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/15 to-transparent" />
           </div>
 
-          <div className="px-6 pb-6">
-            <div className="relative z-[2] -mt-[46px] mb-[18px] flex justify-center">
-              {/* Contenedor del Avatar con soporte para Hover y Borrado */}
+          <div className="px-5 pb-6">
+            {/* Avatar */}
+            <div className="relative z-[2] -mt-[46px] mb-3.5 flex justify-center">
               <div className="group relative inline-block">
-                {avatarFile || profile?.avatar ? (
+                {activeAvatarSrc ? (
                   <img
-                    src={
-                      avatarFile
-                        ? URL.createObjectURL(avatarFile)
-                        : profile?.avatar
-                    }
+                    src={activeAvatarSrc}
                     alt={profile?.name}
                     draggable={false}
                     onContextMenu={(e) => e.preventDefault()}
-                    className="pointer-events-none h-[84px] w-[84px] select-none rounded-full border-4 border-white object-cover shadow-[0_8px_20px_rgba(0,0,0,.15)]"
+                    className="pointer-events-none h-[88px] w-[88px] select-none rounded-full border-4 border-white object-cover shadow-[0_8px_22px_rgba(0,0,0,0.14)]"
                   />
                 ) : (
-                  <div className="flex h-[84px] w-[84px] items-center justify-center rounded-full border-4 border-white bg-[#E5E5EA] shadow-[0_8px_20px_rgba(0,0,0,.15)]">
+                  <div className="flex h-[88px] w-[88px] items-center justify-center rounded-full border-4 border-white bg-[#F2F2F7] shadow-[0_8px_22px_rgba(0,0,0,0.1)]">
                     <svg
                       width="34"
                       height="34"
@@ -380,24 +399,22 @@ export default function ProfileTab() {
                   </div>
                 )}
 
-                {/* Tacho de basura rojo al hacer hover en modo edición */}
-                {isEditing && (avatarFile || profile?.avatar) && (
-                  <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                {isEditing && activeAvatarSrc && (
+                  <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                     <button
                       type="button"
                       onClick={handleRemoveAvatar}
-                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-none bg-red-500 text-white shadow-lg transition-transform hover:scale-110"
-                      title="Eliminar foto"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-none bg-[#FF3B30] text-white shadow-md transition-transform hover:scale-105 active:scale-95"
+                      title={t.removePhoto || "Eliminar foto"}
                     >
-                      <Trash2 size={18} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 )}
 
-                {/* Botón de lápiz para cambiar foto */}
                 {isEditing && (
-                  <label className="absolute bottom-0 right-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#FF6B35] text-white shadow-[0_4px_10px_rgba(0,0,0,0.15)] transition-transform duration-200 hover:scale-105">
-                    <Pencil size={13} />
+                  <label className="absolute bottom-0 right-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#FF6B35] text-white shadow-sm transition-transform duration-200 hover:scale-105 active:scale-95">
+                    <Pencil size={12} strokeWidth={2.5} />
                     <input
                       type="file"
                       accept="image/*"
@@ -411,6 +428,7 @@ export default function ProfileTab() {
               </div>
             </div>
 
+            {/* Datos del usuario */}
             <div className="text-center">
               {isEditing ? (
                 <input
@@ -421,10 +439,10 @@ export default function ProfileTab() {
                       name: e.target.value,
                     })
                   }
-                  className="w-full select-text rounded-xl bg-[#F2F2F7] px-3 py-2 text-center text-2xl font-extrabold outline-none"
+                  className="w-full select-text rounded-[16px] border border-black/[0.05] bg-[#F7F7FA] px-3.5 py-2 text-center text-xl font-black text-[#1C1C1E] outline-none transition-all focus:border-[#FF6B35] focus:bg-white focus:shadow-[0_0_0_4px_rgba(255,107,53,0.12)]"
                 />
               ) : (
-                <h2 className="m-0 text-2xl font-extrabold text-[#1C1C1E]">
+                <h2 className="m-0 text-[23px] font-black tracking-[-0.4px] text-[#1C1C1E]">
                   {profile?.name}
                 </h2>
               )}
@@ -438,10 +456,10 @@ export default function ProfileTab() {
                       username: e.target.value,
                     })
                   }
-                  className="mt-2 w-full select-text rounded-xl bg-[#F2F2F7] px-3 py-2 text-center text-zinc-500 outline-none"
+                  className="mt-2 w-full select-text rounded-[16px] border border-black/[0.05] bg-[#F7F7FA] px-3.5 py-2 text-center text-sm font-bold text-[#636366] outline-none transition-all focus:border-[#FF6B35] focus:bg-white focus:shadow-[0_0_0_4px_rgba(255,107,53,0.12)]"
                 />
               ) : (
-                <p className="m-0 mt-1 font-semibold text-[#8E8E93]">
+                <p className="m-0 mt-0.5 text-sm font-bold text-[#8E8E93]">
                   @{profile?.username}
                 </p>
               )}
@@ -455,18 +473,20 @@ export default function ProfileTab() {
                       bio: e.target.value,
                     })
                   }
-                  className="mt-4 w-full resize-none select-text rounded-2xl bg-[#F2F2F7] p-3 text-center text-sm text-zinc-700 outline-none"
+                  className="mt-3 w-full resize-none select-text rounded-[18px] border border-black/[0.05] bg-[#F7F7FA] p-3 text-center text-sm font-medium text-[#1C1C1E] outline-none transition-all focus:border-[#FF6B35] focus:bg-white focus:shadow-[0_0_0_4px_rgba(255,107,53,0.12)]"
                   rows={3}
                 />
               ) : (
-                <p className="mx-auto mt-3 max-w-[320px] text-sm leading-relaxed text-zinc-500">
-                  {profile?.bio}
-                </p>
+                profile?.bio && (
+                  <p className="mx-auto mt-2.5 max-w-[320px] text-[13.5px] leading-[1.5] text-[#636366]">
+                    {profile.bio}
+                  </p>
+                )
               )}
             </div>
 
-            {/* Contenedor de Contadores */}
-            <div className="mt-6 grid grid-cols-3 gap-3">
+            {/* Contadores */}
+            <div className="mt-5 grid grid-cols-3 gap-2.5">
               {[
                 {
                   value: myRecipes.length,
@@ -483,13 +503,12 @@ export default function ProfileTab() {
               ].map((stat) => (
                 <div
                   key={stat.label}
-                  className="rounded-2xl bg-[#F7F7FA] px-2 py-4 text-center transition-transform duration-200 hover:-translate-y-0.5"
+                  className="rounded-[20px] border border-black/[0.03] bg-[#F7F7FA] px-2 py-3.5 text-center transition-transform duration-200 hover:-translate-y-0.5"
                 >
-                  <div className="text-2xl font-extrabold text-zinc-900">
+                  <div className="text-[22px] font-black tracking-[-0.3px] text-[#1C1C1E]">
                     {stat.value}
                   </div>
-
-                  <div className="mt-1 text-xs font-semibold text-zinc-400">
+                  <div className="mt-0.5 text-[11px] font-bold text-[#8E8E93]">
                     {stat.label}
                   </div>
                 </div>
@@ -498,81 +517,70 @@ export default function ProfileTab() {
           </div>
         </motion.div>
 
-        {/* INTERESTS */}
+        {/* Intereses */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, ease: iosEase, delay: 0.04 }}
-          className="mb-4 rounded-[32px] bg-white p-4 shadow-sm"
+          transition={{ duration: 0.34, ease: iosEase, delay: 0.04 }}
+          className="mb-4 rounded-[28px] border border-black/[0.04] bg-white p-4 shadow-[0_6px_22px_rgba(0,0,0,0.04)]"
         >
-          <div className="mx-1 mt-1">
-            <p className="mb-3 mt-0 text-xs font-bold uppercase tracking-wider text-zinc-500">
-              {t.interests}
-            </p>
+          <p className="mb-3 mt-0 px-1 text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#8E8E93]">
+            {t.interests}
+          </p>
 
-            <div className="flex flex-wrap gap-2">
-              {isEditing
-                ? CATEGORIES.map((cat) => {
-                    const isSelected = editData.interests.includes(cat.id);
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => toggleEditInterest(cat.id)}
-                        style={{
-                          background: isSelected ? cat.bgColor : "#F2F2F7",
-                          border: `1.5px solid ${isSelected ? cat.color : "#E5E5EA"}`,
-                          opacity: isSelected ? 1 : 0.6,
-                        }}
-                        className="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 transition-all"
-                      >
-                        <span>{cat.emoji}</span>
-                        <span
-                          style={{
-                            color: isSelected ? cat.color : "#8E8E93",
-                          }}
-                          className="text-xs font-bold"
-                        >
-                          {cat.name[language]}
-                        </span>
-                      </button>
-                    );
-                  })
-                : interests.map((id) => {
-                    const cat = CATEGORIES.find((c) => c.id === id);
-                    if (!cat) return null;
-                    return (
-                      <div
-                        key={cat.id}
-                        style={{
-                          background: cat.bgColor,
-                        }}
-                        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-transform duration-200 hover:-translate-y-0.5"
-                      >
-                        <span>{cat.emoji}</span>
-                        <span
-                          style={{
-                            color: cat.color,
-                          }}
-                          className="text-xs font-bold"
-                        >
-                          {cat.name[language]}
-                        </span>
-                      </div>
-                    );
-                  })}
+          <div className="flex flex-wrap gap-2">
+            {isEditing
+              ? CATEGORIES.map((cat) => {
+                  const isSelected = editData.interests.includes(cat.id);
+                  return (
+                    <motion.button
+                      key={cat.id}
+                      type="button"
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => toggleEditInterest(cat.id)}
+                      style={{
+                        backgroundColor: isSelected ? cat.bgColor : "#F2F2F7",
+                        color: isSelected ? cat.color : "#8E8E93",
+                        borderColor: isSelected ? `${cat.color}44` : "transparent",
+                      }}
+                      className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200"
+                    >
+                      <span>{cat.emoji}</span>
+                      <span>{cat.name[language]}</span>
+                    </motion.button>
+                  );
+                })
+              : interests.map((id) => {
+                  const cat = CATEGORIES.find((c) => c.id === id);
+                  if (!cat) return null;
+                  return (
+                    <div
+                      key={cat.id}
+                      style={{
+                        backgroundColor: cat.bgColor,
+                        color: cat.color,
+                      }}
+                      className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-transform duration-200 hover:-translate-y-0.5"
+                    >
+                      <span>{cat.emoji}</span>
+                      <span>{cat.name[language]}</span>
+                    </div>
+                  );
+                })}
 
-              {!isEditing && interests.length === 0 && (
-                <p className="m-0 text-xs italic text-zinc-400">
-                  Sin intereses seleccionados
-                </p>
-              )}
-            </div>
+            {!isEditing && interests.length === 0 && (
+              <p className="m-0 px-1 text-xs font-semibold text-[#8E8E93]">
+                {t.noInterests ||
+                  (language === "en"
+                    ? "No interests selected yet"
+                    : "Sin intereses seleccionados")}
+              </p>
+            )}
           </div>
         </motion.div>
 
-        {/* TABS */}
-        <div className="mb-4 flex rounded-full bg-white p-1 shadow-sm">
+        {/* Segmented Control: Mis Recetas / Guardadas */}
+        <div className="mb-4 flex rounded-full border border-black/[0.04] bg-white p-1 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
           {(
             [
               {
@@ -585,7 +593,7 @@ export default function ProfileTab() {
                 label: t.saved,
                 icon: "🔖",
               },
-            ] as { key: "recipes" | "saved"; label: string; icon: string }[]
+            ] as const
           ).map((tab) => {
             const isActive = activeTab === tab.key;
             return (
@@ -593,216 +601,193 @@ export default function ProfileTab() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`relative flex-1 cursor-pointer rounded-full border-none py-3 text-sm font-bold transition-colors duration-200 ${
-                  isActive ? "text-white" : "bg-transparent text-zinc-400"
+                className={`relative flex-1 cursor-pointer rounded-full border-none py-2.5 text-[13px] font-extrabold transition-colors duration-200 ${
+                  isActive ? "text-white" : "bg-transparent text-[#8E8E93]"
                 }`}
               >
                 {isActive && (
                   <motion.div
                     layoutId="profile-active-tab-pill"
                     transition={{ type: "spring", stiffness: 460, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] shadow-md"
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] shadow-[0_4px_12px_rgba(255,107,53,0.32)]"
                   />
                 )}
-                <span className="relative z-[1]">
-                  {tab.icon} {tab.label}
+                <span className="relative z-[1] flex items-center justify-center gap-1.5">
+                  <span>{tab.icon}</span>
+                  <span>{tab.label}</span>
                 </span>
               </button>
             );
           })}
         </div>
 
-        {/* RECIPES GRID */}
-        {
-          displayRecipes.length===0 ? (
-            <div className="
-            py-12
-            text-center
-            ">
-              <div className="
-              mb-3
-              text-5xl
-              ">
-                {
-                  activeTab==="recipes"
-                  ?
-                  "🍳"
-                  :
-                  "🔖"
-                }
-              </div>
-
-              <p className="
-              font-bold
-              text-zinc-900
-              ">
-                {activeTab==="recipes"
-                ?"Aún no hay recetas"
-                :"Sin guardadas"}
-              </p>
-
-              <p className="
-              mt-1
-              text-sm
-              text-zinc-400
-              ">
-                {activeTab==="recipes"
-                ?"Comparte tu primera receta"
-                :"Guarda recetas que te gusten"}
-              </p>
+        {/* Grilla de Recetas */}
+        {displayRecipes.length === 0 ? (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, ease: iosEase }}
+            className="flex flex-col items-center justify-center rounded-[28px] border border-black/[0.04] bg-white px-6 py-12 text-center shadow-[0_4px_18px_rgba(0,0,0,0.03)]"
+          >
+            <div className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full bg-[#F2F2F7] text-[28px]">
+              {activeTab === "recipes" ? "🍳" : "🔖"}
             </div>
-          ) : (
-            <div className="
-            grid
-            grid-cols-3
-            gap-0
-            overflow-hidden
-            rounded-3xl
-            mb-10
-            ">
-            {displayRecipes.map(recipe=>(
-              <button
+
+            <p className="m-0 text-[15px] font-extrabold text-[#1C1C1E]">
+              {activeTab === "recipes"
+                ? t.emptyRecipesTitle ||
+                  (language === "en" ? "No recipes yet" : "Aún no hay recetas")
+                : t.emptySavedTitle ||
+                  (language === "en" ? "No saved recipes" : "Sin guardadas")}
+            </p>
+
+            <p className="m-0 mt-1 text-xs font-medium text-[#8E8E93]">
+              {activeTab === "recipes"
+                ? t.emptyRecipesSubtitle ||
+                  (language === "en"
+                    ? "Share your first recipe"
+                    : "Comparte tu primera receta")
+                : t.emptySavedSubtitle ||
+                  (language === "en"
+                    ? "Save recipes you like"
+                    : "Guarda recetas que te gusten")}
+            </p>
+          </motion.div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2">
+            {displayRecipes.map((recipe, index) => (
+              <motion.button
                 key={recipe.id}
-                onClick={()=>
-                  setOpenRecipe(recipe)
-                }
-                className="
-                relative
-                aspect-square
-                overflow-hidden
-                bg-zinc-100
-                "
+                type="button"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.25,
+                  ease: iosEase,
+                  delay: Math.min(index * 0.03, 0.16),
+                }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setOpenRecipe(recipe)}
+                className="group relative aspect-square cursor-pointer overflow-hidden rounded-[20px] border border-black/[0.04] bg-white p-0 shadow-[0_3px_12px_rgba(0,0,0,0.04)]"
               >
                 <img
                   src={recipe.image}
                   alt={recipe.title}
-                  className="
-                  h-full
-                  w-full
-                  object-cover
-                  transition
-                  hover:scale-105
-                  "
+                  draggable={false}
+                  className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                 />
 
-                <div className="
-                absolute
-                inset-0
-                bg-gradient-to-t
-                from-black/70
-                to-transparent
-                "/>
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
 
-                <p className="
-                absolute
-                bottom-4
-                left-4
-                right-2
-                text-left
-                text-xs
-                font-bold
-                text-white
-                ">
+                <p className="pointer-events-none absolute inset-x-2.5 bottom-2.5 m-0 line-clamp-2 text-left text-[11px] font-extrabold leading-[1.25] text-white">
                   {recipe.title}
                 </p>
-              </button>
-
+              </motion.button>
             ))}
-            </div>
-          )
-        }
+          </div>
+        )}
+      </div>
 
-        {/* SETTINGS */}
-        <AnimatePresence>
-          {showSettings && (
+      {/* Modal de Ajustes estilo iOS 26 */}
+      <AnimatePresence>
+        {showSettings && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24, ease: iosEase }}
+            onClick={() => setShowSettings(false)}
+            className="fixed inset-0 z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
+          >
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2, ease: iosEase }}
-              onClick={() => setShowSettings(false)}
-              className="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 backdrop-blur-[4px]"
+              onClick={(e) => e.stopPropagation()}
+              initial={{ y: "100%", scale: 0.98 }}
+              animate={{ y: 0, scale: 1 }}
+              exit={{ y: "100%", scale: 0.98 }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="w-full max-w-[460px] rounded-t-[34px] bg-[#F7F7FA] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
             >
-              <motion.div
-                onClick={(e) => e.stopPropagation()}
-                initial={{ y: "100%" }}
-                animate={{ y: 0 }}
-                exit={{ y: "100%" }}
-                transition={{ type: "spring", stiffness: 280, damping: 28 }}
-                className="w-full max-w-[480px] rounded-t-[28px] bg-white p-6 shadow-[0_-12px_40px_rgba(0,0,0,0.16)]"
-              >
-                {/* Header */}
-                <div className="mb-6 flex items-center justify-between">
-                  <h3 className="m-0 text-xl font-extrabold text-[#1C1C1E]">
-                    {t.settings}
-                  </h3>
+              <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15 sm:hidden" />
 
-                  <motion.button
-                    type="button"
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.9 }}
-                    onClick={() => setShowSettings(false)}
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-none bg-[#F2F2F7] text-xs font-bold text-[#636366] transition-colors duration-200 hover:bg-[#E5E5EA]"
-                  >
-                    ✕
-                  </motion.button>
-                </div>
+              <div className="mb-5 flex items-center justify-between">
+                <h3 className="m-0 text-[20px] font-black tracking-[-0.35px] text-[#1C1C1E]">
+                  {t.settings}
+                </h3>
 
-                <div className="flex flex-col gap-4">
-                  {/* Switch de Idioma iOS 26 Vibes */}
-                  <div className="flex items-center justify-between rounded-[20px] bg-[#F2F2F7] p-4">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xl">🌐</span>
-                      <span className="font-bold text-[#1C1C1E]">
-                        {t.language}
-                      </span>
-                    </div>
+                <motion.button
+                  type="button"
+                  aria-label="Close settings"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => setShowSettings(false)}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/[0.04] bg-white text-xs font-extrabold text-[#636366] shadow-2xs transition-colors hover:bg-[#EFEFF4] hover:text-[#1C1C1E]"
+                >
+                  ✕
+                </motion.button>
+              </div>
 
-                    <div className="relative flex rounded-full border border-black/[0.04] bg-[#E5E5EA] p-1 shadow-inner">
-                      {(["es", "en"] as const).map((langOption) => {
-                        const isSelected = language === langOption;
-                        return (
-                          <button
-                            key={langOption}
-                            type="button"
-                            onClick={() => setLanguage(langOption)}
-                            className={`relative z-[1] cursor-pointer rounded-full border-none px-4 py-1.5 text-[13px] font-extrabold uppercase transition-colors duration-200 ${
-                              isSelected ? "text-[#1C1C1E]" : "text-[#8E8E93]"
-                            }`}
-                          >
-                            {isSelected && (
-                              <motion.div
-                                layoutId="ios26-language-switch-thumb"
-                                transition={{
-                                  type: "spring",
-                                  stiffness: 520,
-                                  damping: 32,
-                                }}
-                                className="absolute inset-0 -z-[1] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.12),0_1px_2px_rgba(0,0,0,0.06)]"
-                              />
-                            )}
-                            {langOption.toUpperCase()}
-                          </button>
-                        );
-                      })}
-                    </div>
+              <div className="flex flex-col gap-3 pb-2">
+                {/* Switch de Idioma */}
+                <div className="flex items-center justify-between rounded-[22px] border border-black/[0.04] bg-white p-4 shadow-[0_2px_10px_rgba(0,0,0,0.025)]">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F2F7] text-lg">
+                      🌐
+                    </span>
+                    <span className="text-sm font-extrabold text-[#1C1C1E]">
+                      {t.language}
+                    </span>
                   </div>
 
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.985 }}
-                    onClick={handleLogout}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-2xl border-none bg-[#F2F2F7] px-4 py-4 font-bold text-red-500 transition-colors hover:bg-[#E9E9EE]"
-                  >
-                    <span>🚪 {t.logout}</span>
-                    <span>→</span>
-                  </motion.button>
+                  <div className="relative flex rounded-full border border-black/[0.04] bg-[#F2F2F7] p-1">
+                    {(["es", "en"] as const).map((langOption) => {
+                      const isSelected = language === langOption;
+                      return (
+                        <button
+                          key={langOption}
+                          type="button"
+                          onClick={() => setLanguage(langOption)}
+                          className={`relative z-[1] cursor-pointer rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors duration-200 ${
+                            isSelected ? "text-[#1C1C1E]" : "text-[#8E8E93]"
+                          }`}
+                        >
+                          {isSelected && (
+                            <motion.div
+                              layoutId="ios26-language-switch-thumb"
+                              transition={{
+                                type: "spring",
+                                stiffness: 520,
+                                damping: 32,
+                              }}
+                              className="absolute inset-0 -z-[1] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.1)]"
+                            />
+                          )}
+                          {langOption.toUpperCase()}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </motion.div>
+
+                {/* Cerrar sesión */}
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.985 }}
+                  onClick={handleLogout}
+                  className="flex w-full cursor-pointer items-center justify-between rounded-[22px] border border-black/[0.04] bg-white px-4 py-4 text-sm font-extrabold text-[#FF3B30] shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-colors hover:bg-[#FFF5F5]"
+                >
+                  <span className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF3B30]/10 text-base">
+                      🚪
+                    </span>
+                    <span>{t.logout}</span>
+                  </span>
+                  <span className="text-[#8E8E93]">→</span>
+                </motion.button>
+              </div>
             </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {openRecipe && (
