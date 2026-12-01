@@ -20,15 +20,31 @@ type Props = {
   onNavigateToProfile?: () => void;
 };
 
+function getRecipeIngredientNames(recipe: Recipe): string[] {
+  const raw = (recipe as any).ingredients;
+  if (!Array.isArray(raw)) return [];
+
+  return raw
+    .map((ing: any) => {
+      if (typeof ing === 'string') return ing.trim().toLowerCase();
+      if (ing && typeof ing === 'object') {
+        return String(ing.name || ing.ingredient || ing.title || '')
+          .trim()
+          .toLowerCase();
+      }
+      return '';
+    })
+    .filter(Boolean);
+}
+
 export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Props) {
   const { user } = useAuth();
   const { deleteRecipe } = useRecipes();
-  const { addRecipeToShoppingList } = useShoppingList();
+  const { items, addRecipeToShoppingList } = useShoppingList();
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [toast, setToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
-  const [justAddedToBasket, setJustAddedToBasket] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -65,6 +81,20 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const liked = isLiked(recipe.id);
   const saved = isSaved(recipe.id);
   const likes = getLikes(recipe.id);
+
+  // Verificar si TODOS los ingredientes de la receta están actualmente en el carrito
+  const recipeIngredientNames = getRecipeIngredientNames(recipe);
+  const recipeBasketItems = items.filter(
+    (item) => String(item.recipeId) === String(recipe.id)
+  );
+  const basketNamesSet = new Set(
+    recipeBasketItems.map((item) => item.name.trim().toLowerCase())
+  );
+
+  const isAllIngredientsInBasket =
+    recipeIngredientNames.length > 0
+      ? recipeIngredientNames.every((name) => basketNamesSet.has(name))
+      : recipeBasketItems.length > 0;
 
   const recipeAny = recipe as any;
   const isOwner = Boolean(user?.id && user.id === recipe.author_id);
@@ -143,7 +173,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const handleAddToBasket = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     addRecipeToShoppingList(recipe);
-    setJustAddedToBasket(true);
     setToastMessage(
       language === 'en'
         ? 'Ingredients added to shopping list'
@@ -151,7 +180,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     );
     setToast(true);
     window.setTimeout(() => setToast(false), 1500);
-    window.setTimeout(() => setJustAddedToBasket(false), 1600);
   };
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -643,80 +671,89 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
             </div>
 
             <div className="relative -mt-7 rounded-t-[28px] bg-[#F7F7FA] px-5 pt-5">
-              {/* Fila unificada: Likes + Guardar + Canasto a la izquierda, Tiempo + Porciones a la derecha */}
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-black/[0.04] bg-white px-2.5 py-2 shadow-[0_4px_18px_rgba(0,0,0,0.04)]">
-                <div className="flex items-center gap-1.5">
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.9 }}
-                    onClick={handleLike}
-                    className={`flex cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3 py-2 text-xs font-extrabold transition-all duration-200 ${
-                      liked
-                        ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
-                        : 'bg-[#F2F2F7] text-[#636366] hover:bg-[#E5E5EA]'
-                    }`}
-                  >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill={liked ? '#FF2D55' : 'none'}
-                      stroke={liked ? '#FF2D55' : 'currentColor'}
-                      strokeWidth="2.2"
+              {/* Bloque rediseñado: Acciones diferenciadas (Like, Guardar, Canasto) + Métricas de cocina */}
+              <div className="mb-4 flex flex-col gap-2.5">
+                {/* Fila 1: Like y Guardar a la izquierda + Botón Canasto protagonista a la derecha */}
+                <div className="flex items-center justify-between gap-2.5 rounded-[24px] border border-black/[0.04] bg-white p-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.045)]">
+                  <div className="flex items-center gap-2">
+                    <motion.button
+                      type="button"
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={handleLike}
+                      className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3.5 text-xs font-extrabold transition-all duration-200 ${
+                        liked
+                          ? 'bg-[#FF2D55]/14 text-[#FF2D55] shadow-[0_3px_10px_rgba(255,45,85,0.14)]'
+                          : 'bg-[#F2F2F7] text-[#3A3A3C] hover:bg-[#E5E5EA]'
+                      }`}
                     >
-                      <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
-                    </svg>
-                    <span>{likes}</span>
-                  </motion.button>
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill={liked ? '#FF2D55' : 'none'}
+                        stroke={liked ? '#FF2D55' : 'currentColor'}
+                        strokeWidth="2.3"
+                      >
+                        <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+                      </svg>
+                      <span>{likes}</span>
+                    </motion.button>
 
-                  <motion.button
-                    type="button"
-                    aria-label="Save"
-                    whileTap={{ scale: 0.9 }}
-                    onClick={handleSave}
-                    className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-[16px] border-none transition-all duration-200 ${
-                      saved
-                        ? 'bg-[#FF6B35]/15 text-[#FF6B35]'
-                        : 'bg-[#F2F2F7] text-[#636366] hover:bg-[#E5E5EA]'
-                    }`}
-                  >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill={saved ? '#FF6B35' : 'none'}
-                      stroke={saved ? '#FF6B35' : 'currentColor'}
-                      strokeWidth="2.2"
+                    <motion.button
+                      type="button"
+                      aria-label="Save"
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={handleSave}
+                      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-[16px] border-none transition-all duration-200 ${
+                        saved
+                          ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
+                          : 'bg-[#F2F2F7] text-[#3A3A3C] hover:bg-[#E5E5EA]'
+                      }`}
                     >
-                      <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
-                    </svg>
-                  </motion.button>
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill={saved ? 'currentColor' : 'none'}
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                      >
+                        <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
+                      </svg>
+                    </motion.button>
+                  </div>
 
-                  {/* Botón iOS 26 rediseñado: Agregar ingredientes al canasto */}
+                  {/* Botón Canasto con estilo propio diferenciado */}
                   <motion.button
                     type="button"
                     aria-label={
-                      language === 'en'
+                      isAllIngredientsInBasket
+                        ? language === 'en'
+                          ? 'Ingredients added to shopping basket'
+                          : 'Ingredientes agregados al canasto'
+                        : language === 'en'
                         ? 'Add ingredients to shopping basket'
                         : 'Agregar ingredientes al canasto'
                     }
                     whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.94 }}
+                    whileTap={{ scale: 0.95 }}
                     onClick={handleAddToBasket}
-                    className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3 text-xs font-extrabold transition-all duration-200 ${
-                      justAddedToBasket
-                        ? 'bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_12px_rgba(255,107,53,0.35)]'
-                        : 'bg-[#FF6B35]/12 text-[#FF6B35] hover:bg-[#FF6B35]/20'
+                    className={`flex h-10 cursor-pointer items-center gap-2 rounded-[17px] px-4 text-xs font-black tracking-[-0.1px] transition-all duration-200 ${
+                      isAllIngredientsInBasket
+                        ? 'border border-[#FF6B35]/30 bg-[#FF6B35]/14 text-[#E6511B] shadow-2xs'
+                        : 'border-none bg-gradient-to-r from-[#FF6B35] to-[#FF9452] text-white shadow-[0_6px_18px_rgba(255,107,53,0.36)] hover:brightness-105'
                     }`}
                   >
-                    {justAddedToBasket ? (
+                    {isAllIngredientsInBasket ? (
                       <svg
-                        width="14"
-                        height="14"
+                        width="15"
+                        height="15"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="2.6"
+                        strokeWidth="2.8"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
@@ -724,12 +761,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       </svg>
                     ) : (
                       <svg
-                        width="14"
-                        height="14"
+                        width="15"
+                        height="15"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="2.3"
+                        strokeWidth="2.4"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
@@ -739,10 +776,10 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       </svg>
                     )}
                     <span>
-                      {justAddedToBasket
+                      {isAllIngredientsInBasket
                         ? language === 'en'
                           ? 'Added'
-                          : 'Listo'
+                          : 'Agregado'
                         : language === 'en'
                         ? 'Basket'
                         : 'Canasto'}
@@ -750,19 +787,34 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   </motion.button>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <div className="flex items-center gap-1 rounded-[16px] bg-[#F7F7FA] px-2.5 py-2 text-xs font-extrabold text-[#1C1C1E]">
-                    <span>⏱</span>
-                    <span>
-                      {recipe.duration ?? 0} {minutesLabel}
-                    </span>
+                {/* Fila 2: Tarjetas de métricas (Tiempo y Porciones) diferenciadas de los botones */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="flex items-center gap-2.5 rounded-[20px] border border-black/[0.04] bg-white/90 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FF9500]/14 text-sm">
+                      ⏱
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[10px] font-bold uppercase tracking-[0.04em] text-[#8E8E93]">
+                        {language === 'en' ? 'Time' : 'Tiempo'}
+                      </span>
+                      <span className="block truncate text-[13px] font-extrabold text-[#1C1C1E]">
+                        {recipe.duration ?? 0} {minutesLabel}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-1 rounded-[16px] bg-[#F7F7FA] px-2.5 py-2 text-xs font-extrabold text-[#1C1C1E]">
-                    <span>🍽</span>
-                    <span>
-                      {recipe.servings ?? 0} {servingsLabel}
-                    </span>
+                  <div className="flex items-center gap-2.5 rounded-[20px] border border-black/[0.04] bg-white/90 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#34C759]/14 text-sm">
+                      🍽
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[10px] font-bold uppercase tracking-[0.04em] text-[#8E8E93]">
+                        {language === 'en' ? 'Yield' : 'Rinde'}
+                      </span>
+                      <span className="block truncate text-[13px] font-extrabold text-[#1C1C1E]">
+                        {recipe.servings ?? 0} {servingsLabel}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -4,6 +4,7 @@ import { useShoppingList } from "../context/ShoppingListContext";
 import { useLanguage } from "../context/LanguageContext";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+const LONG_PRESS_MS = 420;
 
 export default function FloatingShoppingBasket() {
   const {
@@ -23,7 +24,13 @@ export default function FloatingShoppingBasket() {
 
   const { language } = useLanguage();
   const [showAddedPill, setShowAddedPill] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
+  const [isExitingToEdge, setIsExitingToEdge] = useState(false);
+
   const swipeStartX = useRef<number | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const didLongPressRef = useRef(false);
 
   useEffect(() => {
     if (basketBounceKey <= 0 || !lastAddedRecipeTitle) return;
@@ -31,6 +38,63 @@ export default function FloatingShoppingBasket() {
     const timer = window.setTimeout(() => setShowAddedPill(false), 1800);
     return () => window.clearTimeout(timer);
   }, [basketBounceKey, lastAddedRecipeTitle]);
+
+  useEffect(() => {
+    if (!isBasketHidden) {
+      setIsExitingToEdge(false);
+      setIsShaking(false);
+    }
+  }, [isBasketHidden]);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+      if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+    };
+  }, []);
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const triggerHideToRightEdge = () => {
+    clearLongPressTimer();
+    setIsShaking(false);
+    setIsExitingToEdge(true);
+    hideTimerRef.current = window.setTimeout(() => {
+      setIsExitingToEdge(false);
+      setIsBasketHidden(true);
+    }, 260);
+  };
+
+  const handlePointerDown = () => {
+    if (isExitingToEdge) return;
+    didLongPressRef.current = false;
+    clearLongPressTimer();
+
+    longPressTimerRef.current = window.setTimeout(() => {
+      didLongPressRef.current = true;
+      setIsShaking(true);
+    }, LONG_PRESS_MS);
+  };
+
+  const handlePointerUpOrLeave = () => {
+    clearLongPressTimer();
+    if (isShaking) {
+      triggerHideToRightEdge();
+    }
+  };
+
+  const handleBasketClick = () => {
+    if (didLongPressRef.current || isShaking || isExitingToEdge) {
+      didLongPressRef.current = false;
+      return;
+    }
+    setIsShoppingOpen(true);
+  };
 
   const groupedByRecipe = items.reduce<
     Record<
@@ -110,7 +174,7 @@ export default function FloatingShoppingBasket() {
           ) : (
             <div className="fixed right-4 bottom-[110px] z-[45] flex select-none flex-col items-end gap-2">
               <AnimatePresence>
-                {showAddedPill && lastAddedRecipeTitle && (
+                {showAddedPill && lastAddedRecipeTitle && !isExitingToEdge && (
                   <motion.div
                     initial={{ opacity: 0, y: 8, scale: 0.94 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -123,58 +187,77 @@ export default function FloatingShoppingBasket() {
                 )}
               </AnimatePresence>
 
-              <div className="relative flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setIsBasketHidden(true)}
-                  aria-label={
-                    language === "en" ? "Hide basket" : "Esconder canasto"
-                  }
-                  className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-black/[0.06] bg-white/85 text-[10px] font-bold text-[#8E8E93] shadow-2xs backdrop-blur-md transition-colors hover:bg-white hover:text-[#1C1C1E]"
+              <motion.button
+                key={`basket-bounce-${basketBounceKey}`}
+                type="button"
+                onPointerDown={handlePointerDown}
+                onPointerUp={handlePointerUpOrLeave}
+                onPointerCancel={handlePointerUpOrLeave}
+                onPointerLeave={handlePointerUpOrLeave}
+                onContextMenu={(e) => e.preventDefault()}
+                onClick={handleBasketClick}
+                aria-label={
+                  language === "en"
+                    ? "Open shopping list (hold to hide)"
+                    : "Abrir lista de compras (mantener para ocultar)"
+                }
+                initial={
+                  basketBounceKey > 0 ? { y: -16, scale: 1.18, x: 0, rotate: 0 } : false
+                }
+                animate={
+                  isExitingToEdge
+                    ? {
+                        x: 86,
+                        opacity: 0,
+                        scale: 0.86,
+                        rotate: 0,
+                        transition: { duration: 0.25, ease: iosEase },
+                      }
+                    : isShaking
+                    ? {
+                        x: [0, -4, 4, -4, 4, -2, 0],
+                        rotate: [0, -6, 6, -5, 5, -2, 0],
+                        scale: 1.06,
+                        transition: {
+                          duration: 0.36,
+                          repeat: Infinity,
+                          ease: "easeInOut",
+                        },
+                      }
+                    : {
+                        y: 0,
+                        x: 0,
+                        rotate: 0,
+                        scale: 1,
+                        opacity: 1,
+                        transition: { type: "spring", stiffness: 520, damping: 22 },
+                      }
+                }
+                whileHover={!isShaking && !isExitingToEdge ? { scale: 1.05 } : undefined}
+                whileTap={!isShaking && !isExitingToEdge ? { scale: 0.92 } : undefined}
+                className="relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_10px_26px_rgba(255,107,53,0.45)]"
+              >
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  ›
-                </button>
+                  <circle cx="9" cy="21" r="1" />
+                  <circle cx="20" cy="21" r="1" />
+                  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                </svg>
 
-                <motion.button
-                  key={`basket-bounce-${basketBounceKey}`}
-                  type="button"
-                  onClick={() => setIsShoppingOpen(true)}
-                  aria-label={
-                    language === "en"
-                      ? "Open shopping list"
-                      : "Abrir lista de compras"
-                  }
-                  initial={
-                    basketBounceKey > 0 ? { y: -16, scale: 1.18 } : false
-                  }
-                  animate={{ y: 0, scale: 1 }}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.9 }}
-                  transition={{ type: "spring", stiffness: 520, damping: 22 }}
-                  className="relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_10px_26px_rgba(255,107,53,0.45)]"
-                >
-                  <svg
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="9" cy="21" r="1" />
-                    <circle cx="20" cy="21" r="1" />
-                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                  </svg>
-
-                  {uncheckedCount > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-white bg-[#1C1C1E] px-1.5 text-[11px] font-black text-white shadow-xs">
-                      {uncheckedCount}
-                    </span>
-                  )}
-                </motion.button>
-              </div>
+                {uncheckedCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-white bg-[#1C1C1E] px-1.5 text-[11px] font-black text-white shadow-xs">
+                    {uncheckedCount}
+                  </span>
+                )}
+              </motion.button>
             </div>
           )}
         </>
