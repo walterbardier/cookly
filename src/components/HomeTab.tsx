@@ -5,6 +5,7 @@ import RecipeModal from './RecipeModal';
 import NotificationsModal from './NotificationsModal';
 import { Recipe, CATEGORIES } from '../data/mockData';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { translations } from '../utils/translations';
 import { useRecipes } from '../context/RecipesContext';
 import { useLikes } from '../context/LikesContext';
@@ -13,6 +14,27 @@ import { supabase } from '../lib/supabase';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const INITIAL_SUGGESTED_LIMIT = 4;
+
+function getActiveCategoryPillStyle(
+  cat: { color: string; bgColor: string },
+  mode: ThemeMode
+) {
+  if (mode === 'dark') {
+    return {
+      backgroundColor: `${cat.color}26`,
+      borderColor: `${cat.color}66`,
+      color: cat.color,
+      boxShadow: `0 4px 14px ${cat.color}2B`,
+    };
+  }
+
+  return {
+    backgroundColor: cat.color,
+    borderColor: cat.color,
+    color: '#FFFFFF',
+    boxShadow: `0 4px 12px ${cat.color}55`,
+  };
+}
 
 const getTimeGreeting = (
   homeTranslations: Record<string, string | undefined>,
@@ -30,20 +52,44 @@ const getTimeGreeting = (
 function RecipeCardSkeleton({ size = 'medium' }: { size?: 'large' | 'medium' }) {
   if (size === 'large') {
     return (
-      <div className="w-[282px] shrink-0 select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white shadow-[0_6px_22px_rgba(0,0,0,0.05)]">
-        <div className="relative h-[182px] w-full animate-pulse bg-[#EAEAF0]">
-          <div className="absolute bottom-3 left-3 h-6 w-20 rounded-full bg-white/75" />
+      <div
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+        }}
+        className="w-[282px] shrink-0 select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)]"
+      >
+        <div
+          style={{ backgroundColor: 'var(--bg-pill)' }}
+          className="relative h-[182px] w-full animate-pulse"
+        >
+          <div className="absolute bottom-3 left-3 h-6 w-20 rounded-full bg-white/50" />
         </div>
         <div className="p-4">
-          <div className="mb-3 h-4 w-3/4 animate-pulse rounded-full bg-[#EAEAF0]" />
+          <div
+            style={{ backgroundColor: 'var(--bg-pill)' }}
+            className="mb-3 h-4 w-3/4 animate-pulse rounded-full"
+          />
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="h-6 w-6 animate-pulse rounded-full bg-[#EAEAF0]" />
-              <div className="h-3 w-20 animate-pulse rounded-full bg-[#F2F2F7]" />
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="h-6 w-6 animate-pulse rounded-full"
+              />
+              <div
+                style={{ backgroundColor: 'var(--bg-subtle)' }}
+                className="h-3 w-20 animate-pulse rounded-full"
+              />
             </div>
             <div className="flex items-center gap-1.5">
-              <div className="h-6 w-12 animate-pulse rounded-full bg-[#F2F2F7]" />
-              <div className="h-6 w-11 animate-pulse rounded-full bg-[#F2F2F7]" />
+              <div
+                style={{ backgroundColor: 'var(--bg-subtle)' }}
+                className="h-6 w-12 animate-pulse rounded-full"
+              />
+              <div
+                style={{ backgroundColor: 'var(--bg-subtle)' }}
+                className="h-6 w-11 animate-pulse rounded-full"
+              />
             </div>
           </div>
         </div>
@@ -52,27 +98,57 @@ function RecipeCardSkeleton({ size = 'medium' }: { size?: 'large' | 'medium' }) 
   }
 
   return (
-    <div className="select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white shadow-[0_6px_22px_rgba(0,0,0,0.05)]">
-      <div className="relative h-[204px] w-full animate-pulse bg-[#EAEAF0]">
+    <div
+      style={{
+        backgroundColor: 'var(--bg-surface)',
+        borderColor: 'var(--border-subtle)',
+      }}
+      className="select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)]"
+    >
+      <div
+        style={{ backgroundColor: 'var(--bg-pill)' }}
+        className="relative h-[204px] w-full animate-pulse"
+      >
         <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between">
-          <div className="h-6 w-24 rounded-full bg-white/75" />
-          <div className="h-7 w-14 rounded-full bg-white/85" />
+          <div className="h-6 w-24 rounded-full bg-white/50" />
+          <div className="h-7 w-14 rounded-full bg-white/60" />
         </div>
       </div>
       <div className="p-4">
-        <div className="mb-2 h-4 w-2/3 animate-pulse rounded-full bg-[#EAEAF0]" />
+        <div
+          style={{ backgroundColor: 'var(--bg-pill)' }}
+          className="mb-2 h-4 w-2/3 animate-pulse rounded-full"
+        />
         <div className="mb-3.5 space-y-1.5">
-          <div className="h-3 w-full animate-pulse rounded-full bg-[#F2F2F7]" />
-          <div className="h-3 w-4/5 animate-pulse rounded-full bg-[#F2F2F7]" />
+          <div
+            style={{ backgroundColor: 'var(--bg-subtle)' }}
+            className="h-3 w-full animate-pulse rounded-full"
+          />
+          <div
+            style={{ backgroundColor: 'var(--bg-subtle)' }}
+            className="h-3 w-4/5 animate-pulse rounded-full"
+          />
         </div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="h-[26px] w-[26px] animate-pulse rounded-full bg-[#EAEAF0]" />
-            <div className="h-3 w-24 animate-pulse rounded-full bg-[#F2F2F7]" />
+            <div
+              style={{ backgroundColor: 'var(--bg-pill)' }}
+              className="h-[26px] w-[26px] animate-pulse rounded-full"
+            />
+            <div
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
+              className="h-3 w-24 animate-pulse rounded-full"
+            />
           </div>
           <div className="flex items-center gap-1.5">
-            <div className="h-6 w-14 animate-pulse rounded-full bg-[#F2F2F7]" />
-            <div className="h-6 w-16 animate-pulse rounded-full bg-[#F2F2F7]" />
+            <div
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
+              className="h-6 w-14 animate-pulse rounded-full"
+            />
+            <div
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
+              className="h-6 w-16 animate-pulse rounded-full"
+            />
           </div>
         </div>
       </div>
@@ -88,6 +164,7 @@ interface HomeTabProps {
 
 export default function HomeTab({ onNavigateTab }: HomeTabProps) {
   const { language } = useLanguage();
+  const { mode } = useTheme();
   const t = translations[language].home;
   const { user } = useAuth();
 
@@ -232,16 +309,26 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
   );
 
   return (
-    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[112px]">
+    <div
+      style={{
+        backgroundColor: 'var(--bg-app)',
+        color: 'var(--text-primary)',
+      }}
+      className="min-h-screen select-none pb-[112px] transition-colors duration-300"
+    >
       {/* 1. Header Fijo iOS 26 con degradé suave y glassmorphism */}
       <header
         style={{
+          backgroundColor:
+            mode === 'dark'
+              ? 'rgba(14, 14, 17, 0.85)'
+              : 'rgba(242, 242, 247, 0.85)',
           WebkitMaskImage:
             'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
           maskImage:
             'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 mt-2 flex select-none items-center justify-between bg-[#F2F2F7]/85 px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+20px)] backdrop-blur-2xl backdrop-saturate-[180%]"
+        className="sticky top-0 z-30 mt-2 flex select-none items-center justify-between px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+20px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300"
       >
         <motion.div
           animate={{ scale: isScrolled ? 0.96 : 1 }}
@@ -265,7 +352,12 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
             whileTap={{ scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 480, damping: 28 }}
             onClick={() => handleNavigate('search')}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
           >
             <svg
               width="18"
@@ -289,7 +381,12 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
             whileTap={{ scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 480, damping: 28 }}
             onClick={() => setShowNotifications(true)}
-            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
           >
             <svg
               width="19"
@@ -311,7 +408,8 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0, opacity: 0 }}
                   transition={{ type: 'spring', stiffness: 520, damping: 26 }}
-                  className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#FF3B30] px-1 text-[10px] font-black text-white shadow-xs"
+                  style={{ borderColor: 'var(--bg-surface)' }}
+                  className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 bg-[#FF3B30] px-1 text-[10px] font-black text-white shadow-xs"
                 >
                   {unreadCount}
                 </motion.span>
@@ -328,10 +426,13 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         transition={{ duration: 0.34, ease: iosEase }}
         className="mb-6 mt-1 px-5"
       >
-        <p className="m-0 mb-1 text-[12px] font-bold uppercase tracking-[0.06em] text-[#8E8E93]">
+        <p
+          style={{ color: 'var(--text-muted)' }}
+          className="m-0 mb-1 text-[12px] font-bold uppercase tracking-[0.06em]"
+        >
           {timeGreeting}
         </p>
-        <h1 className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px] text-[#1C1C1E]">
+        <h1 className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px]">
           {t.title}
         </h1>
       </motion.section>
@@ -346,7 +447,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         {(loading || popular.length > 0) && (
           <section className="mb-7 mt-2.5">
             <div className="mb-3.5 flex items-center justify-between gap-2 px-5">
-              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
                 {t.popular}
               </h2>
 
@@ -356,7 +457,11 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                   onClick={() => handleNavigate('discover')}
                   whileHover={{ x: 2 }}
                   whileTap={{ scale: 0.95 }}
-                  className="flex cursor-pointer select-none items-center gap-1 rounded-full border-none bg-[#FF6B35]/10 px-3 py-1.5 text-[12px] font-extrabold text-[#FF6B35] transition-colors hover:bg-[#FF6B35]/18"
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent-text)',
+                  }}
+                  className="flex cursor-pointer select-none items-center gap-1 rounded-full border-none px-3 py-1.5 text-[12px] font-extrabold transition-opacity hover:opacity-90"
                 >
                   <span>{t.seeAll}</span>
                   <svg
@@ -379,9 +484,14 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                   disabled={!canScrollPopularLeft}
                   whileTap={canScrollPopularLeft ? { scale: 0.9 } : undefined}
                   onClick={() => scrollPopularBy('left')}
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.04] bg-white text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
                     canScrollPopularLeft
-                      ? 'cursor-pointer opacity-100 hover:bg-[#FAFAFC] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
+                      ? 'cursor-pointer opacity-100 hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
                       : 'cursor-default opacity-35 shadow-none'
                   }`}
                 >
@@ -405,9 +515,14 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                   disabled={!canScrollPopularRight}
                   whileTap={canScrollPopularRight ? { scale: 0.9 } : undefined}
                   onClick={() => scrollPopularBy('right')}
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.04] bg-white text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
                     canScrollPopularRight
-                      ? 'cursor-pointer opacity-100 hover:bg-[#FAFAFC] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
+                      ? 'cursor-pointer opacity-100 hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
                       : 'cursor-default opacity-35 shadow-none'
                   }`}
                 >
@@ -459,10 +574,16 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         {/* SECCIÓN 2: Categorías + Selección filtrable (size="medium") */}
         <section className="mb-8">
           <div className="mb-3.5 flex items-center justify-between px-5">
-            <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+            <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
               {t.categories}
             </h2>
-            <span className="rounded-full bg-white/80 px-2.5 py-1 text-[12px] font-bold text-[#8E8E93] shadow-2xs">
+            <span
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-muted)',
+              }}
+              className="rounded-full px-2.5 py-1 text-[12px] font-bold shadow-2xs"
+            >
               {loading ? '…' : `${filteredSuggested.length} ${t.recipesCount}`}
             </span>
           </div>
@@ -474,22 +595,27 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
               transition={{ type: 'spring', stiffness: 500, damping: 30 }}
               onClick={() => setActiveCategory(null)}
               style={{
+                background:
+                  activeCategory === null
+                    ? 'var(--accent-gradient)'
+                    : 'var(--bg-surface)',
+                color:
+                  activeCategory === null
+                    ? 'var(--accent-on-primary)'
+                    : 'var(--text-secondary)',
                 boxShadow:
                   activeCategory === null
-                    ? '0 4px 12px rgba(255,107,53,0.35)'
+                    ? '0 4px 12px var(--accent-ring)'
                     : '0 1px 4px rgba(0,0,0,0.06)',
               }}
-              className={`shrink-0 cursor-pointer whitespace-nowrap rounded-[24px] border-none px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${
-                activeCategory === null
-                  ? 'bg-[#FF6B35] text-white'
-                  : 'bg-white text-[#636366]'
-              }`}
+              className="shrink-0 cursor-pointer whitespace-nowrap rounded-[24px] border-none px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)]"
             >
               {t.allCategories}
             </motion.button>
 
             {CATEGORIES.map((cat) => {
               const isSelected = activeCategory === cat.id;
+              const activeStyle = getActiveCategoryPillStyle(cat, mode);
 
               return (
                 <motion.button
@@ -498,15 +624,22 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                   whileTap={{ scale: 0.96 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                   onClick={() => setActiveCategory(isSelected ? null : cat.id)}
-                  style={{
-                    backgroundColor: isSelected ? cat.color : 'white',
-                    boxShadow: isSelected
-                      ? `0 4px 12px ${cat.color}55`
-                      : '0 1px 4px rgba(0,0,0,0.06)',
-                  }}
-                  className={`flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[24px] border-none px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${
-                    isSelected ? 'text-white' : 'text-[#1C1C1E]'
-                  }`}
+                  style={
+                    isSelected
+                      ? {
+                          backgroundColor: activeStyle.backgroundColor,
+                          borderColor: activeStyle.borderColor,
+                          color: activeStyle.color,
+                          boxShadow: activeStyle.boxShadow,
+                        }
+                      : {
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                          boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                        }
+                  }
+                  className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[24px] border px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)]"
                 >
                   <span>{cat.emoji}</span>
                   <span>{cat.name[language]}</span>
@@ -525,17 +658,27 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, ease: iosEase }}
-                className="flex flex-col items-center justify-center rounded-[28px] border border-black/[0.04] bg-white px-6 py-9 text-center shadow-[0_6px_22px_rgba(0,0,0,0.045)]"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="flex flex-col items-center justify-center rounded-[28px] border px-6 py-9 text-center shadow-[0_6px_22px_rgba(0,0,0,0.045)]"
               >
-                <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#FF6B35]/10 text-[28px]">
+                <div
+                  style={{ backgroundColor: 'var(--accent-soft)' }}
+                  className="mb-3 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
+                >
                   {selectedCategoryObj?.emoji || '🍳'}
                 </div>
-                <h3 className="m-0 mb-1.5 text-[17px] font-extrabold tracking-[-0.25px] text-[#1C1C1E]">
+                <h3 className="m-0 mb-1.5 text-[17px] font-extrabold tracking-[-0.25px]">
                   {language === 'en'
                     ? 'Nothing here just yet'
                     : 'Todavía no hay recetas por acá'}
                 </h3>
-                <p className="m-0 mb-5 max-w-[280px] text-[13px] font-medium leading-[1.45] text-[#8E8E93]">
+                <p
+                  style={{ color: 'var(--text-muted)' }}
+                  className="m-0 mb-5 max-w-[280px] text-[13px] font-medium leading-[1.45]"
+                >
                   {language === 'en'
                     ? `No recipes in ${selectedCategoryObj?.name.en || 'this category'} yet. Be the first to share one with the community!`
                     : `Aún no publicaron recetas en ${selectedCategoryObj?.name.es || 'esta categoría'}. ¡Animate a compartir la primera!`}
@@ -546,7 +689,11 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                     type="button"
                     whileTap={{ scale: 0.95 }}
                     onClick={() => setActiveCategory(null)}
-                    className="cursor-pointer rounded-full border-none bg-[#F2F2F7] px-4 py-2 text-[12.5px] font-extrabold text-[#1C1C1E] transition-colors hover:bg-[#E5E5EA]"
+                    style={{
+                      backgroundColor: 'var(--bg-pill)',
+                      color: 'var(--text-primary)',
+                    }}
+                    className="cursor-pointer rounded-full border-none px-4 py-2 text-[12.5px] font-extrabold transition-opacity hover:opacity-90"
                   >
                     {language === 'en' ? 'Show all' : 'Ver todas'}
                   </motion.button>
@@ -554,7 +701,12 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                     type="button"
                     whileTap={{ scale: 0.95 }}
                     onClick={() => handleNavigate('add')}
-                    className="cursor-pointer rounded-full border-none bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] px-4 py-2 text-[12.5px] font-extrabold text-white shadow-[0_4px_12px_rgba(255,107,53,0.35)]"
+                    style={{
+                      background: 'var(--accent-gradient)',
+                      color: 'var(--accent-on-primary)',
+                      boxShadow: '0 4px 12px var(--accent-ring)',
+                    }}
+                    className="cursor-pointer rounded-full border-none px-4 py-2 text-[12.5px] font-extrabold"
                   >
                     {language === 'en' ? 'Share a recipe' : 'Subir receta'}
                   </motion.button>
@@ -591,7 +743,12 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       onClick={() => setShowAllSuggested((prev) => !prev)}
-                      className="cursor-pointer rounded-full border border-black/[0.04] bg-white px-5 py-2.5 text-[12.5px] font-extrabold text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#FAFAFC]"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                      className="cursor-pointer rounded-full border px-5 py-2.5 text-[12.5px] font-extrabold shadow-[0_2px_10px_rgba(0,0,0,0.04)] transition-colors"
                     >
                       {showAllSuggested
                         ? language === 'en'
@@ -612,7 +769,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         {!loading && featuredRecipe && (
           <section className="mb-8 px-5">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
                 {language === 'en' ? 'Today’s inspiration' : 'Inspiración del día'}
               </h2>
             </div>
@@ -630,12 +787,15 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           <section className="mb-8">
             <div className="mb-3 flex items-center justify-between px-5">
               <div>
-                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
                   {language === 'en'
                     ? 'Fresh from the kitchen'
                     : 'Recién salidas del horno'}
                 </h2>
-                <p className="m-0 mt-0.5 text-[12px] font-semibold text-[#8E8E93]">
+                <p
+                  style={{ color: 'var(--text-muted)' }}
+                  className="m-0 mt-0.5 text-[12px] font-semibold"
+                >
                   {language === 'en'
                     ? 'Latest dishes shared by home cooks'
                     : 'Lo último que subió la comunidad'}
@@ -645,7 +805,11 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => handleNavigate('friends')}
-                className="cursor-pointer rounded-full border-none bg-white px-3.5 py-1.5 text-[12px] font-extrabold text-[#1C1C1E] shadow-2xs"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                }}
+                className="cursor-pointer rounded-full border-none px-3.5 py-1.5 text-[12px] font-extrabold shadow-2xs"
               >
                 {language === 'en' ? 'Community' : 'Comunidad'}
               </motion.button>
@@ -669,10 +833,13 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           <section className="mb-8">
             <div className="mb-3 flex items-center justify-between px-5">
               <div>
-                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
                   {language === 'en' ? 'Quick & cozy' : 'Rápidas y sin vueltas'}
                 </h2>
-                <p className="m-0 mt-0.5 text-[12px] font-semibold text-[#8E8E93]">
+                <p
+                  style={{ color: 'var(--text-muted)' }}
+                  className="m-0 mt-0.5 text-[12px] font-semibold"
+                >
                   {language === 'en'
                     ? 'Ready in 25 minutes or less'
                     : 'Listas en 25 minutos o menos'}
@@ -682,7 +849,11 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => handleNavigate('discover')}
-                className="cursor-pointer rounded-full border-none bg-white px-3.5 py-1.5 text-[12px] font-extrabold text-[#1C1C1E] shadow-2xs"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                }}
+                className="cursor-pointer rounded-full border-none px-3.5 py-1.5 text-[12px] font-extrabold shadow-2xs"
               >
                 {t.seeAll}
               </motion.button>
@@ -706,12 +877,15 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           <section className="mb-8 px-5">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
                   {language === 'en'
                     ? 'Made for sharing'
                     : 'Para compartir en mesa'}
                 </h2>
-                <p className="m-0 mt-0.5 text-[12px] font-semibold text-[#8E8E93]">
+                <p
+                  style={{ color: 'var(--text-muted)' }}
+                  className="m-0 mt-0.5 text-[12px] font-semibold"
+                >
                   {language === 'en'
                     ? '4+ servings to enjoy together'
                     : '4 o más porciones para disfrutar acompañados'}
@@ -734,18 +908,30 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
 
         {/* SECCIÓN 7: Tarjeta social de comunidad */}
         <section className="px-5">
-          <div className="rounded-[28px] border border-black/[0.04] bg-white p-5 shadow-[0_6px_22px_rgba(0,0,0,0.045)]">
+          <div
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            className="rounded-[28px] border p-5 shadow-[0_6px_22px_rgba(0,0,0,0.045)]"
+          >
             <div className="mb-3 flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FF6B35]/12 text-[22px]">
+              <div
+                style={{ backgroundColor: 'var(--accent-soft)' }}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[22px]"
+              >
                 🤝
               </div>
               <div>
-                <h3 className="m-0 text-[16px] font-extrabold tracking-[-0.25px] text-[#1C1C1E]">
+                <h3 className="m-0 text-[16px] font-extrabold tracking-[-0.25px]">
                   {language === 'en'
                     ? 'Cook together with friends'
                     : 'Cocinar es mejor en comunidad'}
                 </h3>
-                <p className="m-0 text-[12px] font-semibold text-[#8E8E93]">
+                <p
+                  style={{ color: 'var(--text-muted)' }}
+                  className="m-0 text-[12px] font-semibold"
+                >
                   {language === 'en'
                     ? 'Follow home cooks, save favorites, and share your own creations.'
                     : 'Seguí a otros cocineros, guardá ideas y compartí lo que preparás.'}
@@ -758,7 +944,11 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => handleNavigate('friends')}
-                className="flex-1 cursor-pointer rounded-full border-none bg-[#F2F2F7] py-2.5 text-[12.5px] font-extrabold text-[#1C1C1E] transition-colors hover:bg-[#E5E5EA]"
+                style={{
+                  backgroundColor: 'var(--bg-pill)',
+                  color: 'var(--text-primary)',
+                }}
+                className="flex-1 cursor-pointer rounded-full border-none py-2.5 text-[12.5px] font-extrabold transition-opacity hover:opacity-90"
               >
                 {language === 'en' ? 'Explore friends' : 'Ver amigos'}
               </motion.button>
@@ -766,7 +956,12 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => handleNavigate('add')}
-                className="flex-1 cursor-pointer rounded-full border-none bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] py-2.5 text-[12.5px] font-extrabold text-white shadow-[0_4px_12px_rgba(255,107,53,0.3)]"
+                style={{
+                  background: 'var(--accent-gradient)',
+                  color: 'var(--accent-on-primary)',
+                  boxShadow: '0 4px 12px var(--accent-ring)',
+                }}
+                className="flex-1 cursor-pointer rounded-full border-none py-2.5 text-[12.5px] font-extrabold"
               >
                 {language === 'en' ? 'New recipe' : 'Nueva receta'}
               </motion.button>

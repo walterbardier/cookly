@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { JSX } from 'react/jsx-runtime';
+import { useTheme } from '../context/ThemeContext';
 
 type Tab = 'home' | 'discover' | 'add' | 'friends' | 'profile';
 
@@ -21,13 +22,13 @@ const iconSpring = {
   damping: 26,
 };
 
-const HomeIcon = ({ active }: { active: boolean }) => (
+const HomeIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke: string }) => (
   <svg
     width="24"
     height="24"
     viewBox="0 0 24 24"
-    fill={active ? '#FF6B35' : 'none'}
-    stroke={active ? '#FF6B35' : '#343434'}
+    fill={active ? 'var(--accent-text)' : 'none'}
+    stroke={active ? 'var(--accent-text)' : inactiveStroke}
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
@@ -37,13 +38,13 @@ const HomeIcon = ({ active }: { active: boolean }) => (
   </svg>
 );
 
-const DiscoverIcon = ({ active }: { active: boolean }) => (
+const DiscoverIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke: string }) => (
   <svg
     width="24"
     height="24"
     viewBox="0 0 24 24"
     fill="none"
-    stroke={active ? '#FF6B35' : '#343434'}
+    stroke={active ? 'var(--accent-text)' : inactiveStroke}
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
@@ -53,13 +54,13 @@ const DiscoverIcon = ({ active }: { active: boolean }) => (
   </svg>
 );
 
-const FriendsIcon = ({ active }: { active: boolean }) => (
+const FriendsIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke: string }) => (
   <svg
     width="24"
     height="24"
     viewBox="0 0 24 24"
     fill="none"
-    stroke={active ? '#FF6B35' : '#343434'}
+    stroke={active ? 'var(--accent-text)' : inactiveStroke}
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
@@ -71,13 +72,13 @@ const FriendsIcon = ({ active }: { active: boolean }) => (
   </svg>
 );
 
-const ProfileIcon = ({ active }: { active: boolean }) => (
+const ProfileIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke: string }) => (
   <svg
     width="24"
     height="24"
     viewBox="0 0 24 24"
     fill="none"
-    stroke={active ? '#FF6B35' : '#343434'}
+    stroke={active ? 'var(--accent-text)' : inactiveStroke}
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
@@ -90,31 +91,42 @@ const ProfileIcon = ({ active }: { active: boolean }) => (
 const NAV_ITEMS: Array<{
   tab: Exclude<Tab, 'add'>;
   label: string;
-  renderIcon: (active: boolean) => JSX.Element;
+  renderIcon: (active: boolean, inactiveStroke: string) => JSX.Element;
 }> = [
   {
     tab: 'home',
     label: 'Home',
-    renderIcon: (active) => <HomeIcon active={active} />,
+    renderIcon: (active, inactiveStroke) => (
+      <HomeIcon active={active} inactiveStroke={inactiveStroke} />
+    ),
   },
   {
     tab: 'discover',
     label: 'Discover',
-    renderIcon: (active) => <DiscoverIcon active={active} />,
+    renderIcon: (active, inactiveStroke) => (
+      <DiscoverIcon active={active} inactiveStroke={inactiveStroke} />
+    ),
   },
   {
     tab: 'friends',
     label: 'Friends',
-    renderIcon: (active) => <FriendsIcon active={active} />,
+    renderIcon: (active, inactiveStroke) => (
+      <FriendsIcon active={active} inactiveStroke={inactiveStroke} />
+    ),
   },
   {
     tab: 'profile',
     label: 'Profile',
-    renderIcon: (active) => <ProfileIcon active={active} />,
+    renderIcon: (active, inactiveStroke) => (
+      <ProfileIcon active={active} inactiveStroke={inactiveStroke} />
+    ),
   },
 ];
 
 export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
+  const { mode } = useTheme();
+  const inactiveStroke = mode === 'dark' ? '#A1A1AA' : '#343434';
+
   const renderTabButton = (item: (typeof NAV_ITEMS)[number]) => {
     const isActive = activeTab === item.tab;
 
@@ -136,7 +148,10 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
               position: 'absolute',
               inset: '2px 4px',
               borderRadius: '9999px',
-              background: 'rgba(255, 255, 255, 0.62)',
+              background:
+                mode === 'dark'
+                  ? 'rgba(255, 255, 255, 0.14)'
+                  : 'rgba(255, 255, 255, 0.62)',
               border: 'none',
               zIndex: 1,
             }}
@@ -151,7 +166,7 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
           transition={iconSpring}
           className="relative z-[2] flex items-center justify-center"
         >
-          {item.renderIcon(isActive)}
+          {item.renderIcon(isActive, inactiveStroke)}
         </motion.span>
       </motion.button>
     );
@@ -166,10 +181,16 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 50,
-        background: 'rgba(255, 255, 255, 0.75)',
+        background:
+          mode === 'dark'
+            ? 'rgba(24, 24, 30, 0.78)'
+            : 'rgba(255, 255, 255, 0.75)',
         backdropFilter: 'blur(25px) saturate(180%)',
         WebkitBackdropFilter: 'blur(25px) saturate(180%)',
-        border: '1px solid rgba(255, 255, 255, 0.46)',
+        border:
+          mode === 'dark'
+            ? '1px solid rgba(255, 255, 255, 0.12)'
+            : '1px solid rgba(255, 255, 255, 0.46)',
         borderRadius: '9999px',
         boxShadow: '0 12px 32px rgba(0, 0, 0, 0.20)',
         width: 'calc(100% - 50px)',
@@ -198,11 +219,12 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
               width: 52,
               height: 52,
               borderRadius: '9999px',
-              background: 'linear-gradient(135deg, #FF6B35 0%, #FF9A5C 100%)',
+              background: 'var(--accent-gradient)',
+              color: 'var(--accent-on-primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 6px 16px rgba(255, 107, 53, 0.50)',
+              boxShadow: '0 6px 16px var(--accent-ring)',
               border: 'none',
               cursor: 'pointer',
               position: 'relative',
@@ -214,7 +236,7 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
               height="24"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="white"
+              stroke="currentColor"
               strokeWidth="2.5"
               strokeLinecap="round"
             >

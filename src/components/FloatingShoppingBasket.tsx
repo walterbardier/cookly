@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useShoppingList } from "../context/ShoppingListContext";
 import { useLanguage } from "../context/LanguageContext";
+import { useTheme } from "../context/ThemeContext";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const LONG_PRESS_MS = 420;
@@ -23,6 +24,7 @@ export default function FloatingShoppingBasket() {
   } = useShoppingList();
 
   const { language } = useLanguage();
+  const { mode } = useTheme();
   const [showAddedPill, setShowAddedPill] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
   const [isExitingToEdge, setIsExitingToEdge] = useState(false);
@@ -156,7 +158,12 @@ export default function FloatingShoppingBasket() {
               aria-label={
                 language === "en" ? "Show shopping basket" : "Mostrar canasto"
               }
-              className="fixed right-0 bottom-[114px] z-[45] flex h-12 w-7 cursor-pointer select-none items-center justify-center rounded-l-2xl border border-r-0 border-black/[0.06] bg-white/90 text-[#FF6B35] shadow-[-4px_6px_18px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                color: "var(--accent-text)",
+                borderColor: "var(--border-subtle)",
+              }}
+              className="fixed right-0 bottom-[114px] z-[45] flex h-12 w-7 cursor-pointer select-none items-center justify-center rounded-l-2xl border border-r-0 shadow-[-4px_6px_18px_rgba(0,0,0,0.12)] backdrop-blur-xl"
             >
               <svg
                 width="14"
@@ -180,7 +187,12 @@ export default function FloatingShoppingBasket() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 6, scale: 0.94 }}
                     transition={{ duration: 0.22, ease: iosEase }}
-                    className="max-w-[210px] truncate rounded-full border border-black/[0.05] bg-white/95 px-3 py-1.5 text-[11px] font-extrabold text-[#1C1C1E] shadow-[0_6px_18px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+                    style={{
+                      backgroundColor: "var(--bg-surface)",
+                      color: "var(--text-primary)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                    className="max-w-[210px] truncate rounded-full border px-3 py-1.5 text-[11px] font-extrabold shadow-[0_6px_18px_rgba(0,0,0,0.12)] backdrop-blur-xl"
                   >
                     🛒 +{lastAddedRecipeTitle}
                   </motion.div>
@@ -235,7 +247,12 @@ export default function FloatingShoppingBasket() {
                 }
                 whileHover={!isShaking && !isExitingToEdge ? { scale: 1.05 } : undefined}
                 whileTap={!isShaking && !isExitingToEdge ? { scale: 0.92 } : undefined}
-                className="relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-white/60 bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_10px_26px_rgba(255,107,53,0.45)]"
+                style={{
+                  background: "var(--accent-gradient)",
+                  color: "var(--accent-on-primary)",
+                  boxShadow: "0 10px 26px var(--accent-ring)",
+                }}
+                className="relative flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-white/40"
               >
                 <svg
                   width="24"
@@ -253,7 +270,14 @@ export default function FloatingShoppingBasket() {
                 </svg>
 
                 {uncheckedCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-white bg-[#1C1C1E] px-1.5 text-[11px] font-black text-white shadow-xs">
+                  <span
+                    style={{
+                      backgroundColor: "var(--bg-surface)",
+                      color: "var(--text-primary)",
+                      borderColor: "var(--accent-primary)",
+                    }}
+                    className="absolute -right-1 -top-1 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 px-1.5 text-[11px] font-black shadow-xs"
+                  >
                     {uncheckedCount}
                   </span>
                 )}
@@ -271,14 +295,30 @@ export default function FloatingShoppingBasket() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={{ duration: 0.25, ease: iosEase }}
-            className="fixed inset-0 z-[120] flex select-none flex-col bg-[#F2F2F7]"
+            style={{
+              backgroundColor: "var(--bg-app)",
+              color: "var(--text-primary)",
+            }}
+            className="fixed inset-0 z-[120] flex select-none flex-col"
           >
-            <header className="flex items-center justify-between border-b border-black/[0.05] bg-white/90 px-5 pb-4 pt-[calc(env(safe-area-inset-top,14px)+14px)] backdrop-blur-xl">
+            <header
+              style={{
+                backgroundColor:
+                  mode === "dark"
+                    ? "rgba(20, 20, 25, 0.9)"
+                    : "rgba(255, 255, 255, 0.9)",
+                borderColor: "var(--border-subtle)",
+              }}
+              className="flex items-center justify-between border-b px-5 pb-4 pt-[calc(env(safe-area-inset-top,14px)+14px)] backdrop-blur-xl"
+            >
               <div>
-                <h1 className="m-0 text-[24px] font-black tracking-[-0.5px] text-[#1C1C1E]">
+                <h1 className="m-0 text-[24px] font-black tracking-[-0.5px]">
                   {language === "en" ? "Shopping List" : "Lista de compras"}
                 </h1>
-                <p className="m-0 mt-0.5 text-xs font-semibold text-[#8E8E93]">
+                <p
+                  style={{ color: "var(--text-muted)" }}
+                  className="m-0 mt-0.5 text-xs font-semibold"
+                >
                   {uncheckedCount > 0
                     ? language === "en"
                       ? `${uncheckedCount} items to buy`
@@ -296,7 +336,12 @@ export default function FloatingShoppingBasket() {
               <button
                 type="button"
                 onClick={() => setIsShoppingOpen(false)}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/[0.05] bg-[#F2F2F7] text-sm font-extrabold text-[#1C1C1E] transition-colors hover:bg-[#E5E5EA]"
+                style={{
+                  backgroundColor: "var(--bg-pill)",
+                  color: "var(--text-primary)",
+                  borderColor: "var(--border-subtle)",
+                }}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border text-sm font-extrabold transition-opacity hover:opacity-85"
               >
                 ✕
               </button>
@@ -308,10 +353,19 @@ export default function FloatingShoppingBasket() {
                   type="button"
                   disabled={!hasChecked}
                   onClick={clearCheckedItems}
-                  className={`cursor-pointer rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold transition-opacity ${
+                  style={
                     hasChecked
-                      ? "bg-white text-[#1C1C1E] shadow-2xs hover:bg-[#FAFAFC]"
-                      : "cursor-default bg-white/50 text-[#AEAEB2]"
+                      ? {
+                          backgroundColor: "var(--bg-surface)",
+                          color: "var(--text-primary)",
+                        }
+                      : {
+                          backgroundColor: "var(--bg-subtle)",
+                          color: "var(--text-muted)",
+                        }
+                  }
+                  className={`cursor-pointer rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold transition-opacity ${
+                    hasChecked ? "shadow-2xs" : "cursor-default opacity-70"
                   }`}
                 >
                   {language === "en" ? "Clear checked" : "Quitar marcados"}
@@ -320,7 +374,7 @@ export default function FloatingShoppingBasket() {
                 <button
                   type="button"
                   onClick={clearAllItems}
-                  className="cursor-pointer rounded-full border-none bg-[#FF3B30]/10 px-3.5 py-1.5 text-xs font-extrabold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/18"
+                  className="cursor-pointer rounded-full border-none bg-[#FF3B30]/12 px-3.5 py-1.5 text-xs font-extrabold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/20"
                 >
                   {language === "en" ? "Clear all" : "Vaciar lista"}
                 </button>
@@ -329,14 +383,23 @@ export default function FloatingShoppingBasket() {
 
             <div className="flex-1 overflow-y-auto px-5 pb-10 pt-4">
               {items.length === 0 ? (
-                <div className="mt-10 flex flex-col items-center justify-center rounded-[28px] border border-black/[0.04] bg-white px-6 py-12 text-center shadow-[0_6px_22px_rgba(0,0,0,0.04)]">
+                <div
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="mt-10 flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_6px_22px_rgba(0,0,0,0.04)]"
+                >
                   <span className="mb-3 text-4xl">🛒</span>
-                  <h2 className="m-0 mb-1.5 text-[18px] font-extrabold text-[#1C1C1E]">
+                  <h2 className="m-0 mb-1.5 text-[18px] font-extrabold">
                     {language === "en"
                       ? "Your basket is empty"
                       : "Tu canasto está vacío"}
                   </h2>
-                  <p className="m-0 max-w-[260px] text-[13px] font-medium leading-[1.45] text-[#8E8E93]">
+                  <p
+                    style={{ color: "var(--text-muted)" }}
+                    className="m-0 max-w-[260px] text-[13px] font-medium leading-[1.45]"
+                  >
                     {language === "en"
                       ? "Tap the add to basket button inside any recipe to automatically build your grocery list."
                       : "Tocá el botón de canasto dentro de cualquier receta para armar tu lista de compras al instante."}
@@ -347,9 +410,19 @@ export default function FloatingShoppingBasket() {
                   {recipeGroups.map((group) => (
                     <section
                       key={group.recipeId}
-                      className="overflow-hidden rounded-[26px] border border-black/[0.04] bg-white shadow-[0_6px_20px_rgba(0,0,0,0.04)]"
+                      style={{
+                        backgroundColor: "var(--bg-surface)",
+                        borderColor: "var(--border-subtle)",
+                      }}
+                      className="overflow-hidden rounded-[26px] border shadow-[0_6px_20px_rgba(0,0,0,0.04)]"
                     >
-                      <div className="flex items-center gap-3 border-b border-black/[0.04] bg-[#FAFAFC] px-4 py-3">
+                      <div
+                        style={{
+                          backgroundColor: "var(--bg-subtle)",
+                          borderColor: "var(--border-subtle)",
+                        }}
+                        className="flex items-center gap-3 border-b px-4 py-3"
+                      >
                         {group.recipeImage && (
                           <img
                             src={group.recipeImage}
@@ -357,41 +430,59 @@ export default function FloatingShoppingBasket() {
                             className="h-9 w-9 shrink-0 rounded-xl object-cover"
                           />
                         )}
-                        <h3 className="m-0 flex-1 truncate text-[14px] font-extrabold text-[#1C1C1E]">
+                        <h3 className="m-0 flex-1 truncate text-[14px] font-extrabold">
                           {group.recipeTitle}
                         </h3>
                       </div>
 
-                      <div className="divide-y divide-black/[0.04]">
+                      <div
+                        style={{ borderColor: "var(--border-subtle)" }}
+                        className="divide-y divide-[var(--border-subtle)]"
+                      >
                         {group.entries.map((entry) => (
                           <div
                             key={entry.id}
                             onClick={() => toggleItem(entry.id)}
-                            className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[#FAFAFC]"
+                            className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors"
                           >
                             <div className="flex min-w-0 flex-1 items-center gap-3">
                               <span
-                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-black transition-colors ${
+                                style={
                                   entry.checked
-                                    ? "border-[#FF6B35] bg-[#FF6B35] text-white"
-                                    : "border-[#C7C7CC] bg-white text-transparent"
-                                }`}
+                                    ? {
+                                        borderColor: "var(--accent-primary)",
+                                        backgroundColor: "var(--accent-primary)",
+                                        color: "var(--accent-on-primary)",
+                                      }
+                                    : {
+                                        borderColor: "var(--text-muted)",
+                                        backgroundColor: "transparent",
+                                        color: "transparent",
+                                      }
+                                }
+                                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-black transition-colors"
                               >
                                 ✓
                               </span>
 
                               <div className="min-w-0 flex-1">
                                 <p
+                                  style={{
+                                    color: entry.checked
+                                      ? "var(--text-muted)"
+                                      : "var(--text-primary)",
+                                  }}
                                   className={`m-0 truncate text-[14px] font-bold ${
-                                    entry.checked
-                                      ? "text-[#AEAEB2] line-through"
-                                      : "text-[#1C1C1E]"
+                                    entry.checked ? "line-through" : ""
                                   }`}
                                 >
                                   {entry.name}
                                 </p>
                                 {(entry.amount || entry.unit) && (
-                                  <p className="m-0 text-[11.5px] font-semibold text-[#8E8E93]">
+                                  <p
+                                    style={{ color: "var(--text-muted)" }}
+                                    className="m-0 text-[11.5px] font-semibold"
+                                  >
                                     {[entry.amount, entry.unit]
                                       .filter(Boolean)
                                       .join(" ")}
@@ -409,7 +500,8 @@ export default function FloatingShoppingBasket() {
                               aria-label={
                                 language === "en" ? "Remove item" : "Eliminar"
                               }
-                              className="cursor-pointer border-none bg-transparent px-1.5 py-1 text-xs font-bold text-[#AEAEB2] transition-colors hover:text-[#FF3B30]"
+                              style={{ color: "var(--text-muted)" }}
+                              className="cursor-pointer border-none bg-transparent px-1.5 py-1 text-xs font-bold transition-colors hover:text-[#FF3B30]"
                             >
                               ✕
                             </button>

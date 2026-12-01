@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { Recipe } from '../data/mockData';
 import { CATEGORIES } from '../data/mockData';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { translations } from '../utils/translations';
 import { useLikes } from '../context/LikesContext';
 import { useSaves } from '../context/SavesContext';
@@ -13,6 +14,25 @@ import { supabase } from '../lib/supabase';
 import UserProfile from './UserProfile';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+
+function getCategoryBadgeStyle(
+  cat: { color: string; bgColor: string },
+  mode: ThemeMode
+) {
+  if (mode === 'dark') {
+    return {
+      backgroundColor: 'rgba(20, 20, 24, 0.72)',
+      borderColor: `${cat.color}55`,
+      color: cat.color,
+    };
+  }
+
+  return {
+    backgroundColor: cat.bgColor,
+    borderColor: `${cat.color}33`,
+    color: cat.color,
+  };
+}
 
 type Props = {
   recipe: Recipe;
@@ -39,6 +59,7 @@ function getRecipeIngredientNames(recipe: Recipe): string[] {
 
 export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Props) {
   const { user } = useAuth();
+  const { mode } = useTheme();
   const { deleteRecipe } = useRecipes();
   const { items, addRecipeToShoppingList } = useShoppingList();
 
@@ -48,13 +69,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Estado para ver el perfil de otro usuario desde el modal
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
-
-  // Estado para controlar si estamos editando
   const [isEditing, setIsEditing] = useState(false);
 
-  // Estados del formulario de edición (inicializados con los datos actuales de la receta)
   const [title, setTitle] = useState(recipe.title);
   const [description, setDescription] = useState(recipe.description || '');
   const [category, setCategory] = useState(recipe.category);
@@ -82,7 +99,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const saved = isSaved(recipe.id);
   const likes = getLikes(recipe.id);
 
-  // Verificar si TODOS los ingredientes de la receta están actualmente en el carrito
   const recipeIngredientNames = getRecipeIngredientNames(recipe);
   const recipeBasketItems = items.filter(
     (item) => String(item.recipeId) === String(recipe.id)
@@ -99,6 +115,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const recipeAny = recipe as any;
   const isOwner = Boolean(user?.id && user.id === recipe.author_id);
   const currentCategory = CATEGORIES.find((c) => c.id === recipe.category);
+  const categoryBadgeStyle = currentCategory
+    ? getCategoryBadgeStyle(currentCategory, mode)
+    : null;
   const authorId = recipe.author_id || recipe.author?.id || recipeAny.profiles?.id;
 
   const rawUsername =
@@ -293,7 +312,11 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         animate={{ y: 0, scale: 1 }}
         exit={{ y: '100%', scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 320, damping: 32, mass: 0.9 }}
-        className="relative max-h-[92vh] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] bg-[#F7F7FA] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
+        style={{
+          backgroundColor: 'var(--bg-subtle)',
+          color: 'var(--text-primary)',
+        }}
+        className="relative max-h-[92vh] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
       >
         {/* Toast iOS 26 */}
         <AnimatePresence>
@@ -303,7 +326,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.95 }}
               transition={{ duration: 0.25, ease: iosEase }}
-              className="fixed left-1/2 top-7 z-[99999] -translate-x-1/2 rounded-full border border-black/[0.06] bg-white/90 px-5 py-3 text-xs font-extrabold text-[#1C1C1E] shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="fixed left-1/2 top-7 z-[99999] -translate-x-1/2 rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
             >
               ✨ {toastMessage}
             </motion.div>
@@ -312,18 +340,34 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
         {/* ================= MODO EDICIÓN IOS 26 ================= */}
         {isEditing ? (
-          <div className="min-h-full bg-[#F2F2F7] px-5 pb-28">
-            <div className="sticky top-0 z-30 -mx-5 mb-5 flex items-center justify-between border-b border-black/[0.05] bg-[#F2F2F7]/80 px-5 pb-3.5 pt-4 backdrop-blur-2xl backdrop-saturate-150">
+          <div
+            style={{ backgroundColor: 'var(--bg-app)' }}
+            className="min-h-full px-5 pb-28"
+          >
+            <div
+              style={{
+                backgroundColor:
+                  mode === 'dark'
+                    ? 'rgba(14, 14, 17, 0.85)'
+                    : 'rgba(242, 242, 247, 0.85)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="sticky top-0 z-30 -mx-5 mb-5 flex items-center justify-between border-b px-5 pb-3.5 pt-4 backdrop-blur-2xl backdrop-saturate-150"
+            >
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.94 }}
                 onClick={() => setIsEditing(false)}
-                className="cursor-pointer rounded-full border-none bg-white/90 px-4 py-2 text-xs font-bold text-[#1C1C1E] shadow-xs transition-colors hover:bg-white"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                }}
+                className="cursor-pointer rounded-full border-none px-4 py-2 text-xs font-bold shadow-xs transition-opacity hover:opacity-90"
               >
                 {t.cancel}
               </motion.button>
 
-              <span className="text-[15px] font-extrabold tracking-[-0.3px] text-[#1C1C1E]">
+              <span className="text-[15px] font-extrabold tracking-[-0.3px]">
                 {tAdd.editTitle}
               </span>
 
@@ -332,10 +376,20 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 whileTap={canSave && !loading ? { scale: 0.94 } : undefined}
                 disabled={loading || !canSave}
                 onClick={handleUpdateRecipe}
-                className={`flex items-center gap-1 rounded-full border-none px-4 py-2 text-xs font-extrabold transition-all duration-200 ${
+                style={
                   canSave
-                    ? 'cursor-pointer bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_6px_16px_rgba(255,107,53,0.38)] hover:brightness-105'
-                    : 'cursor-default bg-[#E5E5EA] text-[#AEAEB2]'
+                    ? {
+                        background: 'var(--accent-gradient)',
+                        color: 'var(--accent-on-primary)',
+                        boxShadow: '0 6px 16px var(--accent-ring)',
+                      }
+                    : {
+                        backgroundColor: 'var(--bg-pill)',
+                        color: 'var(--text-muted)',
+                      }
+                }
+                className={`flex items-center gap-1 rounded-full border-none px-4 py-2 text-xs font-extrabold transition-all duration-200 ${
+                  canSave ? 'cursor-pointer hover:brightness-105' : 'cursor-default'
                 }`}
               >
                 <svg
@@ -370,10 +424,16 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 type="button"
                 whileTap={{ scale: 0.985 }}
                 onClick={() => fileRef.current?.click()}
-                className={`relative flex h-[184px] w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[24px] transition-all ${
+                style={
                   photo
-                    ? 'border-none bg-zinc-900 shadow-[0_8px_24px_rgba(0,0,0,0.08)]'
-                    : 'border-2 border-dashed border-[#D1D1D6] bg-white/80 hover:border-[#FF6B35]/60'
+                    ? { backgroundColor: '#18181B' }
+                    : {
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                      }
+                }
+                className={`relative flex h-[184px] w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[24px] transition-all ${
+                  photo ? 'border-none shadow-[0_8px_24px_rgba(0,0,0,0.08)]' : 'border-2 border-dashed'
                 }`}
               >
                 {photo ? (
@@ -391,7 +451,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     </div>
                   </>
                 ) : (
-                  <span className="text-sm font-bold text-[#FF6B35]">{tAdd.addPhoto}</span>
+                  <span
+                    style={{ color: 'var(--accent-text)' }}
+                    className="text-sm font-bold"
+                  >
+                    {tAdd.addPhoto}
+                  </span>
                 )}
               </motion.button>
             </div>
@@ -401,7 +466,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full rounded-[18px] border border-black/[0.04] bg-white px-4 py-3.5 text-[15px] font-semibold text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[#FF6B35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.14)]"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="w-full rounded-[18px] border px-4 py-3.5 text-[15px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
               />
             </Field>
 
@@ -410,7 +480,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={3}
-                className="w-full resize-none rounded-[18px] border border-black/[0.04] bg-white px-4 py-3.5 text-[15px] font-medium text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[#FF6B35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.14)]"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="w-full resize-none rounded-[18px] border px-4 py-3.5 text-[15px] font-medium shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
               />
             </Field>
 
@@ -425,9 +500,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       whileTap={{ scale: 0.94 }}
                       onClick={() => setCategory(cat.id)}
                       style={{
-                        backgroundColor: active ? cat.color : '#FFFFFF',
-                        color: active ? '#FFFFFF' : '#1C1C1E',
-                        borderColor: active ? cat.color : 'rgba(0,0,0,0.05)',
+                        backgroundColor: active ? cat.color : 'var(--bg-surface)',
+                        color: active ? '#FFFFFF' : 'var(--text-primary)',
+                        borderColor: active ? cat.color : 'var(--border-subtle)',
                       }}
                       className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold shadow-2xs transition-all duration-200"
                     >
@@ -445,7 +520,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   type="number"
                   value={duration}
                   onChange={(e) => setDuration(e.target.value)}
-                  className="w-full rounded-[18px] border border-black/[0.04] bg-white px-4 py-3.5 text-[15px] font-semibold text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[#FF6B35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.14)]"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="w-full rounded-[18px] border px-4 py-3.5 text-[15px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
                 />
               </Field>
 
@@ -454,7 +534,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   type="number"
                   value={servings}
                   onChange={(e) => setServings(e.target.value)}
-                  className="w-full rounded-[18px] border border-black/[0.04] bg-white px-4 py-3.5 text-[15px] font-semibold text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[#FF6B35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.14)]"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="w-full rounded-[18px] border px-4 py-3.5 text-[15px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
                 />
               </Field>
             </div>
@@ -464,24 +549,40 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 tAdd.visibility || (language === 'en' ? 'Visibility' : 'Visibilidad')
               }
             >
-              <div className="flex items-center justify-between rounded-[22px] border border-black/[0.04] bg-white px-4 py-3.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="flex items-center justify-between rounded-[22px] border px-4 py-3.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
+              >
                 <div className="flex items-center gap-3">
                   <div
-                    className={`flex h-10 w-10 items-center justify-center rounded-full text-lg transition-colors duration-300 ${
+                    style={
                       isPublic
-                        ? 'bg-[#FF6B35]/12 text-[#FF6B35]'
-                        : 'bg-[#F2F2F7] text-[#636366]'
-                    }`}
+                        ? {
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-text)',
+                          }
+                        : {
+                            backgroundColor: 'var(--bg-pill)',
+                            color: 'var(--text-secondary)',
+                          }
+                    }
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-lg transition-colors duration-300"
                   >
                     {isPublic ? '🌍' : '🔒'}
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-sm font-extrabold text-[#1C1C1E]">
+                    <span className="text-sm font-extrabold">
                       {isPublic
                         ? tAdd.public || (language === 'en' ? 'Public' : 'Público')
                         : tAdd.private || (language === 'en' ? 'Private' : 'Privado')}
                     </span>
-                    <span className="text-[11px] font-medium text-[#8E8E93]">
+                    <span
+                      style={{ color: 'var(--text-muted)' }}
+                      className="text-[11px] font-medium"
+                    >
                       {language === 'en'
                         ? isPublic
                           ? 'Anyone can discover this recipe'
@@ -498,11 +599,15 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   role="switch"
                   aria-checked={isPublic}
                   onClick={() => setIsPublic((prev) => !prev)}
-                  className={`relative flex h-[32px] w-[54px] shrink-0 cursor-pointer items-center rounded-full border-none p-[3px] transition-colors duration-300 ${
+                  style={
                     isPublic
-                      ? 'bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] shadow-[0_6px_16px_rgba(255,107,53,0.42)]'
-                      : 'bg-[#E5E5EA]'
-                  }`}
+                      ? {
+                          background: 'var(--accent-gradient)',
+                          boxShadow: '0 6px 16px var(--accent-ring)',
+                        }
+                      : { backgroundColor: 'var(--bg-pill)' }
+                  }
+                  className="relative flex h-[32px] w-[54px] shrink-0 cursor-pointer items-center rounded-full border-none p-[3px] transition-colors duration-300"
                 >
                   <motion.span
                     layout
@@ -519,7 +624,13 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               <div className="flex flex-col gap-2.5">
                 {ingredients.map((ing, i) => (
                   <div key={i} className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FF6B35]/12 text-xs font-extrabold text-[#FF6B35]">
+                    <span
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent-text)',
+                      }}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
+                    >
                       {i + 1}
                     </span>
                     <input
@@ -530,7 +641,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                           prev.map((v, idx) => (idx === i ? e.target.value : v))
                         )
                       }
-                      className="flex-1 rounded-[16px] border border-black/[0.04] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1C1C1E] shadow-2xs outline-none transition-all focus:border-[#FF6B35] focus:shadow-[0_0_0_3px_rgba(255,107,53,0.12)]"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                      className="flex-1 rounded-[16px] border px-3.5 py-2.5 text-sm font-medium shadow-2xs outline-none transition-all focus:border-[var(--accent-primary)]"
                     />
                     {ingredients.length > 1 && (
                       <button
@@ -546,7 +662,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 <button
                   type="button"
                   onClick={addIngredient}
-                  className="mt-1 cursor-pointer rounded-[16px] border border-dashed border-[#FF6B35]/45 bg-white/60 py-2.5 text-xs font-extrabold text-[#FF6B35] transition-colors hover:bg-[#FF6B35]/8"
+                  style={{
+                    borderColor: 'var(--accent-primary)',
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--accent-text)',
+                  }}
+                  className="mt-1 cursor-pointer rounded-[16px] border border-dashed py-2.5 text-xs font-extrabold transition-opacity hover:opacity-85"
                 >
                   + {tAdd.addIngredient}
                 </button>
@@ -557,7 +678,13 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               <div className="flex flex-col gap-2.5">
                 {steps.map((step, i) => (
                   <div key={i} className="flex items-start gap-2">
-                    <span className="mt-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-xs font-extrabold text-white">
+                    <span
+                      style={{
+                        background: 'var(--accent-gradient)',
+                        color: 'var(--accent-on-primary)',
+                      }}
+                      className="mt-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
+                    >
                       {i + 1}
                     </span>
                     <textarea
@@ -568,7 +695,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                         )
                       }
                       rows={2}
-                      className="flex-1 resize-none rounded-[16px] border border-black/[0.04] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1C1C1E] shadow-2xs outline-none transition-all focus:border-[#FF6B35] focus:shadow-[0_0_0_3px_rgba(255,107,53,0.12)]"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                      className="flex-1 resize-none rounded-[16px] border px-3.5 py-2.5 text-sm font-medium shadow-2xs outline-none transition-all focus:border-[var(--accent-primary)]"
                     />
                     {steps.length > 1 && (
                       <button
@@ -584,7 +716,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 <button
                   type="button"
                   onClick={addStep}
-                  className="mt-1 cursor-pointer rounded-[16px] border border-dashed border-[#FF6B35]/45 bg-white/60 py-2.5 text-xs font-extrabold text-[#FF6B35] transition-colors hover:bg-[#FF6B35]/8"
+                  style={{
+                    borderColor: 'var(--accent-primary)',
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--accent-text)',
+                  }}
+                  className="mt-1 cursor-pointer rounded-[16px] border border-dashed py-2.5 text-xs font-extrabold transition-opacity hover:opacity-85"
                 >
                   + {tAdd.addStep}
                 </button>
@@ -606,13 +743,14 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               <div className="pointer-events-none absolute left-1/2 top-2.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/60 sm:hidden" />
 
               <div className="absolute inset-x-4 top-4 flex items-center justify-between">
-                {currentCategory ? (
+                {currentCategory && categoryBadgeStyle ? (
                   <div
                     style={{
-                      backgroundColor: currentCategory.bgColor,
-                      color: currentCategory.color,
+                      backgroundColor: categoryBadgeStyle.backgroundColor,
+                      color: categoryBadgeStyle.color,
+                      borderColor: categoryBadgeStyle.borderColor,
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold shadow-xs backdrop-blur-md"
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold shadow-xs backdrop-blur-md transition-colors duration-200"
                   >
                     <span>{currentCategory.emoji}</span>
                     <span>{currentCategory.name[language]}</span>
@@ -670,21 +808,36 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               </div>
             </div>
 
-            <div className="relative -mt-7 rounded-t-[28px] bg-[#F7F7FA] px-5 pt-5">
-              {/* Bloque rediseñado: Acciones diferenciadas (Like, Guardar, Canasto) + Métricas de cocina */}
+            <div
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
+              className="relative -mt-7 rounded-t-[28px] px-5 pt-5"
+            >
               <div className="mb-4 flex flex-col gap-2.5">
-                {/* Fila 1: Like y Guardar a la izquierda + Botón Canasto protagonista a la derecha */}
-                <div className="flex items-center justify-between gap-2.5 rounded-[24px] border border-black/[0.04] bg-white p-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.045)]">
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="flex items-center justify-between gap-2.5 rounded-[24px] border p-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.045)]"
+                >
                   <div className="flex items-center gap-2">
                     <motion.button
                       type="button"
                       whileHover={{ scale: 1.03 }}
                       whileTap={{ scale: 0.92 }}
                       onClick={handleLike}
+                      style={
+                        liked
+                          ? undefined
+                          : {
+                              backgroundColor: 'var(--bg-pill)',
+                              color: 'var(--text-secondary)',
+                            }
+                      }
                       className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3.5 text-xs font-extrabold transition-all duration-200 ${
                         liked
                           ? 'bg-[#FF2D55]/14 text-[#FF2D55] shadow-[0_3px_10px_rgba(255,45,85,0.14)]'
-                          : 'bg-[#F2F2F7] text-[#3A3A3C] hover:bg-[#E5E5EA]'
+                          : 'hover:opacity-85'
                       }`}
                     >
                       <svg
@@ -706,10 +859,18 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       whileHover={{ scale: 1.04 }}
                       whileTap={{ scale: 0.92 }}
                       onClick={handleSave}
+                      style={
+                        saved
+                          ? undefined
+                          : {
+                              backgroundColor: 'var(--bg-pill)',
+                              color: 'var(--text-secondary)',
+                            }
+                      }
                       className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-[16px] border-none transition-all duration-200 ${
                         saved
                           ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
-                          : 'bg-[#F2F2F7] text-[#3A3A3C] hover:bg-[#E5E5EA]'
+                          : 'hover:opacity-85'
                       }`}
                     >
                       <svg
@@ -725,7 +886,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     </motion.button>
                   </div>
 
-                  {/* Botón Canasto con estilo propio diferenciado */}
                   <motion.button
                     type="button"
                     aria-label={
@@ -740,10 +900,21 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={handleAddToBasket}
-                    className={`flex h-10 cursor-pointer items-center gap-2 rounded-[17px] px-4 text-xs font-black tracking-[-0.1px] transition-all duration-200 ${
+                    style={
                       isAllIngredientsInBasket
-                        ? 'border border-[#FF6B35]/30 bg-[#FF6B35]/14 text-[#E6511B] shadow-2xs'
-                        : 'border-none bg-gradient-to-r from-[#FF6B35] to-[#FF9452] text-white shadow-[0_6px_18px_rgba(255,107,53,0.36)] hover:brightness-105'
+                        ? {
+                            borderColor: 'var(--accent-primary)',
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-text)',
+                          }
+                        : {
+                            background: 'var(--accent-gradient)',
+                            color: 'var(--accent-on-primary)',
+                            boxShadow: '0 6px 18px var(--accent-ring)',
+                          }
+                    }
+                    className={`flex h-10 cursor-pointer items-center gap-2 rounded-[17px] px-4 text-xs font-black tracking-[-0.1px] transition-all duration-200 ${
+                      isAllIngredientsInBasket ? 'border shadow-2xs' : 'border-none hover:brightness-105'
                     }`}
                   >
                     {isAllIngredientsInBasket ? (
@@ -787,31 +958,48 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   </motion.button>
                 </div>
 
-                {/* Fila 2: Tarjetas de métricas (Tiempo y Porciones) diferenciadas de los botones */}
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="flex items-center gap-2.5 rounded-[20px] border border-black/[0.04] bg-white/90 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="flex items-center gap-2.5 rounded-[20px] border px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
+                  >
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FF9500]/14 text-sm">
                       ⏱
                     </div>
                     <div className="min-w-0">
-                      <span className="block text-[10px] font-bold uppercase tracking-[0.04em] text-[#8E8E93]">
+                      <span
+                        style={{ color: 'var(--text-muted)' }}
+                        className="block text-[10px] font-bold uppercase tracking-[0.04em]"
+                      >
                         {language === 'en' ? 'Time' : 'Tiempo'}
                       </span>
-                      <span className="block truncate text-[13px] font-extrabold text-[#1C1C1E]">
+                      <span className="block truncate text-[13px] font-extrabold">
                         {recipe.duration ?? 0} {minutesLabel}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 rounded-[20px] border border-black/[0.04] bg-white/90 px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="flex items-center gap-2.5 rounded-[20px] border px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
+                  >
                     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#34C759]/14 text-sm">
                       🍽
                     </div>
                     <div className="min-w-0">
-                      <span className="block text-[10px] font-bold uppercase tracking-[0.04em] text-[#8E8E93]">
+                      <span
+                        style={{ color: 'var(--text-muted)' }}
+                        className="block text-[10px] font-bold uppercase tracking-[0.04em]"
+                      >
                         {language === 'en' ? 'Yield' : 'Rinde'}
                       </span>
-                      <span className="block truncate text-[13px] font-extrabold text-[#1C1C1E]">
+                      <span className="block truncate text-[13px] font-extrabold">
                         {recipe.servings ?? 0} {servingsLabel}
                       </span>
                     </div>
@@ -820,14 +1008,26 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               </div>
 
               {recipe.description && (
-                <div className="mb-5 rounded-[20px] border border-black/[0.04] bg-white px-4 py-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
-                  <p className="m-0 text-sm leading-[1.58] text-[#3A3A3C]">
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="mb-5 rounded-[20px] border px-4 py-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                >
+                  <p
+                    style={{ color: 'var(--text-secondary)' }}
+                    className="m-0 text-sm leading-[1.58]"
+                  >
                     {recipe.description}
                   </p>
                 </div>
               )}
 
-              <div className="relative mb-4 grid grid-cols-2 rounded-full bg-[#E5E5EA]/85 p-1">
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="relative mb-4 grid grid-cols-2 rounded-full p-1"
+              >
                 {(['ingredients', 'steps'] as const).map((tab) => {
                   const isSelected = activeTab === tab;
                   return (
@@ -835,15 +1035,19 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       key={tab}
                       type="button"
                       onClick={() => setActiveTab(tab)}
-                      className={`relative z-10 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-[13px] font-extrabold transition-colors duration-200 ${
-                        isSelected ? 'text-[#1C1C1E]' : 'text-[#636366]'
-                      }`}
+                      style={{
+                        color: isSelected
+                          ? 'var(--text-primary)'
+                          : 'var(--text-secondary)',
+                      }}
+                      className="relative z-10 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-[13px] font-extrabold transition-colors duration-200"
                     >
                       {isSelected && (
                         <motion.span
                           layoutId="recipeDetailSegment"
                           transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                          className="absolute inset-0 -z-10 rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+                          style={{ backgroundColor: 'var(--bg-surface)' }}
+                          className="absolute inset-0 -z-10 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
                         />
                       )}
                       {tab === 'ingredients' ? t.ingredientsTab : t.stepsTab}
@@ -865,12 +1069,22 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     {recipe.ingredients?.map((ingredient, i) => (
                       <div
                         key={i}
-                        className="flex items-center gap-3 rounded-[18px] border border-black/[0.04] bg-white px-3.5 py-3 shadow-[0_1px_6px_rgba(0,0,0,0.025)]"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                        className="flex items-center gap-3 rounded-[18px] border px-3.5 py-3 shadow-[0_1px_6px_rgba(0,0,0,0.025)]"
                       >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FF6B35]/12 text-[11px] font-black text-[#FF6B35]">
+                        <span
+                          style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-text)',
+                          }}
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black"
+                        >
                           {i + 1}
                         </span>
-                        <span className="text-sm font-semibold text-[#1C1C1E]">
+                        <span className="text-sm font-semibold">
                           {ingredient}
                         </span>
                       </div>
@@ -888,12 +1102,22 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     {recipe.steps?.map((step, i) => (
                       <div
                         key={i}
-                        className="flex items-start gap-3 rounded-[20px] border border-black/[0.04] bg-white p-4 shadow-[0_1px_6px_rgba(0,0,0,0.025)]"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                        className="flex items-start gap-3 rounded-[20px] border p-4 shadow-[0_1px_6px_rgba(0,0,0,0.025)]"
                       >
-                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-[11px] font-black text-white shadow-2xs">
+                        <span
+                          style={{
+                            background: 'var(--accent-gradient)',
+                            color: 'var(--accent-on-primary)',
+                          }}
+                          className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black shadow-2xs"
+                        >
                           {i + 1}
                         </span>
-                        <p className="m-0 text-sm font-medium leading-[1.6] text-[#1C1C1E]">
+                        <p className="m-0 text-sm font-medium leading-[1.6]">
                           {step}
                         </p>
                       </div>
@@ -908,7 +1132,11 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     type="button"
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setIsEditing(true)}
-                    className="flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] border-none bg-[#FF6B35]/12 text-xs font-extrabold text-[#FF6B35] transition-colors hover:bg-[#FF6B35]/20"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-text)',
+                    }}
+                    className="flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] border-none text-xs font-extrabold transition-opacity hover:opacity-85"
                   >
                     <svg
                       width="14"
@@ -968,19 +1196,30 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.94 }}
                 transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                className="w-full max-w-[320px] rounded-[28px] bg-white/95 p-6 text-center shadow-[0_20px_50px_rgba(0,0,0,0.2)] backdrop-blur-2xl"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                }}
+                className="w-full max-w-[320px] rounded-[28px] p-6 text-center shadow-[0_20px_50px_rgba(0,0,0,0.2)] backdrop-blur-2xl"
               >
-                <h3 className="m-0 mb-2 text-[17px] font-extrabold text-[#1C1C1E]">
+                <h3 className="m-0 mb-2 text-[17px] font-extrabold">
                   {t.deleteRecipeTitle}
                 </h3>
-                <p className="m-0 mb-6 text-xs leading-[1.5] text-[#636366]">
+                <p
+                  style={{ color: 'var(--text-secondary)' }}
+                  className="m-0 mb-6 text-xs leading-[1.5]"
+                >
                   {t.deleteRecipeDescription}
                 </p>
                 <div className="flex gap-2.5">
                   <button
                     type="button"
                     onClick={() => setShowDeleteModal(false)}
-                    className="h-11 flex-1 cursor-pointer rounded-full border-none bg-[#F2F2F7] text-xs font-extrabold text-[#1C1C1E] transition-colors hover:bg-[#E5E5EA]"
+                    style={{
+                      backgroundColor: 'var(--bg-pill)',
+                      color: 'var(--text-primary)',
+                    }}
+                    className="h-11 flex-1 cursor-pointer rounded-full border-none text-xs font-extrabold transition-opacity hover:opacity-85"
                   >
                     {t.cancel}
                   </button>
@@ -1017,9 +1256,16 @@ function Field({
 }) {
   return (
     <div className="mb-5">
-      <label className="mb-2 block px-1 text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#8E8E93]">
+      <label
+        style={{ color: 'var(--text-muted)' }}
+        className="mb-2 block px-1 text-[11px] font-extrabold uppercase tracking-[0.06em]"
+      >
         {label}
-        {required && <span className="ml-0.5 text-[#FF6B35]">*</span>}
+        {required && (
+          <span style={{ color: 'var(--accent-text)' }} className="ml-0.5">
+            *
+          </span>
+        )}
       </label>
       {children}
     </div>

@@ -5,13 +5,36 @@ import RecipeModal from './RecipeModal';
 import { Recipe, CATEGORIES } from '../data/mockData';
 import { useRecipes } from '../context/RecipesContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { translations } from '../utils/translations';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const morphSpring = { type: 'spring', stiffness: 420, damping: 34, mass: 0.9 } as const;
 
+function getActiveCategoryPillStyle(
+  cat: { color: string; bgColor: string },
+  mode: ThemeMode
+) {
+  if (mode === 'dark') {
+    return {
+      backgroundColor: `${cat.color}26`,
+      borderColor: `${cat.color}66`,
+      color: cat.color,
+      boxShadow: `0 4px 14px ${cat.color}2B`,
+    };
+  }
+
+  return {
+    backgroundColor: cat.color,
+    borderColor: cat.color,
+    color: '#FFFFFF',
+    boxShadow: `0 4px 12px ${cat.color}55`,
+  };
+}
+
 export default function DiscoverTab() {
   const { language } = useLanguage();
+  const { mode } = useTheme();
   const t = translations[language].discover;
 
   const { recipes } = useRecipes();
@@ -65,23 +88,33 @@ export default function DiscoverTab() {
     .slice(0, 4);
 
   return (
-    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[112px]">
+    <div
+      style={{
+        backgroundColor: 'var(--bg-app)',
+        color: 'var(--text-primary)',
+      }}
+      className="min-h-screen select-none pb-[112px] transition-colors duration-300"
+    >
       {/* Header fijo con degradé suave, glassmorphism y botón circular morfeado a la derecha */}
       <header
         style={{
+          backgroundColor:
+            mode === 'dark'
+              ? 'rgba(14, 14, 17, 0.85)'
+              : 'rgba(242, 242, 247, 0.85)',
           WebkitMaskImage:
             'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 68%, rgba(0,0,0,0) 100%)',
           maskImage:
             'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 68%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 flex select-none items-center justify-between gap-3 bg-[#F2F2F7]/85 px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%]"
+        className="sticky top-0 z-30 flex select-none items-center justify-between gap-3 px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300"
       >
         <motion.h1
           initial={{ opacity: 0, y: 8 }}
           animate={{
             opacity: 1,
             y: 0,
-            color: isCollapsed ? '#FF6B35' : '#1C1C1E',
+            color: isCollapsed ? 'var(--accent-text)' : 'var(--text-primary)',
           }}
           transition={{ duration: 0.25, ease: iosEase }}
           className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px]"
@@ -99,7 +132,12 @@ export default function DiscoverTab() {
               aria-label="Open search"
               whileTap={{ scale: 0.9 }}
               onClick={handleExpandSearchFromHeader}
-              className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-black/[0.05] bg-white/95 text-[#1C1C1E] shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-xl transition-shadow hover:shadow-[0_8px_24px_rgba(255,107,53,0.18)]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-xl transition-shadow"
             >
               <svg
                 width="18"
@@ -115,7 +153,10 @@ export default function DiscoverTab() {
               </svg>
 
               {query.trim() !== '' && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#FF6B35]" />
+                <span
+                  style={{ backgroundColor: 'var(--accent-primary)' }}
+                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full"
+                />
               )}
             </motion.button>
           )}
@@ -133,14 +174,18 @@ export default function DiscoverTab() {
             <motion.div
               layoutId="discoverSearchMorph"
               transition={morphSpring}
-              className="flex h-12 w-full items-center gap-2.5 rounded-[20px] border border-black/[0.04] bg-white px-4 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-colors duration-200 focus-within:border-[#FF6B35] focus-within:shadow-[0_0_0_4px_rgba(255,107,53,0.14)]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="flex h-12 w-full items-center gap-2.5 rounded-[20px] border px-4 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-colors duration-200 focus-within:border-[var(--accent-primary)]"
             >
               <svg
                 width="18"
                 height="18"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#8E8E93"
+                stroke="var(--text-muted)"
                 strokeWidth="2.2"
                 strokeLinecap="round"
                 className="shrink-0"
@@ -155,7 +200,8 @@ export default function DiscoverTab() {
                 placeholder={t.searchPlaceholder}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="flex-1 select-text border-none bg-transparent text-[15px] font-medium text-[#1C1C1E] outline-none placeholder:text-[#8E8E93]"
+                style={{ color: 'var(--text-primary)' }}
+                className="flex-1 select-text border-none bg-transparent text-[15px] font-medium outline-none placeholder:text-[var(--text-muted)]"
               />
 
               <AnimatePresence>
@@ -169,7 +215,11 @@ export default function DiscoverTab() {
                     transition={{ duration: 0.16, ease: iosEase }}
                     whileTap={{ scale: 0.88 }}
                     onClick={() => setQuery('')}
-                    className="flex h-6 w-6 cursor-pointer select-none items-center justify-center rounded-full border-none bg-[#E5E5EA] text-[#636366] transition-colors hover:bg-[#D1D1D6] hover:text-[#1C1C1E]"
+                    style={{
+                      backgroundColor: 'var(--bg-pill)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    className="flex h-6 w-6 cursor-pointer select-none items-center justify-center rounded-full border-none transition-colors"
                   >
                     <svg
                       width="12"
@@ -198,22 +248,27 @@ export default function DiscoverTab() {
             transition={{ type: 'spring', stiffness: 500, damping: 30 }}
             onClick={() => setActiveCategory(null)}
             style={{
+              background:
+                activeCategory === null
+                  ? 'var(--accent-gradient)'
+                  : 'var(--bg-surface)',
+              color:
+                activeCategory === null
+                  ? 'var(--accent-on-primary)'
+                  : 'var(--text-secondary)',
               boxShadow:
                 activeCategory === null
-                  ? '0 4px 12px rgba(255,107,53,0.35)'
+                  ? '0 4px 12px var(--accent-ring)'
                   : '0 1px 4px rgba(0,0,0,0.06)',
             }}
-            className={`shrink-0 cursor-pointer select-none whitespace-nowrap rounded-[24px] border-none px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${
-              activeCategory === null
-                ? 'bg-[#FF6B35] text-white'
-                : 'bg-white text-[#636366]'
-            }`}
+            className="shrink-0 cursor-pointer select-none whitespace-nowrap rounded-[24px] border-none px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)]"
           >
             {t.allCategories}
           </motion.button>
 
           {CATEGORIES.map((cat) => {
             const isSelected = activeCategory === cat.id;
+            const activeStyle = getActiveCategoryPillStyle(cat, mode);
 
             return (
               <motion.button
@@ -222,15 +277,22 @@ export default function DiscoverTab() {
                 whileTap={{ scale: 0.96 }}
                 transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                 onClick={() => setActiveCategory(isSelected ? null : cat.id)}
-                style={{
-                  backgroundColor: isSelected ? cat.color : 'white',
-                  boxShadow: isSelected
-                    ? `0 4px 12px ${cat.color}55`
-                    : '0 1px 4px rgba(0,0,0,0.06)',
-                }}
-                className={`flex shrink-0 cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-[24px] border-none px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)] ${
-                  isSelected ? 'text-white' : 'text-[#1C1C1E]'
-                }`}
+                style={
+                  isSelected
+                    ? {
+                        backgroundColor: activeStyle.backgroundColor,
+                        borderColor: activeStyle.borderColor,
+                        color: activeStyle.color,
+                        boxShadow: activeStyle.boxShadow,
+                      }
+                    : {
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+                      }
+                }
+                className="flex shrink-0 cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-[24px] border px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)]"
               >
                 <span>{cat.emoji}</span>
                 <span>{cat.name[language]}</span>
@@ -248,7 +310,7 @@ export default function DiscoverTab() {
             className="mb-7"
           >
             <div className="mb-3 flex items-center justify-between px-5">
-              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px]">
                 {t.trending}
               </h2>
             </div>
@@ -279,7 +341,10 @@ export default function DiscoverTab() {
         <section className="px-5">
           {(query || activeCategory) && (
             <div className="mb-3 flex items-center justify-between">
-              <p className="m-0 text-[13px] font-bold text-[#8E8E93]">
+              <p
+                style={{ color: 'var(--text-muted)' }}
+                className="m-0 text-[13px] font-bold"
+              >
                 {filtered.length} {t.results}
                 {filtered.length !== 1 ? 's' : ''}
               </p>
@@ -287,7 +352,7 @@ export default function DiscoverTab() {
           )}
 
           {!query && !activeCategory && (
-            <h2 className="mb-3.5 mt-0 text-[19px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+            <h2 className="mb-3.5 mt-0 text-[19px] font-extrabold tracking-[-0.35px]">
               {t.exploreAll}
             </h2>
           )}
@@ -325,15 +390,25 @@ export default function DiscoverTab() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.28, ease: iosEase }}
-              className="mt-4 flex flex-col items-center justify-center rounded-[28px] border border-black/[0.04] bg-white px-6 py-14 text-center shadow-[0_4px_18px_rgba(0,0,0,0.04)]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="mt-4 flex flex-col items-center justify-center rounded-[28px] border px-6 py-14 text-center shadow-[0_4px_18px_rgba(0,0,0,0.04)]"
             >
-              <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#F2F2F7] text-[28px]">
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="mb-3 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
+              >
                 🍽
               </div>
-              <p className="m-0 mb-1 text-[16px] font-extrabold text-[#1C1C1E]">
+              <p className="m-0 mb-1 text-[16px] font-extrabold">
                 {t.noResultsTitle}
               </p>
-              <p className="m-0 text-[13px] font-medium text-[#8E8E93]">
+              <p
+                style={{ color: 'var(--text-muted)' }}
+                className="m-0 text-[13px] font-medium"
+              >
                 {t.noResultsSubtitle}
               </p>
             </motion.div>

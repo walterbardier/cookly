@@ -6,10 +6,30 @@ import { CATEGORIES } from '../data/mockData';
 import type { Recipe } from '../data/mockData';
 import RecipeModal from './RecipeModal';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { useLikes } from '../context/LikesContext';
 import { translations } from '../utils/translations';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+
+function getCategoryTagStyle(
+  cat: { color: string; bgColor: string },
+  mode: ThemeMode
+) {
+  if (mode === 'dark') {
+    return {
+      backgroundColor: `${cat.color}26`,
+      borderColor: `${cat.color}55`,
+      color: cat.color,
+    };
+  }
+
+  return {
+    backgroundColor: cat.bgColor,
+    borderColor: `${cat.color}33`,
+    color: cat.color,
+  };
+}
 
 type Props = {
   userId: string;
@@ -19,6 +39,7 @@ type Props = {
 export default function UserProfile({ userId, onClose }: Props) {
   const { user: currentUser } = useAuth();
   const { language } = useLanguage();
+  const { mode } = useTheme();
   const t = translations[language];
 
   const [profile, setProfile] = useState<any>(null);
@@ -128,12 +149,17 @@ export default function UserProfile({ userId, onClose }: Props) {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.25, ease: iosEase }}
-        className="fixed inset-0 z-[110] flex select-none items-center justify-center bg-white"
+        style={{ backgroundColor: 'var(--bg-app)' }}
+        className="fixed inset-0 z-[110] flex select-none items-center justify-center"
       >
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ repeat: Infinity, duration: 0.85, ease: 'linear' }}
-          className="h-10 w-10 rounded-full border-[3.5px] border-[#FF6B35]/20 border-t-[#FF6B35] border-r-[#FF9A5C] shadow-[0_4px_14px_rgba(255,107,53,0.25)]"
+          style={{
+            borderColor: 'var(--accent-soft)',
+            borderTopColor: 'var(--accent-primary)',
+          }}
+          className="h-10 w-10 rounded-full border-[3.5px] shadow-[0_4px_14px_rgba(255,107,53,0.25)]"
         />
       </motion.div>
     );
@@ -147,22 +173,30 @@ export default function UserProfile({ userId, onClose }: Props) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.34, ease: iosEase }}
-      className="fixed inset-0 z-[100] flex h-screen w-screen select-none flex-col overflow-y-auto bg-white pb-12"
+      style={{
+        backgroundColor: 'var(--bg-app)',
+        color: 'var(--text-primary)',
+      }}
+      className="fixed inset-0 z-[100] flex h-screen w-screen select-none flex-col overflow-y-auto pb-12 transition-colors duration-300"
     >
-      {/* Header Sticky con degradé de desvanecimiento (100% arriba -> 0% abajo) */}
+      {/* Header Sticky con degradé de desvanecimiento */}
       <motion.header
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.32, ease: iosEase }}
         style={{
+          backgroundColor:
+            mode === 'dark'
+              ? 'rgba(14, 14, 17, 0.9)'
+              : 'rgba(242, 242, 247, 0.9)',
           WebkitMaskImage:
-            'linear-gradient(to bottom, rgba(255,255,255,1) 0%, rgba(255,255,255,0.94) 64%, rgba(255,255,255,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
           maskImage:
-            'linear-gradient(to bottom, rgba(255,255,255,1) 0%, rgba(255,255,255,0.94) 64%, rgba(255,255,255,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 flex select-none items-center justify-between bg-white/90 px-5 pb-7 pt-[calc(env(safe-area-inset-top,44px)+12px)] backdrop-blur-[20px] backdrop-saturate-[180%]"
+        className="sticky top-0 z-30 flex select-none items-center justify-between px-5 pb-7 pt-[calc(env(safe-area-inset-top,44px)+12px)] backdrop-blur-[20px] backdrop-saturate-[180%]"
       >
-        <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.4px] text-[#1C1C1E]">
+        <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.4px]">
           {profile.name}
         </h2>
 
@@ -172,7 +206,12 @@ export default function UserProfile({ userId, onClose }: Props) {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.92 }}
           onClick={onClose}
-          className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border-none bg-[#F2F2F7] text-sm font-extrabold text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-colors duration-200 hover:bg-[#E5E5EA]"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            color: 'var(--text-primary)',
+            borderColor: 'var(--border-subtle)',
+          }}
+          className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border text-sm font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
         >
           ✕
         </motion.button>
@@ -184,23 +223,24 @@ export default function UserProfile({ userId, onClose }: Props) {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.38, ease: iosEase, delay: 0.04 }}
-          className="mb-4 overflow-hidden rounded-[32px] bg-[#F7F7FA] shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+          }}
+          className="mb-4 overflow-hidden rounded-[32px] border shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
         >
-          {/* Imagen del Banner */}
           <div
             style={{
               background: profile.banner
                 ? `url(${profile.banner}) center/cover no-repeat`
-                : 'linear-gradient(135deg, #FF6B35, #FF9A5C)',
+                : 'var(--accent-gradient)',
             }}
             className="relative h-[135px] w-full"
           >
             <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-black/15 to-transparent" />
           </div>
 
-          {/* Contenido del Perfil */}
           <div className="px-5 pb-6 text-center">
-            {/* Avatar flotante sobre el banner */}
             <div className="relative z-[2] -mt-[46px] mb-3 flex justify-center">
               {profile.avatar ? (
                 <img
@@ -208,16 +248,23 @@ export default function UserProfile({ userId, onClose }: Props) {
                   alt={profile.name}
                   draggable={false}
                   onContextMenu={(e) => e.preventDefault()}
-                  className="pointer-events-none h-[84px] w-[84px] select-none rounded-full border-4 border-white object-cover shadow-[0_8px_20px_rgba(0,0,0,0.15)]"
+                  style={{ borderColor: 'var(--bg-surface)' }}
+                  className="pointer-events-none h-[84px] w-[84px] select-none rounded-full border-4 object-cover shadow-[0_8px_20px_rgba(0,0,0,0.15)]"
                 />
               ) : (
-                <div className="flex h-[84px] w-[84px] items-center justify-center rounded-full border-4 border-white bg-[#E5E5EA] shadow-[0_8px_20px_rgba(0,0,0,0.15)]">
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-pill)',
+                    borderColor: 'var(--bg-surface)',
+                  }}
+                  className="flex h-[84px] w-[84px] items-center justify-center rounded-full border-4 shadow-[0_8px_20px_rgba(0,0,0,0.15)]"
+                >
                   <svg
                     width="34"
                     height="34"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="#8E8E93"
+                    stroke="var(--text-muted)"
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -229,36 +276,48 @@ export default function UserProfile({ userId, onClose }: Props) {
               )}
             </div>
 
-            <h1 className="m-0 mb-0.5 text-[22px] font-extrabold tracking-[-0.4px] text-[#1C1C1E]">
+            <h1 className="m-0 mb-0.5 text-[22px] font-extrabold tracking-[-0.4px]">
               {profile.name}
             </h1>
-            <p className="m-0 mb-2 text-[13px] font-semibold text-[#8E8E93]">
+            <p
+              style={{ color: 'var(--text-muted)' }}
+              className="m-0 mb-2 text-[13px] font-semibold"
+            >
               @{profile.username}
             </p>
             {profile.bio && (
-              <p className="mx-auto mb-4 max-w-[300px] text-[13px] leading-[1.5] text-[#636366]">
+              <p
+                style={{ color: 'var(--text-secondary)' }}
+                className="mx-auto mb-4 max-w-[300px] text-[13px] leading-[1.5]"
+              >
                 {profile.bio}
               </p>
             )}
 
-            {/* Botón Seguir / Siguiendo */}
             {currentUser && currentUser.id !== userId && (
               <motion.button
                 type="button"
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={toggleFollow}
-                className={`mb-4 w-full cursor-pointer select-none rounded-[20px] border-none py-3 text-[14px] font-extrabold transition-all duration-200 ${
+                style={
                   isFollowing
-                    ? 'bg-[#E5E5EA] text-[#1C1C1E] shadow-none hover:bg-[#DCDCE2]'
-                    : 'bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_14px_rgba(255,107,53,0.35)] hover:shadow-[0_8px_20px_rgba(255,107,53,0.42)]'
-                }`}
+                    ? {
+                        backgroundColor: 'var(--bg-pill)',
+                        color: 'var(--text-primary)',
+                      }
+                    : {
+                        background: 'var(--accent-gradient)',
+                        color: 'var(--accent-on-primary)',
+                        boxShadow: '0 4px 14px var(--accent-ring)',
+                      }
+                }
+                className="mb-4 w-full cursor-pointer select-none rounded-[20px] border-none py-3 text-[14px] font-extrabold transition-all duration-200 hover:brightness-105"
               >
                 {isFollowing ? t.friends.following : t.friends.follow}
               </motion.button>
             )}
 
-            {/* Contadores */}
             <div className="grid grid-cols-3 gap-2">
               {[
                 { value: recipes.length, label: t.profile.recipesCount },
@@ -267,12 +326,17 @@ export default function UserProfile({ userId, onClose }: Props) {
               ].map((stat) => (
                 <div
                   key={stat.label}
-                  className="rounded-[18px] bg-white px-1 py-2.5 text-center shadow-[0_2px_8px_rgba(0,0,0,0.03)] transition-transform duration-200 hover:-translate-y-0.5"
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="rounded-[18px] border px-1 py-2.5 text-center shadow-[0_2px_8px_rgba(0,0,0,0.03)] transition-transform duration-200 hover:-translate-y-0.5"
                 >
-                  <div className="text-[18px] font-extrabold text-[#1C1C1E]">
-                    {stat.value}
-                  </div>
-                  <div className="mt-0.5 text-[11px] font-semibold text-[#8E8E93]">
+                  <div className="text-[18px] font-extrabold">{stat.value}</div>
+                  <div
+                    style={{ color: 'var(--text-muted)' }}
+                    className="mt-0.5 text-[11px] font-semibold"
+                  >
                     {stat.label}
                   </div>
                 </div>
@@ -287,27 +351,35 @@ export default function UserProfile({ userId, onClose }: Props) {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.38, ease: iosEase, delay: 0.1 }}
-            className="mb-4 rounded-[32px] bg-[#F7F7FA] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            className="mb-4 rounded-[32px] border p-5 shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
           >
-            <p className="mb-3 mt-0 text-xs font-extrabold uppercase tracking-[0.5px] text-[#8E8E93]">
+            <p
+              style={{ color: 'var(--text-muted)' }}
+              className="mb-3 mt-0 text-xs font-extrabold uppercase tracking-[0.5px]"
+            >
               {t.profile.interests}
             </p>
             <div className="flex flex-wrap gap-2">
               {profile.interests.map((catId: string) => {
                 const cat = CATEGORIES.find((c) => c.id === catId);
                 if (!cat) return null;
+                const tagStyle = getCategoryTagStyle(cat, mode);
                 return (
                   <div
                     key={cat.id}
                     style={{
-                      backgroundColor: cat.bgColor,
-                      borderColor: `${cat.color}33`,
+                      backgroundColor: tagStyle.backgroundColor,
+                      borderColor: tagStyle.borderColor,
                     }}
-                    className="flex items-center gap-1.5 rounded-[20px] border-[1.5px] px-3 py-1.5 transition-transform duration-200 hover:-translate-y-0.5"
+                    className="flex items-center gap-1.5 rounded-[20px] border-[1.5px] px-3 py-1.5 transition-all duration-200 hover:-translate-y-0.5"
                   >
                     <span>{cat.emoji}</span>
                     <span
-                      style={{ color: cat.color }}
+                      style={{ color: tagStyle.color }}
                       className="text-xs font-bold"
                     >
                       {cat.name[language]}
@@ -326,22 +398,32 @@ export default function UserProfile({ userId, onClose }: Props) {
           transition={{ duration: 0.4, ease: iosEase, delay: 0.16 }}
           className="mb-5"
         >
-          <h3 className="mb-3 mt-0 pl-1 text-[18px] font-extrabold tracking-[-0.3px] text-[#1C1C1E]">
+          <h3 className="mb-3 mt-0 pl-1 text-[18px] font-extrabold tracking-[-0.3px]">
             {t.profile.publicRecipes}
           </h3>
 
           {recipes.length === 0 ? (
-            <div className="rounded-[32px] bg-[#F7F7FA] py-10 text-center">
+            <div
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="rounded-[32px] border py-10 text-center"
+            >
               <div className="mb-2 text-[36px]">🍳</div>
-              <p className="m-0 text-sm font-bold text-[#1C1C1E]">
-                Sin recetas públicas
-              </p>
-              <p className="mt-0.5 text-xs text-[#8E8E93]">
+              <p className="m-0 text-sm font-bold">Sin recetas públicas</p>
+              <p
+                style={{ color: 'var(--text-muted)' }}
+                className="mt-0.5 text-xs"
+              >
                 Este usuario aún no ha compartido recetas.
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-[2px] overflow-hidden rounded-[24px] bg-[#ECECF2] shadow-[0_8px_24px_rgba(0,0,0,0.04)]">
+            <div
+              style={{ backgroundColor: 'var(--border-subtle)' }}
+              className="flex flex-col gap-[2px] overflow-hidden rounded-[24px] shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+            >
               {recipes.map((recipe, index) => {
                 const isFirst = index === 0;
                 const isLast = index === recipes.length - 1;
@@ -369,9 +451,16 @@ export default function UserProfile({ userId, onClose }: Props) {
                     whileHover={{ x: 2 }}
                     whileTap={{ scale: 0.985 }}
                     onClick={() => setOpenRecipe(recipe)}
-                    className={`group flex w-full cursor-pointer select-none items-center gap-3.5 border-none bg-[#F7F7FA] p-3 text-left transition-colors duration-200 hover:bg-[#F2F2F7] ${itemRadiusClass}`}
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                    }}
+                    className={`group flex w-full cursor-pointer select-none items-center gap-3.5 border-none p-3 text-left transition-colors duration-200 ${itemRadiusClass}`}
                   >
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[14px] bg-[#E5E5EA]">
+                    <div
+                      style={{ backgroundColor: 'var(--bg-pill)' }}
+                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[14px]"
+                    >
                       <img
                         src={recipe.image}
                         alt={recipe.title}
@@ -382,11 +471,14 @@ export default function UserProfile({ userId, onClose }: Props) {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="m-0 truncate text-[15px] font-extrabold text-[#1C1C1E]">
+                      <p className="m-0 truncate text-[15px] font-extrabold">
                         {recipe.title}
                       </p>
                       {recipe.description && (
-                        <p className="m-0 mt-0.5 line-clamp-1 text-xs font-medium text-[#8E8E93]">
+                        <p
+                          style={{ color: 'var(--text-muted)' }}
+                          className="m-0 mt-0.5 line-clamp-1 text-xs font-medium"
+                        >
                           {recipe.description}
                         </p>
                       )}
@@ -397,7 +489,7 @@ export default function UserProfile({ userId, onClose }: Props) {
                       height="16"
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke="#C7C7CC"
+                      stroke="var(--text-muted)"
                       strokeWidth="2.2"
                       strokeLinecap="round"
                       strokeLinejoin="round"

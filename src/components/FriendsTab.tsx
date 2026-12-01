@@ -8,6 +8,7 @@ import { CATEGORIES } from '../data/mockData';
 import type { Recipe } from '../data/mockData';
 
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { translations } from '../utils/translations';
 
 import { useLikes } from '../context/LikesContext';
@@ -18,6 +19,7 @@ const iosEase = [0.22, 1, 0.36, 1] as const;
 
 export default function FriendsTab() {
   const { language } = useLanguage();
+  const { mode } = useTheme();
   const t = translations[language].friends;
 
   const { user } = useAuth();
@@ -244,20 +246,32 @@ export default function FriendsTab() {
   );
 
   return (
-    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[112px]">
+    <div
+      style={{
+        backgroundColor: 'var(--bg-app)',
+        color: 'var(--text-primary)',
+      }}
+      className="min-h-screen select-none pb-[112px] transition-colors duration-300"
+    >
       {/* Header fijo iOS 26 con degradé suave y glassmorphism */}
       <header
         style={{
+          backgroundColor:
+            mode === 'dark'
+              ? 'rgba(14, 14, 17, 0.85)'
+              : 'rgba(242, 242, 247, 0.85)',
           WebkitMaskImage:
             'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)',
           maskImage:
             'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 select-none bg-[#F2F2F7]/85 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%]"
+        className="sticky top-0 z-30 select-none pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300"
       >
         <div className="flex items-center justify-between px-5">
           <motion.h1
-            animate={{ color: isScrolled ? '#FF6B35' : '#1C1C1E' }}
+            animate={{
+              color: isScrolled ? 'var(--accent-text)' : 'var(--text-primary)',
+            }}
             transition={{ duration: 0.25, ease: iosEase }}
             className="m-0 select-none text-[30px] font-black leading-[1.12] tracking-[-0.6px]"
           >
@@ -272,7 +286,12 @@ export default function FriendsTab() {
             whileTap={{ scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 460, damping: 28 }}
             onClick={() => setShowAddFriendModal(true)}
-            className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow duration-200 hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow duration-200 hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
           >
             <svg
               width="18"
@@ -300,7 +319,7 @@ export default function FriendsTab() {
         {suggestions.length > 0 && (
           <section className="mb-6">
             <div className="mb-2 flex items-center justify-between gap-2 px-5">
-              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px]">
                 {t.suggestions}
               </h2>
 
@@ -311,9 +330,14 @@ export default function FriendsTab() {
                   disabled={!canScrollLeft}
                   whileTap={canScrollLeft ? { scale: 0.9 } : undefined}
                   onClick={() => scrollSuggestionsBy('left')}
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.04] bg-white text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
                     canScrollLeft
-                      ? 'cursor-pointer opacity-100 hover:bg-[#FAFAFC] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
+                      ? 'cursor-pointer opacity-100 hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
                       : 'cursor-default opacity-35 shadow-none'
                   }`}
                 >
@@ -337,9 +361,14 @@ export default function FriendsTab() {
                   disabled={!canScrollRight}
                   whileTap={canScrollRight ? { scale: 0.9 } : undefined}
                   onClick={() => scrollSuggestionsBy('right')}
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.04] bg-white text-[#1C1C1E] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-all duration-200 ${
                     canScrollRight
-                      ? 'cursor-pointer opacity-100 hover:bg-[#FAFAFC] hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
+                      ? 'cursor-pointer opacity-100 hover:shadow-[0_4px_12px_rgba(0,0,0,0.07)]'
                       : 'cursor-default opacity-35 shadow-none'
                   }`}
                 >
@@ -383,7 +412,11 @@ export default function FriendsTab() {
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => setSelectedUserId(u.id)}
-                    className="flex w-[166px] shrink-0 snap-start cursor-pointer select-none flex-col items-center rounded-[26px] border border-black/[0.04] bg-white p-4 text-center shadow-[0_6px_20px_rgba(0,0,0,0.045)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="flex w-[166px] shrink-0 snap-start cursor-pointer select-none flex-col items-center rounded-[26px] border p-4 text-center shadow-[0_6px_20px_rgba(0,0,0,0.045)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
                   >
                     {u.avatar ? (
                       <img
@@ -391,16 +424,20 @@ export default function FriendsTab() {
                         alt={u.name}
                         draggable={false}
                         onContextMenu={(e) => e.preventDefault()}
-                        className="pointer-events-none mb-2.5 h-14 w-14 select-none rounded-full object-cover ring-2 ring-[#F2F2F7]"
+                        style={{ borderColor: 'var(--bg-pill)' }}
+                        className="pointer-events-none mb-2.5 h-14 w-14 select-none rounded-full border-2 object-cover"
                       />
                     ) : (
-                      <div className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full bg-[#F2F2F7]">
+                      <div
+                        style={{ backgroundColor: 'var(--bg-pill)' }}
+                        className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full"
+                      >
                         <svg
                           width="24"
                           height="24"
                           viewBox="0 0 24 24"
                           fill="none"
-                          stroke="#8E8E93"
+                          stroke="var(--text-muted)"
                           strokeWidth="2"
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -411,15 +448,21 @@ export default function FriendsTab() {
                       </div>
                     )}
 
-                    <p className="m-0 mb-0.5 line-clamp-1 text-[13.5px] font-extrabold text-[#1C1C1E]">
+                    <p className="m-0 mb-0.5 line-clamp-1 text-[13.5px] font-extrabold">
                       {u.name}
                     </p>
 
-                    <p className="m-0 mb-1 line-clamp-1 text-[11px] font-bold text-[#8E8E93]">
+                    <p
+                      style={{ color: 'var(--text-muted)' }}
+                      className="m-0 mb-1 line-clamp-1 text-[11px] font-bold"
+                    >
                       @{u.username}
                     </p>
 
-                    <p className="m-0 mb-3.5 text-[11px] font-semibold text-[#AEAEB2]">
+                    <p
+                      style={{ color: 'var(--text-muted)' }}
+                      className="m-0 mb-3.5 text-[11px] font-semibold opacity-80"
+                    >
                       {u.recipesCount} {t.recipes}
                     </p>
 
@@ -429,11 +472,19 @@ export default function FriendsTab() {
                         e.stopPropagation();
                         toggleFollow(u.id);
                       }}
-                      className={`w-full cursor-pointer select-none rounded-full border-none py-2 text-xs font-extrabold transition-all duration-200 ease-out active:scale-95 ${
+                      style={
                         isFollowingUser
-                          ? 'bg-[#F2F2F7] text-[#636366] hover:bg-[#E5E5EA]'
-                          : 'bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_14px_rgba(255,107,53,0.35)] hover:brightness-105'
-                      }`}
+                          ? {
+                              backgroundColor: 'var(--bg-pill)',
+                              color: 'var(--text-secondary)',
+                            }
+                          : {
+                              background: 'var(--accent-gradient)',
+                              color: 'var(--accent-on-primary)',
+                              boxShadow: '0 4px 14px var(--accent-ring)',
+                            }
+                      }
+                      className="w-full cursor-pointer select-none rounded-full border-none py-2 text-xs font-extrabold transition-all duration-200 ease-out active:scale-95 hover:brightness-105"
                     >
                       {isFollowingUser ? t.following : t.follow}
                     </button>
@@ -450,15 +501,24 @@ export default function FriendsTab() {
         {/* Actividad de seguidos */}
         <section>
           <div className="mb-3 px-5">
-            <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] text-[#1C1C1E]">
+            <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px]">
               {t.recentActivity}
             </h2>
           </div>
 
           {followingRecipes.length === 0 ? (
-            <div className="mx-5 flex h-[210px] flex-col items-center justify-center rounded-[26px] border border-black/[0.04] bg-white px-8 text-center shadow-[0_4px_16px_rgba(0,0,0,0.03)]">
+            <div
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="mx-5 flex h-[210px] flex-col items-center justify-center rounded-[26px] border px-8 text-center shadow-[0_4px_16px_rgba(0,0,0,0.03)]"
+            >
               <span className="mb-2 text-3xl">✨</span>
-              <p className="m-0 text-sm font-bold leading-[1.45] text-[#8E8E93]">
+              <p
+                style={{ color: 'var(--text-muted)' }}
+                className="m-0 text-sm font-bold leading-[1.45]"
+              >
                 {t.emptyActivity}
               </p>
             </div>
@@ -479,7 +539,11 @@ export default function FriendsTab() {
                       ease: iosEase,
                       delay: Math.min(index * 0.05, 0.2),
                     }}
-                    className="select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
                   >
                     {/* Post header */}
                     <div
@@ -495,16 +559,20 @@ export default function FriendsTab() {
                             alt={recipe.author?.name}
                             draggable={false}
                             onContextMenu={(e) => e.preventDefault()}
-                            className="pointer-events-none h-[38px] w-[38px] shrink-0 select-none rounded-full object-cover ring-2 ring-[#F2F2F7]"
+                            style={{ borderColor: 'var(--bg-pill)' }}
+                            className="pointer-events-none h-[38px] w-[38px] shrink-0 select-none rounded-full border-2 object-cover"
                           />
                         ) : (
-                          <div className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full bg-[#F2F2F7]">
+                          <div
+                            style={{ backgroundColor: 'var(--bg-pill)' }}
+                            className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full"
+                          >
                             <svg
                               width="20"
                               height="20"
                               viewBox="0 0 24 24"
                               fill="none"
-                              stroke="#8E8E93"
+                              stroke="var(--text-muted)"
                               strokeWidth="2"
                               strokeLinecap="round"
                               strokeLinejoin="round"
@@ -516,10 +584,13 @@ export default function FriendsTab() {
                         )}
 
                         <div className="min-w-0">
-                          <p className="m-0 truncate text-sm font-extrabold text-[#1C1C1E]">
+                          <p className="m-0 truncate text-sm font-extrabold">
                             {recipe.author?.name}
                           </p>
-                          <p className="m-0 truncate text-[11px] font-bold text-[#8E8E93]">
+                          <p
+                            style={{ color: 'var(--text-muted)' }}
+                            className="m-0 truncate text-[11px] font-bold"
+                          >
                             @{recipe.author?.username}
                           </p>
                         </div>
@@ -532,11 +603,19 @@ export default function FriendsTab() {
                           e.stopPropagation();
                           toggleFollow(recipe.author?.id);
                         }}
-                        className={`shrink-0 cursor-pointer select-none rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200 ${
+                        style={
                           isFollowingAuthor
-                            ? 'bg-[#F2F2F7] text-[#636366] hover:bg-[#E5E5EA]'
-                            : 'bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_12px_rgba(255,107,53,0.35)]'
-                        }`}
+                            ? {
+                                backgroundColor: 'var(--bg-pill)',
+                                color: 'var(--text-secondary)',
+                              }
+                            : {
+                                background: 'var(--accent-gradient)',
+                                color: 'var(--accent-on-primary)',
+                                boxShadow: '0 4px 12px var(--accent-ring)',
+                              }
+                        }
+                        className="shrink-0 cursor-pointer select-none rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200"
                       >
                         {isFollowingAuthor ? t.following : t.follow}
                       </motion.button>
@@ -546,9 +625,10 @@ export default function FriendsTab() {
                     <button
                       type="button"
                       onClick={() => setOpenRecipe(recipe)}
-                      className="block w-full cursor-pointer select-none border-none bg-transparent p-0"
+                      style={{ backgroundColor: 'var(--bg-pill)' }}
+                      className="block w-full cursor-pointer select-none border-none p-0"
                     >
-                      <div className="relative h-[206px] overflow-hidden bg-[#F2F2F7]">
+                      <div className="relative h-[206px] overflow-hidden">
                         <img
                           src={recipe.image}
                           alt={recipe.title}
@@ -574,11 +654,14 @@ export default function FriendsTab() {
 
                     {/* Post footer */}
                     <div className="px-4 pb-4 pt-3">
-                      <p className="m-0 mb-1 text-[15px] font-extrabold text-[#1C1C1E]">
+                      <p className="m-0 mb-1 text-[15px] font-extrabold">
                         {recipe.title}
                       </p>
                       {recipe.description && (
-                        <p className="m-0 mb-3 text-[13px] leading-[1.45] text-[#636366]">
+                        <p
+                          style={{ color: 'var(--text-secondary)' }}
+                          className="m-0 mb-3 text-[13px] leading-[1.45]"
+                        >
                           {recipe.description.length > 68
                             ? `${recipe.description.slice(0, 68)}…`
                             : recipe.description}
@@ -595,7 +678,8 @@ export default function FriendsTab() {
                         <button
                           type="button"
                           onClick={() => setOpenCommentsRecipe(recipe)}
-                          className="flex cursor-pointer select-none items-center gap-1.5 rounded-full border-none bg-transparent px-2 py-1 text-[#8E8E93] transition-colors duration-200 hover:bg-[#F2F2F7] hover:text-[#1C1C1E]"
+                          style={{ color: 'var(--text-muted)' }}
+                          className="flex cursor-pointer select-none items-center gap-1.5 rounded-full border-none bg-transparent px-2 py-1 transition-colors duration-200 hover:opacity-80"
                         >
                           <svg
                             width="16"
@@ -618,7 +702,8 @@ export default function FriendsTab() {
                           aria-label={t.share}
                           whileTap={{ scale: 0.88 }}
                           onClick={() => handleShareRecipe(recipe)}
-                          className="flex cursor-pointer select-none items-center justify-center rounded-full border-none bg-transparent p-1.5 text-[#8E8E93] transition-colors duration-200 hover:bg-[#F2F2F7] hover:text-[#1C1C1E]"
+                          style={{ color: 'var(--text-muted)' }}
+                          className="flex cursor-pointer select-none items-center justify-center rounded-full border-none bg-transparent p-1.5 transition-colors duration-200 hover:opacity-80"
                         >
                           {copiedRecipeId === recipe.id ? (
                             <svg
@@ -626,7 +711,7 @@ export default function FriendsTab() {
                               height="17"
                               viewBox="0 0 24 24"
                               fill="none"
-                              stroke="#FF6B35"
+                              stroke="var(--accent-text)"
                               strokeWidth="2.4"
                               strokeLinecap="round"
                               strokeLinejoin="round"
@@ -681,12 +766,16 @@ export default function FriendsTab() {
               animate={{ y: 0, scale: 1 }}
               exit={{ y: '100%', scale: 0.98 }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              className="flex h-[76vh] max-h-[82vh] w-full max-w-[440px] select-none flex-col overflow-hidden rounded-t-[34px] bg-[#F7F7FA] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:h-[620px] sm:rounded-[34px]"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                color: 'var(--text-primary)',
+              }}
+              className="flex h-[76vh] max-h-[82vh] w-full max-w-[440px] select-none flex-col overflow-hidden rounded-t-[34px] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:h-[620px] sm:rounded-[34px]"
             >
               <div className="mx-auto mb-2.5 h-1 w-9 shrink-0 rounded-full bg-black/15 sm:hidden" />
 
               <div className="mb-4 flex shrink-0 items-center justify-between">
-                <h2 className="m-0 text-[19px] font-black tracking-[-0.35px] text-[#1C1C1E]">
+                <h2 className="m-0 text-[19px] font-black tracking-[-0.35px]">
                   {t.suggestions}
                 </h2>
                 <motion.button
@@ -697,7 +786,12 @@ export default function FriendsTab() {
                     setShowAddFriendModal(false);
                     setFriendSearchQuery('');
                   }}
-                  className="flex h-8 w-8 cursor-pointer select-none items-center justify-center rounded-full border border-black/[0.04] bg-white text-xs font-extrabold text-[#636366] shadow-2xs transition-colors duration-200 hover:bg-[#EFEFF4] hover:text-[#1C1C1E]"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-secondary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="flex h-8 w-8 cursor-pointer select-none items-center justify-center rounded-full border text-xs font-extrabold shadow-2xs transition-colors duration-200"
                 >
                   ✕
                 </motion.button>
@@ -710,14 +804,21 @@ export default function FriendsTab() {
                   onChange={(e) => setFriendSearchQuery(e.target.value)}
                   placeholder="@usuario"
                   autoFocus
-                  className="w-full select-text rounded-[18px] border border-black/[0.04] bg-white px-4 py-3 text-sm font-semibold text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[#FF6B35] focus:shadow-[0_0_0_4px_rgba(255,107,53,0.14)]"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="w-full select-text rounded-[18px] border px-4 py-3 text-sm font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
                 />
-                <div className="pointer-events-none absolute -bottom-5 left-0 right-0 h-6 bg-gradient-to-b from-[#F7F7FA] via-[#F7F7FA]/90 to-transparent" />
               </div>
 
               <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto pb-2 pt-3">
                 {filteredAddUsers.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center text-center text-sm font-bold text-[#8E8E93]">
+                  <div
+                    style={{ color: 'var(--text-muted)' }}
+                    className="flex flex-1 items-center justify-center text-center text-sm font-bold"
+                  >
                     @{friendSearchQuery.trim().replace(/^@/, '')}
                   </div>
                 ) : (
@@ -732,7 +833,11 @@ export default function FriendsTab() {
                           setFriendSearchQuery('');
                           setSelectedUserId(u.id);
                         }}
-                        className="flex cursor-pointer select-none items-center justify-between rounded-[22px] border border-black/[0.04] bg-white p-3 shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-colors duration-200 hover:bg-[#FAFAFC]"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                        className="flex cursor-pointer select-none items-center justify-between rounded-[22px] border p-3 shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-colors duration-200"
                       >
                         <div className="flex items-center gap-3">
                           {u.avatar ? (
@@ -744,13 +849,16 @@ export default function FriendsTab() {
                               className="pointer-events-none h-11 w-11 select-none rounded-full object-cover"
                             />
                           ) : (
-                            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F2F2F7]">
+                            <div
+                              style={{ backgroundColor: 'var(--bg-pill)' }}
+                              className="flex h-11 w-11 items-center justify-center rounded-full"
+                            >
                               <svg
                                 width="22"
                                 height="22"
                                 viewBox="0 0 24 24"
                                 fill="none"
-                                stroke="#8E8E93"
+                                stroke="var(--text-muted)"
                                 strokeWidth="2"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -762,10 +870,13 @@ export default function FriendsTab() {
                           )}
 
                           <div>
-                            <p className="m-0 text-sm font-extrabold text-[#1C1C1E]">
+                            <p className="m-0 text-sm font-extrabold">
                               {u.name}
                             </p>
-                            <p className="m-0 text-xs font-semibold text-[#8E8E93]">
+                            <p
+                              style={{ color: 'var(--text-muted)' }}
+                              className="m-0 text-xs font-semibold"
+                            >
                               @{u.username}
                             </p>
                           </div>
@@ -778,11 +889,19 @@ export default function FriendsTab() {
                             e.stopPropagation();
                             toggleFollow(u.id);
                           }}
-                          className={`cursor-pointer select-none rounded-full border-none px-4 py-2 text-xs font-extrabold transition-all duration-200 ${
+                          style={
                             isFollowingUser
-                              ? 'bg-[#F2F2F7] text-[#636366] hover:bg-[#E5E5EA]'
-                              : 'bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_12px_rgba(255,107,53,0.3)]'
-                          }`}
+                              ? {
+                                  backgroundColor: 'var(--bg-pill)',
+                                  color: 'var(--text-secondary)',
+                                }
+                              : {
+                                  background: 'var(--accent-gradient)',
+                                  color: 'var(--accent-on-primary)',
+                                  boxShadow: '0 4px 12px var(--accent-ring)',
+                                }
+                          }
+                          className="cursor-pointer select-none rounded-full border-none px-4 py-2 text-xs font-extrabold transition-all duration-200"
                         >
                           {isFollowingUser ? t.following : t.follow}
                         </motion.button>
@@ -844,7 +963,7 @@ function LikeButton({
         height="16"
         viewBox="0 0 24 24"
         fill={liked ? '#FF2D55' : 'none'}
-        stroke={liked ? '#FF2D55' : '#8E8E93'}
+        stroke={liked ? '#FF2D55' : 'var(--text-muted)'}
         strokeWidth="2"
         className="transition-colors duration-200"
       >
@@ -852,9 +971,8 @@ function LikeButton({
       </svg>
 
       <span
-        className={`text-[13px] font-bold transition-colors duration-200 ${
-          liked ? 'text-[#FF2D55]' : 'text-[#8E8E93]'
-        }`}
+        style={{ color: liked ? '#FF2D55' : 'var(--text-muted)' }}
+        className="text-[13px] font-bold transition-colors duration-200"
       >
         {count}
       </span>

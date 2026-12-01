@@ -3,10 +3,30 @@ import type { Recipe } from '../data/mockData';
 import { CATEGORIES } from '../data/mockData';
 
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { translations } from '../utils/translations';
 import { useLikes } from '../context/LikesContext';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+
+function getCategoryBadgeStyle(
+  cat: { color: string; bgColor: string },
+  mode: ThemeMode
+) {
+  if (mode === 'dark') {
+    return {
+      backgroundColor: `${cat.color}26`,
+      borderColor: `${cat.color}55`,
+      color: cat.color,
+    };
+  }
+
+  return {
+    backgroundColor: cat.bgColor,
+    borderColor: `${cat.color}33`,
+    color: cat.color,
+  };
+}
 
 export type RecipeCardSize =
   | 'large'
@@ -30,6 +50,7 @@ export default function RecipeCard({
   onOpen,
 }: RecipeCardProps) {
   const { language } = useLanguage();
+  const { mode } = useTheme();
   const tRecipe = translations[language].recipeModal as Record<string, any>;
 
   const { isLiked, getLikes, toggleLike } = useLikes();
@@ -38,6 +59,9 @@ export default function RecipeCard({
   const likeCount = getLikes(recipe.id);
 
   const category = CATEGORIES.find((c) => c.id === recipe.category);
+  const categoryBadgeStyle = category
+    ? getCategoryBadgeStyle(category, mode)
+    : null;
 
   const servingsLabel =
     tRecipe.servingsShort ||
@@ -58,7 +82,7 @@ export default function RecipeCard({
     }
   };
 
-  // 1. FEATURED — Tarjeta protagonista del día (horizontal con badge editorial)
+  // 1. FEATURED
   if (size === 'featured') {
     return (
       <motion.div
@@ -69,9 +93,17 @@ export default function RecipeCard({
         role="button"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        className="flex cursor-pointer select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white p-3 shadow-[0_8px_24px_rgba(0,0,0,0.055)] transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)]"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--text-primary)',
+        }}
+        className="flex cursor-pointer select-none overflow-hidden rounded-[28px] border p-3 shadow-[0_8px_24px_rgba(0,0,0,0.055)] transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)]"
       >
-        <div className="relative h-[132px] w-[126px] shrink-0 overflow-hidden rounded-[20px] bg-[#F2F2F7]">
+        <div
+          style={{ backgroundColor: 'var(--bg-pill)' }}
+          className="relative h-[132px] w-[126px] shrink-0 overflow-hidden rounded-[20px]"
+        >
           <img
             src={recipe.image}
             alt={recipe.title}
@@ -88,7 +120,13 @@ export default function RecipeCard({
         <div className="flex min-w-0 flex-1 flex-col justify-between pl-3.5 pr-1 py-0.5">
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#FF6B35]/12 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FF6B35]">
+              <span
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent-text)',
+                }}
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
+              >
                 <span>✨</span>
                 <span>
                   {badgeText ||
@@ -101,10 +139,16 @@ export default function RecipeCard({
                 whileTap={{ scale: 0.88 }}
                 onClick={handleLike}
                 aria-label="Like"
-                className={`flex cursor-pointer items-center gap-1 rounded-full border-none px-2 py-0.5 text-[11px] font-extrabold transition-colors ${
+                style={
                   liked
-                    ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
-                    : 'bg-[#F7F7FA] text-[#8E8E93] hover:bg-[#EFEFF4]'
+                    ? undefined
+                    : {
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-muted)',
+                      }
+                }
+                className={`flex cursor-pointer items-center gap-1 rounded-full border-none px-2 py-0.5 text-[11px] font-extrabold transition-colors ${
+                  liked ? 'bg-[#FF2D55]/12 text-[#FF2D55]' : ''
                 }`}
               >
                 <svg
@@ -121,12 +165,15 @@ export default function RecipeCard({
               </motion.button>
             </div>
 
-            <h3 className="m-0 mb-1 line-clamp-1 text-[15px] font-extrabold leading-[1.28] tracking-[-0.25px] text-[#1C1C1E]">
+            <h3 className="m-0 mb-1 line-clamp-1 text-[15px] font-extrabold leading-[1.28] tracking-[-0.25px]">
               {recipe.title}
             </h3>
 
             {recipe.description && (
-              <p className="m-0 line-clamp-2 text-[12px] leading-[1.38] text-[#636366]">
+              <p
+                style={{ color: 'var(--text-secondary)' }}
+                className="m-0 line-clamp-2 text-[12px] leading-[1.38]"
+              >
                 {recipe.description}
               </p>
             )}
@@ -142,13 +189,19 @@ export default function RecipeCard({
                   className="h-5 w-5 shrink-0 rounded-full object-cover"
                 />
               )}
-              <span className="truncate text-[11px] font-bold text-[#8E8E93]">
+              <span
+                style={{ color: 'var(--text-muted)' }}
+                className="truncate text-[11px] font-bold"
+              >
                 {recipe.author?.name}
               </span>
             </div>
 
             {category && (
-              <span className="shrink-0 text-[11px] font-bold text-[#8E8E93]">
+              <span
+                style={{ color: 'var(--text-muted)' }}
+                className="shrink-0 text-[11px] font-bold"
+              >
                 {category.emoji} {category.name[language]}
               </span>
             )}
@@ -158,7 +211,7 @@ export default function RecipeCard({
     );
   }
 
-  // 2. EDITORIAL — Tarjeta vertical inmersiva (carrusel estilo Apple Editorial)
+  // 2. EDITORIAL
   if (size === 'editorial') {
     return (
       <motion.div
@@ -169,7 +222,8 @@ export default function RecipeCard({
         role="button"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        className="relative h-[244px] w-[196px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[26px] border border-black/[0.05] bg-[#1C1C1E] shadow-[0_8px_22px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_14px_28px_rgba(0,0,0,0.12)]"
+        style={{ borderColor: 'var(--border-subtle)' }}
+        className="relative h-[244px] w-[196px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[26px] border bg-[#1C1C1E] shadow-[0_8px_22px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_14px_28px_rgba(0,0,0,0.12)]"
       >
         <img
           src={recipe.image}
@@ -180,7 +234,6 @@ export default function RecipeCard({
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/15" />
 
-        {/* Fila superior: tiempo + botón like glass */}
         <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-1.5">
           <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-1 text-[10.5px] font-extrabold text-white backdrop-blur-md">
             {recipe.duration} {minutesLabel}
@@ -206,7 +259,6 @@ export default function RecipeCard({
           </motion.button>
         </div>
 
-        {/* Pie inmersivo: categoría, título y autor */}
         <div className="absolute inset-x-3.5 bottom-3.5">
           {category && (
             <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-extrabold text-white backdrop-blur-md">
@@ -235,7 +287,7 @@ export default function RecipeCard({
     );
   }
 
-  // 3. COMPACT — Fila horizontal limpia estilo lista iOS
+  // 3. COMPACT
   if (size === 'compact') {
     return (
       <motion.div
@@ -246,9 +298,17 @@ export default function RecipeCard({
         role="button"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        className="flex cursor-pointer select-none items-center gap-3.5 rounded-[24px] border border-black/[0.04] bg-white p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)]"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--text-primary)',
+        }}
+        className="flex cursor-pointer select-none items-center gap-3.5 rounded-[24px] border p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)]"
       >
-        <div className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[18px] bg-[#F2F2F7]">
+        <div
+          style={{ backgroundColor: 'var(--bg-pill)' }}
+          className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[18px]"
+        >
           <img
             src={recipe.image}
             alt={recipe.title}
@@ -260,24 +320,28 @@ export default function RecipeCard({
 
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center gap-1.5">
-            {category && (
+            {category && categoryBadgeStyle && (
               <span
                 style={{
-                  backgroundColor: category.bgColor,
-                  color: category.color,
+                  backgroundColor: categoryBadgeStyle.backgroundColor,
+                  color: categoryBadgeStyle.color,
+                  borderColor: categoryBadgeStyle.borderColor,
                 }}
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+                className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold transition-colors duration-200"
               >
                 <span>{category.emoji}</span>
                 <span>{category.name[language]}</span>
               </span>
             )}
-            <span className="text-[11px] font-bold text-[#8E8E93]">
+            <span
+              style={{ color: 'var(--text-muted)' }}
+              className="text-[11px] font-bold"
+            >
               · {recipe.duration} {minutesLabel}
             </span>
           </div>
 
-          <h3 className="m-0 mb-1 truncate text-[14.5px] font-extrabold tracking-[-0.2px] text-[#1C1C1E]">
+          <h3 className="m-0 mb-1 truncate text-[14.5px] font-extrabold tracking-[-0.2px]">
             {recipe.title}
           </h3>
 
@@ -290,7 +354,10 @@ export default function RecipeCard({
                 className="h-4 w-4 shrink-0 rounded-full object-cover"
               />
             )}
-            <span className="truncate text-[11.5px] font-semibold text-[#8E8E93]">
+            <span
+              style={{ color: 'var(--text-muted)' }}
+              className="truncate text-[11.5px] font-semibold"
+            >
               {recipe.author?.name}
             </span>
           </div>
@@ -301,10 +368,16 @@ export default function RecipeCard({
           whileTap={{ scale: 0.88 }}
           onClick={handleLike}
           aria-label="Like"
-          className={`mr-1 flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-none px-2.5 py-1.5 text-[11px] font-extrabold transition-colors ${
+          style={
             liked
-              ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
-              : 'bg-[#F7F7FA] text-[#8E8E93] hover:bg-[#EFEFF4]'
+              ? undefined
+              : {
+                  backgroundColor: 'var(--bg-subtle)',
+                  color: 'var(--text-muted)',
+                }
+          }
+          className={`mr-1 flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-none px-2.5 py-1.5 text-[11px] font-extrabold transition-colors ${
+            liked ? 'bg-[#FF2D55]/12 text-[#FF2D55]' : ''
           }`}
         >
           <svg
@@ -323,7 +396,7 @@ export default function RecipeCard({
     );
   }
 
-  // 4. LARGE — Carrusel Popular
+  // 4. LARGE
   if (size === 'large') {
     return (
       <motion.div
@@ -334,9 +407,17 @@ export default function RecipeCard({
         role="button"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        className="w-[282px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--text-primary)',
+        }}
+        className="w-[282px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
       >
-        <div className="relative h-[182px] w-full overflow-hidden bg-[#F2F2F7]">
+        <div
+          style={{ backgroundColor: 'var(--bg-pill)' }}
+          className="relative h-[182px] w-full overflow-hidden"
+        >
           <img
             src={recipe.image}
             alt={recipe.title}
@@ -346,13 +427,17 @@ export default function RecipeCard({
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
 
-          {category && (
+          {category && categoryBadgeStyle && (
             <div
               style={{
-                backgroundColor: category.bgColor,
-                color: category.color,
+                backgroundColor:
+                  mode === 'dark'
+                    ? 'rgba(20, 20, 24, 0.72)'
+                    : categoryBadgeStyle.backgroundColor,
+                color: categoryBadgeStyle.color,
+                borderColor: categoryBadgeStyle.borderColor,
               }}
-              className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold shadow-xs backdrop-blur-md"
+              className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold shadow-xs backdrop-blur-md transition-colors duration-200"
             >
               <span className="text-[13px]">{category.emoji}</span>
               <span>{category.name[language]}</span>
@@ -361,7 +446,7 @@ export default function RecipeCard({
         </div>
 
         <div className="p-4">
-          <h3 className="m-0 mb-3 line-clamp-1 text-[15px] font-extrabold leading-[1.3] tracking-[-0.25px] text-[#1C1C1E]">
+          <h3 className="m-0 mb-3 line-clamp-1 text-[15px] font-extrabold leading-[1.3] tracking-[-0.25px]">
             {recipe.title}
           </h3>
 
@@ -375,13 +460,22 @@ export default function RecipeCard({
                   className="h-6 w-6 shrink-0 rounded-full object-cover"
                 />
               )}
-              <span className="truncate text-xs font-semibold text-[#636366]">
+              <span
+                style={{ color: 'var(--text-secondary)' }}
+                className="truncate text-xs font-semibold"
+              >
                 {recipe.author?.name}
               </span>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <div className="flex items-center gap-1 rounded-full bg-[#F7F7FA] px-2.5 py-1 text-[11px] font-bold text-[#8E8E93]">
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  color: 'var(--text-muted)',
+                }}
+                className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold"
+              >
                 <svg
                   width="12"
                   height="12"
@@ -403,10 +497,16 @@ export default function RecipeCard({
                 whileTap={{ scale: 0.88 }}
                 onClick={handleLike}
                 aria-label="Like"
-                className={`flex cursor-pointer items-center gap-1 rounded-full border-none px-2.5 py-1 text-[11px] font-extrabold transition-colors duration-200 ${
+                style={
                   liked
-                    ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
-                    : 'bg-[#F7F7FA] text-[#8E8E93] hover:bg-[#EFEFF4]'
+                    ? undefined
+                    : {
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-muted)',
+                      }
+                }
+                className={`flex cursor-pointer items-center gap-1 rounded-full border-none px-2.5 py-1 text-[11px] font-extrabold transition-colors duration-200 ${
+                  liked ? 'bg-[#FF2D55]/12 text-[#FF2D55]' : ''
                 }`}
               >
                 <svg
@@ -428,7 +528,7 @@ export default function RecipeCard({
     );
   }
 
-  // 5. SMALL — Grid compacto
+  // 5. SMALL
   if (size === 'small') {
     return (
       <motion.div
@@ -439,9 +539,17 @@ export default function RecipeCard({
         role="button"
         tabIndex={0}
         onKeyDown={handleKeyDown}
-        className="cursor-pointer select-none overflow-hidden rounded-[22px] border border-black/[0.04] bg-white shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_22px_rgba(0,0,0,0.07)]"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--text-primary)',
+        }}
+        className="cursor-pointer select-none overflow-hidden rounded-[22px] border shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_22px_rgba(0,0,0,0.07)]"
       >
-        <div className="relative h-[112px] w-full overflow-hidden bg-[#F2F2F7]">
+        <div
+          style={{ backgroundColor: 'var(--bg-pill)' }}
+          className="relative h-[112px] w-full overflow-hidden"
+        >
           <img
             src={recipe.image}
             alt={recipe.title}
@@ -457,13 +565,16 @@ export default function RecipeCard({
         </div>
 
         <div className="p-2.5">
-          <p className="m-0 mb-1.5 line-clamp-1 text-xs font-extrabold leading-[1.3] text-[#1C1C1E]">
+          <p className="m-0 mb-1.5 line-clamp-1 text-xs font-extrabold leading-[1.3]">
             {recipe.title}
           </p>
           {category && (
             <div className="flex items-center gap-1">
               <span className="text-[11px]">{category.emoji}</span>
-              <span className="truncate text-[10px] font-bold text-[#8E8E93]">
+              <span
+                style={{ color: 'var(--text-muted)' }}
+                className="truncate text-[10px] font-bold"
+              >
                 {category.name[language]}
               </span>
             </div>
@@ -473,7 +584,7 @@ export default function RecipeCard({
     );
   }
 
-  // 6. MEDIUM (default) — Full width card iOS 26
+  // 6. MEDIUM (default)
   return (
     <motion.div
       whileHover={{ y: -2 }}
@@ -483,9 +594,17 @@ export default function RecipeCard({
       role="button"
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      className="cursor-pointer select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
+      style={{
+        backgroundColor: 'var(--bg-surface)',
+        borderColor: 'var(--border-subtle)',
+        color: 'var(--text-primary)',
+      }}
+      className="cursor-pointer select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
     >
-      <div className="relative h-[204px] w-full overflow-hidden bg-[#F2F2F7]">
+      <div
+        style={{ backgroundColor: 'var(--bg-pill)' }}
+        className="relative h-[204px] w-full overflow-hidden"
+      >
         <img
           src={recipe.image}
           alt={recipe.title}
@@ -496,13 +615,17 @@ export default function RecipeCard({
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
         <div className="absolute inset-x-3.5 bottom-3 flex items-end justify-between gap-2">
-          {category ? (
+          {category && categoryBadgeStyle ? (
             <div
               style={{
-                backgroundColor: category.bgColor,
-                color: category.color,
+                backgroundColor:
+                  mode === 'dark'
+                    ? 'rgba(20, 20, 24, 0.72)'
+                    : categoryBadgeStyle.backgroundColor,
+                color: categoryBadgeStyle.color,
+                borderColor: categoryBadgeStyle.borderColor,
               }}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold shadow-xs backdrop-blur-md"
+              className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold shadow-xs backdrop-blur-md transition-colors duration-200"
             >
               <span className="text-[13px]">{category.emoji}</span>
               <span>{category.name[language]}</span>
@@ -516,10 +639,17 @@ export default function RecipeCard({
             whileTap={{ scale: 0.88 }}
             onClick={handleLike}
             aria-label="Like"
-            className={`flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.05] px-3 py-1.5 text-xs font-extrabold shadow-xs backdrop-blur-xl transition-all duration-200 ${
+            style={
               liked
-                ? 'bg-white text-[#FF2D55]'
-                : 'bg-white/90 text-[#636366] hover:bg-white'
+                ? undefined
+                : {
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-secondary)',
+                    borderColor: 'var(--border-subtle)',
+                  }
+            }
+            className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold shadow-xs backdrop-blur-xl transition-all duration-200 ${
+              liked ? 'border-white/60 bg-white text-[#FF2D55]' : ''
             }`}
           >
             <svg
@@ -538,12 +668,15 @@ export default function RecipeCard({
       </div>
 
       <div className="p-4">
-        <h3 className="m-0 mb-1.5 text-[16px] font-extrabold leading-[1.3] tracking-[-0.25px] text-[#1C1C1E]">
+        <h3 className="m-0 mb-1.5 text-[16px] font-extrabold leading-[1.3] tracking-[-0.25px]">
           {recipe.title}
         </h3>
 
         {recipe.description && (
-          <p className="m-0 mb-3.5 text-[13px] leading-[1.5] text-[#636366]">
+          <p
+            style={{ color: 'var(--text-secondary)' }}
+            className="m-0 mb-3.5 text-[13px] leading-[1.5]"
+          >
             {recipe.description.length > 82
               ? `${recipe.description.slice(0, 82)}…`
               : recipe.description}
@@ -560,13 +693,22 @@ export default function RecipeCard({
                 className="h-[26px] w-[26px] shrink-0 rounded-full object-cover"
               />
             )}
-            <span className="truncate text-xs font-bold text-[#636366]">
+            <span
+              style={{ color: 'var(--text-secondary)' }}
+              className="truncate text-xs font-bold"
+            >
               {recipe.author?.name}
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <div className="flex items-center gap-1 rounded-full bg-[#F7F7FA] px-2.5 py-1 text-[11px] font-bold text-[#8E8E93]">
+            <div
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                color: 'var(--text-muted)',
+              }}
+              className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold"
+            >
               <svg
                 width="12"
                 height="12"
@@ -583,7 +725,13 @@ export default function RecipeCard({
               </span>
             </div>
 
-            <div className="flex items-center gap-1 rounded-full bg-[#F7F7FA] px-2.5 py-1 text-[11px] font-bold text-[#8E8E93]">
+            <div
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                color: 'var(--text-muted)',
+              }}
+              className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold"
+            >
               <svg
                 width="12"
                 height="12"

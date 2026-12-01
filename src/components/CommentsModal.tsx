@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
+import { useTheme } from "../context/ThemeContext";
 import { translations } from "../utils/translations";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
@@ -32,6 +33,7 @@ export default function CommentsModal({
 }) {
   const { user } = useAuth();
   const { language } = useLanguage();
+  const { mode } = useTheme();
   const t = translations[language].comments;
 
   const [comments, setComments] = useState<Comment[]>([]);
@@ -198,6 +200,11 @@ export default function CommentsModal({
     setActiveMenuId(null);
   }
 
+  const headerTopColor =
+    mode === "dark" ? "rgba(24, 24, 30, 0.96)" : "rgba(255, 255, 255, 0.96)";
+  const headerMidColor =
+    mode === "dark" ? "rgba(24, 24, 30, 0.80)" : "rgba(255, 255, 255, 0.80)";
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -215,23 +222,29 @@ export default function CommentsModal({
       onClick={onClose}
       className="z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
     >
-      {/* CONTENEDOR CON ANCHO LIMITADO Y BORDES LATERALES ESTILO APP */}
       <motion.div
         onClick={(e) => e.stopPropagation()}
         initial={{ y: 24, scale: 0.98, opacity: 0 }}
         animate={{ y: 0, scale: 1, opacity: 1 }}
         exit={{ y: 24, scale: 0.98, opacity: 0 }}
         transition={{ type: "spring", stiffness: 340, damping: 32 }}
-        className="relative flex h-[92%] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[34px] bg-[#E5E5EA] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:h-[84vh] sm:max-h-[820px] sm:rounded-[34px]"
+        style={{
+          backgroundColor: "var(--bg-pill)",
+          color: "var(--text-primary)",
+        }}
+        className="relative flex h-[92%] w-full max-w-[440px] flex-col overflow-hidden rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:h-[84vh] sm:max-h-[820px] sm:rounded-[34px]"
       >
         {/* HEADER SUPERIOR DENTRO DEL CONTENEDOR */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col pt-3">
-          {/* Degradado superior suave hacia abajo */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[196px] bg-gradient-to-b from-white via-white/80 to-transparent" />
+          <div
+            style={{
+              background: `linear-gradient(to bottom, ${headerTopColor} 0%, ${headerMidColor} 65%, transparent 100%)`,
+            }}
+            className="pointer-events-none absolute inset-x-0 top-0 h-[196px]"
+          />
 
-          {/* Barra de navegación */}
           <div className="pointer-events-auto relative z-10 flex items-center justify-between px-5 pb-3 pt-1">
-            <h3 className="m-0 text-[21px] font-black tracking-[-0.4px] text-[#1C1C1E]">
+            <h3 className="m-0 text-[21px] font-black tracking-[-0.4px]">
               {t.title}
             </h3>
             <motion.button
@@ -240,7 +253,12 @@ export default function CommentsModal({
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.92 }}
               onClick={onClose}
-              className="flex h-9 w-9 cursor-pointer select-none items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-sm font-extrabold text-[#1C1C1E] shadow-xs backdrop-blur-md transition-colors duration-200 hover:bg-white"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                color: "var(--text-primary)",
+                borderColor: "var(--border-subtle)",
+              }}
+              className="flex h-9 w-9 cursor-pointer select-none items-center justify-center rounded-full border text-sm font-extrabold shadow-xs backdrop-blur-md transition-colors duration-200"
             >
               ✕
             </motion.button>
@@ -290,14 +308,18 @@ export default function CommentsModal({
               </div>
             </div>
           </div>
-
-          <div className="pointer-events-none relative z-10 h-6 w-full bg-gradient-to-b from-white/60 to-transparent" />
         </div>
 
         {/* LISTADO DE COMENTARIOS */}
-        <div className="relative z-10 flex-1 overflow-y-auto overscroll-y-contain bg-white pb-24 pt-[196px]">
+        <div
+          style={{ backgroundColor: "var(--bg-surface)" }}
+          className="relative z-10 flex-1 overflow-y-auto overscroll-y-contain pb-24 pt-[196px]"
+        >
           {comments.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center px-6 text-center text-sm text-zinc-400">
+            <div
+              style={{ color: "var(--text-muted)" }}
+              className="flex h-full flex-col items-center justify-center px-6 text-center text-sm"
+            >
               <p className="m-0 font-semibold">{t.empty}</p>
             </div>
           ) : (
@@ -314,7 +336,8 @@ export default function CommentsModal({
                     ease: iosEase,
                     delay: Math.min(index * 0.03, 0.2),
                   }}
-                  className="group/row relative flex gap-3 border-b border-black/[0.06] px-5 py-3.5 transition-colors duration-200 ease-out hover:bg-[#FAFAFC] last:border-b-0"
+                  style={{ borderColor: "var(--border-subtle)" }}
+                  className="group/row relative flex gap-3 border-b px-5 py-3.5 transition-colors duration-200 ease-out last:border-b-0"
                 >
                   {comment.user?.avatar ? (
                     <img
@@ -325,7 +348,13 @@ export default function CommentsModal({
                       className="pointer-events-none mt-0.5 h-9 w-9 shrink-0 select-none rounded-full object-cover transition-transform duration-200 ease-out group-hover/row:scale-[1.03]"
                     />
                   ) : (
-                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F2F2F7] text-xs font-bold text-zinc-600 transition-transform duration-200 ease-out group-hover/row:scale-[1.03]">
+                    <div
+                      style={{
+                        backgroundColor: "var(--bg-pill)",
+                        color: "var(--text-secondary)",
+                      }}
+                      className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-transform duration-200 ease-out group-hover/row:scale-[1.03]"
+                    >
                       {comment.user?.name?.[0] || "?"}
                     </div>
                   )}
@@ -333,13 +362,19 @@ export default function CommentsModal({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-baseline gap-1.5">
-                        <span className="truncate text-[13px] font-extrabold text-[#1C1C1E] transition-colors duration-200 group-hover/row:text-black">
+                        <span className="truncate text-[13px] font-extrabold">
                           {comment.user?.name}
                         </span>
-                        <span className="truncate text-xs font-medium text-[#8E8E93]">
+                        <span
+                          style={{ color: "var(--text-muted)" }}
+                          className="truncate text-xs font-medium"
+                        >
                           @{comment.user?.username}
                         </span>
-                        <span className="shrink-0 text-[11px] text-[#AEAEB2]">
+                        <span
+                          style={{ color: "var(--text-muted)" }}
+                          className="shrink-0 text-[11px] opacity-80"
+                        >
                           ·{" "}
                           {new Date(comment.created_at).toLocaleTimeString([], {
                             hour: "2-digit",
@@ -349,7 +384,10 @@ export default function CommentsModal({
                       </div>
                     </div>
 
-                    <p className="m-0 mt-1 break-words text-[14px] leading-[1.45] text-[#1C1C1E]/90">
+                    <p
+                      style={{ color: "var(--text-primary)" }}
+                      className="m-0 mt-1 break-words text-[14px] leading-[1.45] opacity-95"
+                    >
                       {comment.content}
                     </p>
 
@@ -368,18 +406,23 @@ export default function CommentsModal({
                           height="15"
                           viewBox="0 0 24 24"
                           fill={comment.liked_by_me ? "#FF2D55" : "none"}
-                          stroke={comment.liked_by_me ? "#FF2D55" : "#AEAEB2"}
+                          stroke={
+                            comment.liked_by_me
+                              ? "#FF2D55"
+                              : "var(--text-muted)"
+                          }
                           strokeWidth="2"
                           className="transition-all duration-200 group-hover/like:stroke-[#FF2D55]"
                         >
                           <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
                         </svg>
                         <span
-                          className={`text-xs font-semibold transition-colors duration-200 ${
-                            comment.liked_by_me
-                              ? "text-[#FF2D55]"
-                              : "text-[#AEAEB2] group-hover/like:text-[#FF2D55]"
-                          }`}
+                          style={{
+                            color: comment.liked_by_me
+                              ? "#FF2D55"
+                              : "var(--text-muted)",
+                          }}
+                          className="text-xs font-semibold transition-colors duration-200"
                         >
                           {comment.likes_count || 0}
                         </span>
@@ -393,7 +436,8 @@ export default function CommentsModal({
                               activeMenuId === comment.id ? null : comment.id
                             )
                           }
-                          className="flex h-7 w-7 cursor-pointer select-none items-center justify-center rounded-full border-none bg-transparent text-xs text-[#AEAEB2] transition-all duration-200 hover:bg-[#F2F2F7] hover:text-[#1C1C1E]"
+                          style={{ color: "var(--text-muted)" }}
+                          className="flex h-7 w-7 cursor-pointer select-none items-center justify-center rounded-full border-none bg-transparent text-xs transition-all duration-200 hover:opacity-80"
                         >
                           •••
                         </button>
@@ -405,7 +449,11 @@ export default function CommentsModal({
                               animate={{ opacity: 1, scale: 1, y: 0 }}
                               exit={{ opacity: 0, scale: 0.94, y: 4 }}
                               transition={{ duration: 0.18, ease: iosEase }}
-                              className="absolute bottom-8 right-0 z-20 min-w-[112px] overflow-hidden rounded-2xl border border-black/[0.06] bg-white py-1 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                              style={{
+                                backgroundColor: "var(--bg-surface)",
+                                borderColor: "var(--border-subtle)",
+                              }}
+                              className="absolute bottom-8 right-0 z-20 min-w-[112px] overflow-hidden rounded-2xl border py-1 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
                             >
                               {comment.user_id === user?.id ? (
                                 <button
@@ -416,7 +464,10 @@ export default function CommentsModal({
                                   {t.delete}
                                 </button>
                               ) : (
-                                <div className="px-3.5 py-2 text-[11px] italic text-zinc-400">
+                                <div
+                                  style={{ color: "var(--text-muted)" }}
+                                  className="px-3.5 py-2 text-[11px] italic"
+                                >
                                   {t.noOptions}
                                 </div>
                               )}
@@ -433,27 +484,42 @@ export default function CommentsModal({
         </div>
 
         {/* BARRA FLOTANTE DE COMENTARIO DENTRO DEL CONTENEDOR */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col justify-end bg-gradient-to-t from-[#E5E5EA] via-[#E5E5EA]/75 to-transparent px-4 pb-4 pt-8">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col justify-end px-4 pb-4 pt-8">
           <form
             onSubmit={handleAddComment}
-            className="pointer-events-auto flex items-center gap-2 rounded-full border border-black/[0.06] bg-white/95 p-1.5 pl-4 shadow-[0_10px_28px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              borderColor: "var(--border-subtle)",
+            }}
+            className="pointer-events-auto flex items-center gap-2 rounded-full border p-1.5 pl-4 shadow-[0_10px_28px_rgba(0,0,0,0.12)] backdrop-blur-xl"
           >
             <input
               type="text"
               placeholder={t.placeholder}
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
-              className="flex-1 select-text border-none bg-transparent py-2 text-[15px] text-zinc-900 outline-none placeholder:text-[#8E8E93]"
+              style={{ color: "var(--text-primary)" }}
+              className="flex-1 select-text border-none bg-transparent py-2 text-[15px] outline-none placeholder:text-[var(--text-muted)]"
             />
             <motion.button
               type="submit"
               whileHover={loading || !newComment.trim() ? undefined : { scale: 1.03 }}
               whileTap={loading || !newComment.trim() ? undefined : { scale: 0.94 }}
               disabled={loading || !newComment.trim()}
-              className={`cursor-pointer select-none rounded-full border-none px-5 py-2.5 text-xs font-bold text-white transition-all duration-200 ${
+              style={
                 loading || !newComment.trim()
-                  ? "cursor-not-allowed bg-zinc-300"
-                  : "bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] shadow-[0_4px_12px_rgba(255,107,53,0.35)] hover:shadow-[0_6px_16px_rgba(255,107,53,0.45)]"
+                  ? {
+                      backgroundColor: "var(--bg-pill)",
+                      color: "var(--text-muted)",
+                    }
+                  : {
+                      background: "var(--accent-gradient)",
+                      color: "var(--accent-on-primary)",
+                      boxShadow: "0 4px 12px var(--accent-ring)",
+                    }
+              }
+              className={`cursor-pointer select-none rounded-full border-none px-5 py-2.5 text-xs font-bold transition-all duration-200 ${
+                loading || !newComment.trim() ? "cursor-not-allowed" : ""
               }`}
             >
               {loading ? t.sending : t.submit}

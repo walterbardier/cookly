@@ -16,7 +16,76 @@
   --color-ios-separator: #E5E5EA;
 }
 
-* {
+/* Modo Claro */
+:root,
+:root[data-theme="light"] {
+  --bg-app: #F2F2F7;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F7F7FA;
+  --bg-pill: #F2F2F7;
+  --text-primary: #1C1C1E;
+  --text-secondary: #636366;
+  --text-muted: #8E8E93;
+  --border-subtle: rgba(0, 0, 0, 0.05);
+}
+
+/* Modo Oscuro */
+:root[data-theme="dark"] {
+  --bg-app: #0E0E11;
+  --bg-surface: #18181E;
+  --bg-subtle: #202028;
+  --bg-pill: #262630;
+  --text-primary: #F5F5F7;
+  --text-secondary: #B8B8C2;
+  --text-muted: #868692;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+}
+
+/* Acento 1: Naranja (original) */
+:root,
+:root[data-accent="orange"] {
+  --accent-primary: #FF6B35;
+  --accent-secondary: #FF9A5C;
+  --accent-soft: rgba(255, 107, 53, 0.14);
+  --accent-ring: rgba(255, 107, 53, 0.35);
+  --accent-on-primary: #FFFFFF;
+  --accent-text: #FF6B35;
+  --accent-gradient: linear-gradient(135deg, #FF6B35 0%, #FF9A5C 100%);
+}
+
+/* Acento 2: Lima */
+:root[data-accent="lime"] {
+  --accent-primary: #84CC16;
+  --accent-secondary: #A3E635;
+  --accent-soft: rgba(132, 204, 22, 0.16);
+  --accent-ring: rgba(132, 204, 22, 0.36);
+  --accent-on-primary: #132208;
+  --accent-text: #65A30D;
+  --accent-gradient: linear-gradient(135deg, #84CC16 0%, #A3E635 100%);
+}
+
+:root[data-theme="dark"][data-accent="lime"] {
+  --accent-text: #A3E635;
+}
+
+/* Acento 3: Limón (amarillo limón tirando a verde) */
+:root[data-accent="lemon"] {
+  --accent-primary: #D9F99D;
+  --accent-secondary: #BEF264;
+  --accent-soft: rgba(190, 242, 100, 0.22);
+  --accent-ring: rgba(163, 230, 53, 0.4);
+  --accent-on-primary: #1A2E05;
+  --accent-text: #4D7C0F;
+  --accent-gradient: linear-gradient(135deg, #BEF264 0%, #D9F99D 100%);
+}
+
+:root[data-theme="dark"][data-accent="lemon"] {
+  --accent-text: #D9F99D;
+}
+
+*,
+*::before,
+*::after {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scrollbar-width: none;
@@ -27,11 +96,12 @@ html,
 body,
 #root {
   height: 100%;
-  background-color: #F2F2F7;
-  color: #1C1C1E;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   touch-action: pan-x pan-y;
   -webkit-text-size-adjust: 100%;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 ::-webkit-scrollbar {

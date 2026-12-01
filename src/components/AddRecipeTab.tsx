@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { CATEGORIES } from '../data/mockData';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { translations } from '../utils/translations';
 
 import { supabase } from '../lib/supabase';
@@ -15,6 +16,7 @@ type Props = {
 
 export default function AddRecipeTab({ onSuccess }: Props) {
   const { language } = useLanguage();
+  const { mode } = useTheme();
   const t = translations[language].addRecipe;
 
   const [photo, setPhoto] = useState<string | null>(null);
@@ -74,7 +76,6 @@ export default function AddRecipeTab({ onSuccess }: Props) {
       setLoading(true);
       let imageUrl = '';
 
-      // 1. Subir imagen
       if (photoFile) {
         const extension = photoFile.name.split('.').pop();
         const filePath = `${user.id}/${Date.now()}.${extension}`;
@@ -94,7 +95,6 @@ export default function AddRecipeTab({ onSuccess }: Props) {
         imageUrl = data.publicUrl;
       }
 
-      // 2. Crear receta incluyendo is_public
       const { data: recipe, error: recipeError } = await supabase
         .from('recipes')
         .insert({
@@ -114,7 +114,6 @@ export default function AddRecipeTab({ onSuccess }: Props) {
         throw recipeError;
       }
 
-      // Actualizar ingredientes y pasos dentro de recipes
       const { error: updateError } = await supabase
         .from('recipes')
         .update({
@@ -144,7 +143,13 @@ export default function AddRecipeTab({ onSuccess }: Props) {
 
   if (submitted) {
     return (
-      <div className="flex min-h-screen select-none flex-col items-center justify-center gap-4 bg-[#F2F2F7]">
+      <div
+        style={{
+          backgroundColor: 'var(--bg-app)',
+          color: 'var(--text-primary)',
+        }}
+        className="flex min-h-screen select-none flex-col items-center justify-center gap-4 transition-colors duration-300"
+      >
         <motion.div
           initial={{ scale: 0.7, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -153,33 +158,43 @@ export default function AddRecipeTab({ onSuccess }: Props) {
         >
           ✓
         </motion.div>
-        <h2 className="m-0 text-2xl font-extrabold text-[#1C1C1E]">
-          {t.successTitle}
-        </h2>
-        <p className="m-0 text-[15px] text-[#636366]">{t.successMessage}</p>
+        <h2 className="m-0 text-2xl font-extrabold">{t.successTitle}</h2>
+        <p style={{ color: 'var(--text-secondary)' }} className="m-0 text-[15px]">
+          {t.successMessage}
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[110px]">
+    <div
+      style={{
+        backgroundColor: 'var(--bg-app)',
+        color: 'var(--text-primary)',
+      }}
+      className="min-h-screen select-none pb-[110px] transition-colors duration-300"
+    >
       {/* Header Sticky con degradé abajo y botón de publicar nítido sin difuminar */}
       <div className="sticky top-0 z-30 select-none pt-[env(safe-area-inset-top,44px)]">
-        {/* Capa de fondo con degradé (100% arriba -> 0% abajo) */}
         <div
           style={{
+            backgroundColor:
+              mode === 'dark'
+                ? 'rgba(14, 14, 17, 0.85)'
+                : 'rgba(242, 242, 247, 0.85)',
             WebkitMaskImage:
               'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 64%, rgba(0,0,0,0) 100%)',
             maskImage:
               'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 64%, rgba(0,0,0,0) 100%)',
           }}
-          className="pointer-events-none absolute inset-0 bg-[#F2F2F7]/85 pb-7 backdrop-blur-[20px] backdrop-saturate-[180%]"
+          className="pointer-events-none absolute inset-0 pb-7 backdrop-blur-[20px] backdrop-saturate-[180%] transition-colors duration-300"
         />
 
-        {/* Contenido superior nítido */}
         <div className="relative z-[1] flex items-center justify-between px-5 pb-4 pt-3.5">
           <motion.h1
-            animate={{ color: isScrolled ? '#FF6B35' : '#1C1C1E' }}
+            animate={{
+              color: isScrolled ? 'var(--accent-text)' : 'var(--text-primary)',
+            }}
             transition={{ duration: 0.25, ease: iosEase }}
             className="m-0 text-2xl font-extrabold tracking-[-0.4px]"
           >
@@ -192,10 +207,20 @@ export default function AddRecipeTab({ onSuccess }: Props) {
             whileTap={canPublish && !loading ? { scale: 0.95 } : undefined}
             onClick={handleSubmit}
             disabled={loading || !canPublish}
-            className={`cursor-pointer select-none rounded-[14px] border-none px-5 py-2.5 text-[14px] font-extrabold transition-all duration-200 ${
+            style={
               canPublish
-                ? 'bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_14px_rgba(255,107,53,0.4)] hover:shadow-[0_8px_20px_rgba(255,107,53,0.48)]'
-                : 'cursor-not-allowed bg-[#E5E5EA] text-[#AEAEB2] shadow-none'
+                ? {
+                    background: 'var(--accent-gradient)',
+                    color: 'var(--accent-on-primary)',
+                    boxShadow: '0 4px 14px var(--accent-ring)',
+                  }
+                : {
+                    backgroundColor: 'var(--bg-pill)',
+                    color: 'var(--text-muted)',
+                  }
+            }
+            className={`cursor-pointer select-none rounded-[14px] border-none px-5 py-2.5 text-[14px] font-extrabold transition-all duration-200 ${
+              canPublish ? 'hover:brightness-105' : 'cursor-not-allowed shadow-none'
             }`}
           >
             {loading ? 'Publicando...' : t.publish}
@@ -218,10 +243,16 @@ export default function AddRecipeTab({ onSuccess }: Props) {
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.99 }}
             onClick={() => fileRef.current?.click()}
-            className={`relative flex h-[200px] w-full cursor-pointer select-none flex-col items-center justify-center gap-2 overflow-hidden rounded-[24px] transition-all duration-200 ${
+            style={
               photo
-                ? 'border-none bg-transparent'
-                : 'border-2 border-dashed border-[#E5E5EA] bg-white hover:border-[#FF6B35]/50'
+                ? { backgroundColor: 'transparent' }
+                : {
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }
+            }
+            className={`relative flex h-[200px] w-full cursor-pointer select-none flex-col items-center justify-center gap-2 overflow-hidden rounded-[24px] transition-all duration-200 ${
+              photo ? 'border-none' : 'border-2 border-dashed'
             }`}
           >
             {photo ? (
@@ -241,13 +272,19 @@ export default function AddRecipeTab({ onSuccess }: Props) {
               </>
             ) : (
               <>
-                <div className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-gradient-to-br from-[#FF6B35]/15 to-[#FF6B35]/30">
+                <div
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent-text)',
+                  }}
+                  className="flex h-14 w-14 items-center justify-center rounded-[18px]"
+                >
                   <svg
                     width="26"
                     height="26"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="#FF6B35"
+                    stroke="currentColor"
                     strokeWidth="2"
                     strokeLinecap="round"
                   >
@@ -256,10 +293,15 @@ export default function AddRecipeTab({ onSuccess }: Props) {
                     <polyline points="21 15 16 10 5 21" />
                   </svg>
                 </div>
-                <span className="text-[15px] font-bold text-[#FF6B35]">
+                <span
+                  style={{ color: 'var(--accent-text)' }}
+                  className="text-[15px] font-bold"
+                >
                   {t.addPhoto}
                 </span>
-                <span className="text-xs text-[#AEAEB2]">{t.photoHint}</span>
+                <span style={{ color: 'var(--text-muted)' }} className="text-xs">
+                  {t.photoHint}
+                </span>
               </>
             )}
           </motion.button>
@@ -272,7 +314,11 @@ export default function AddRecipeTab({ onSuccess }: Props) {
             placeholder={t.recipeTitlePlaceholder}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full select-text rounded-[14px] border-none bg-white px-4 py-[13px] text-[15px] font-medium text-[#1C1C1E] shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[#AEAEB2] focus:ring-2 focus:ring-[#FF6B35]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+            }}
+            className="w-full select-text rounded-[14px] border-none px-4 py-[13px] text-[15px] font-medium shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[var(--text-muted)] focus:ring-2 focus:ring-[var(--accent-primary)]"
           />
         </Field>
 
@@ -283,7 +329,11 @@ export default function AddRecipeTab({ onSuccess }: Props) {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
-            className="w-full resize-none select-text rounded-[14px] border-none bg-white px-4 py-[13px] text-[15px] font-medium leading-relaxed text-[#1C1C1E] shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[#AEAEB2] focus:ring-2 focus:ring-[#FF6B35]"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+            }}
+            className="w-full resize-none select-text rounded-[14px] border-none px-4 py-[13px] text-[15px] font-medium leading-relaxed shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[var(--text-muted)] focus:ring-2 focus:ring-[var(--accent-primary)]"
           />
         </Field>
 
@@ -299,15 +349,14 @@ export default function AddRecipeTab({ onSuccess }: Props) {
                   whileTap={{ scale: 0.95 }}
                   onClick={() => setCategory(isSelected ? '' : cat.id)}
                   style={{
-                    backgroundColor: isSelected ? cat.color : 'white',
-                    borderColor: isSelected ? cat.color : '#E5E5EA',
+                    backgroundColor: isSelected ? cat.color : 'var(--bg-surface)',
+                    color: isSelected ? '#FFFFFF' : 'var(--text-primary)',
+                    borderColor: isSelected ? cat.color : 'var(--border-subtle)',
                     boxShadow: isSelected
                       ? `0 4px 12px ${cat.color}44`
                       : 'none',
                   }}
-                  className={`flex cursor-pointer select-none items-center gap-1.5 rounded-[20px] border-2 px-3.5 py-2 text-[13px] font-bold transition-all duration-200 ${
-                    isSelected ? 'text-white' : 'text-[#1C1C1E]'
-                  }`}
+                  className="flex cursor-pointer select-none items-center gap-1.5 rounded-[20px] border-2 px-3.5 py-2 text-[13px] font-bold transition-all duration-200"
                 >
                   <span>{cat.emoji}</span>
                   <span>{cat.name[language]}</span>
@@ -326,7 +375,11 @@ export default function AddRecipeTab({ onSuccess }: Props) {
               value={duration}
               onChange={(e) => setDuration(e.target.value)}
               min={1}
-              className="w-full select-text rounded-[14px] border-none bg-white px-4 py-[13px] text-[15px] font-medium text-[#1C1C1E] shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[#AEAEB2] focus:ring-2 focus:ring-[#FF6B35]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+              }}
+              className="w-full select-text rounded-[14px] border-none px-4 py-[13px] text-[15px] font-medium shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[var(--text-muted)] focus:ring-2 focus:ring-[var(--accent-primary)]"
             />
           </Field>
           <Field label={t.servings}>
@@ -336,7 +389,11 @@ export default function AddRecipeTab({ onSuccess }: Props) {
               value={servings}
               onChange={(e) => setServings(e.target.value)}
               min={1}
-              className="w-full select-text rounded-[14px] border-none bg-white px-4 py-[13px] text-[15px] font-medium text-[#1C1C1E] shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[#AEAEB2] focus:ring-2 focus:ring-[#FF6B35]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+              }}
+              className="w-full select-text rounded-[14px] border-none px-4 py-[13px] text-[15px] font-medium shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[var(--text-muted)] focus:ring-2 focus:ring-[var(--accent-primary)]"
             />
           </Field>
         </div>
@@ -346,10 +403,14 @@ export default function AddRecipeTab({ onSuccess }: Props) {
           <div className="flex flex-col gap-2">
             {ingredients.map((ing, i) => (
               <div key={i} className="flex items-center gap-2">
-                <div className="flex h-[30px] w-[30px] shrink-0 select-none items-center justify-center rounded-[10px] bg-[#FFF0EB]">
-                  <span className="text-xs font-extrabold text-[#FF6B35]">
-                    {i + 1}
-                  </span>
+                <div
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent-text)',
+                  }}
+                  className="flex h-[30px] w-[30px] shrink-0 select-none items-center justify-center rounded-[10px]"
+                >
+                  <span className="text-xs font-extrabold">{i + 1}</span>
                 </div>
                 <input
                   type="text"
@@ -360,7 +421,11 @@ export default function AddRecipeTab({ onSuccess }: Props) {
                       prev.map((v, idx) => (idx === i ? e.target.value : v))
                     )
                   }
-                  className="flex-1 select-text rounded-[14px] border-none bg-white px-4 py-[13px] text-[15px] font-medium text-[#1C1C1E] shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[#AEAEB2] focus:ring-2 focus:ring-[#FF6B35]"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                  }}
+                  className="flex-1 select-text rounded-[14px] border-none px-4 py-[13px] text-[15px] font-medium shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[var(--text-muted)] focus:ring-2 focus:ring-[var(--accent-primary)]"
                 />
                 {ingredients.length > 1 && (
                   <motion.button
@@ -389,14 +454,18 @@ export default function AddRecipeTab({ onSuccess }: Props) {
               type="button"
               whileTap={{ scale: 0.98 }}
               onClick={addIngredient}
-              className="flex cursor-pointer select-none items-center gap-2 rounded-[14px] border-2 border-dashed border-[#FF6B35]/40 bg-transparent px-3.5 py-2.5 text-[14px] font-bold text-[#FF6B35] transition-colors duration-200 hover:bg-[#FF6B35]/5"
+              style={{
+                borderColor: 'var(--accent-primary)',
+                color: 'var(--accent-text)',
+              }}
+              className="flex cursor-pointer select-none items-center gap-2 rounded-[14px] border-2 border-dashed bg-transparent px-3.5 py-2.5 text-[14px] font-bold transition-colors duration-200 hover:opacity-80"
             >
               <svg
                 width="16"
                 height="16"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#FF6B35"
+                stroke="currentColor"
                 strokeWidth="2.5"
                 strokeLinecap="round"
               >
@@ -413,10 +482,14 @@ export default function AddRecipeTab({ onSuccess }: Props) {
           <div className="flex flex-col gap-2">
             {steps.map((step, i) => (
               <div key={i} className="flex items-start gap-2">
-                <div className="mt-0.5 flex h-[30px] w-[30px] shrink-0 select-none items-center justify-center rounded-[10px] bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C]">
-                  <span className="text-xs font-extrabold text-white">
-                    {i + 1}
-                  </span>
+                <div
+                  style={{
+                    background: 'var(--accent-gradient)',
+                    color: 'var(--accent-on-primary)',
+                  }}
+                  className="mt-0.5 flex h-[30px] w-[30px] shrink-0 select-none items-center justify-center rounded-[10px]"
+                >
+                  <span className="text-xs font-extrabold">{i + 1}</span>
                 </div>
                 <textarea
                   placeholder={`${t.stepPlaceholder} ${i + 1}…`}
@@ -427,7 +500,11 @@ export default function AddRecipeTab({ onSuccess }: Props) {
                     )
                   }
                   rows={2}
-                  className="flex-1 resize-none select-text rounded-[14px] border-none bg-white px-4 py-[13px] text-[15px] font-medium leading-relaxed text-[#1C1C1E] shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[#AEAEB2] focus:ring-2 focus:ring-[#FF6B35]"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                  }}
+                  className="flex-1 resize-none select-text rounded-[14px] border-none px-4 py-[13px] text-[15px] font-medium leading-relaxed shadow-[0_1px_4px_rgba(0,0,0,0.06)] outline-none transition-all duration-200 placeholder:text-[var(--text-muted)] focus:ring-2 focus:ring-[var(--accent-primary)]"
                 />
                 {steps.length > 1 && (
                   <motion.button
@@ -456,14 +533,18 @@ export default function AddRecipeTab({ onSuccess }: Props) {
               type="button"
               whileTap={{ scale: 0.98 }}
               onClick={addStep}
-              className="mb-[30px] flex cursor-pointer select-none items-center gap-2 rounded-[14px] border-2 border-dashed border-[#FF6B35]/40 bg-transparent px-3.5 py-2.5 text-[14px] font-bold text-[#FF6B35] transition-colors duration-200 hover:bg-[#FF6B35]/5"
+              style={{
+                borderColor: 'var(--accent-primary)',
+                color: 'var(--accent-text)',
+              }}
+              className="mb-[30px] flex cursor-pointer select-none items-center gap-2 rounded-[14px] border-2 border-dashed bg-transparent px-3.5 py-2.5 text-[14px] font-bold transition-colors duration-200 hover:opacity-80"
             >
               <svg
                 width="16"
                 height="16"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#FF6B35"
+                stroke="currentColor"
                 strokeWidth="2.5"
                 strokeLinecap="round"
               >
@@ -475,9 +556,12 @@ export default function AddRecipeTab({ onSuccess }: Props) {
           </div>
         </Field>
 
-        {/* Visibilidad de la receta - Switch naranja animado */}
+        {/* Visibilidad de la receta */}
         <Field label={t.visibility}>
-          <div className="relative flex select-none rounded-full bg-white p-1 shadow-[0_1px_4px_rgba(0,0,0,0.06)]">
+          <div
+            style={{ backgroundColor: 'var(--bg-surface)' }}
+            className="relative flex select-none rounded-full p-1 shadow-[0_1px_4px_rgba(0,0,0,0.06)]"
+          >
             {(
               [
                 { value: true, label: `🌍 ${t.public}` },
@@ -491,9 +575,12 @@ export default function AddRecipeTab({ onSuccess }: Props) {
                   type="button"
                   whileTap={{ scale: 0.97 }}
                   onClick={() => setIsPublic(option.value)}
-                  className={`relative z-[1] flex-1 cursor-pointer select-none rounded-full border-none px-4 py-2.5 text-[14px] font-bold transition-colors duration-200 ${
-                    active ? 'text-white' : 'bg-transparent text-[#8E8E93]'
-                  }`}
+                  style={{
+                    color: active
+                      ? 'var(--accent-on-primary)'
+                      : 'var(--text-muted)',
+                  }}
+                  className="relative z-[1] flex-1 cursor-pointer select-none rounded-full border-none bg-transparent px-4 py-2.5 text-[14px] font-bold transition-colors duration-200"
                 >
                   {active && (
                     <motion.div
@@ -503,7 +590,11 @@ export default function AddRecipeTab({ onSuccess }: Props) {
                         stiffness: 500,
                         damping: 32,
                       }}
-                      className="absolute inset-0 -z-[1] rounded-full bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C] shadow-[0_4px_12px_rgba(255,107,53,0.35)]"
+                      style={{
+                        background: 'var(--accent-gradient)',
+                        boxShadow: '0 4px 12px var(--accent-ring)',
+                      }}
+                      className="absolute inset-0 -z-[1] rounded-full"
                     />
                   )}
                   {option.label}
@@ -528,9 +619,16 @@ function Field({
 }) {
   return (
     <div className="mb-5">
-      <label className="mb-2 block select-none text-[13px] font-bold uppercase tracking-[0.5px] text-[#636366]">
+      <label
+        style={{ color: 'var(--text-secondary)' }}
+        className="mb-2 block select-none text-[13px] font-bold uppercase tracking-[0.5px]"
+      >
         {label}
-        {required && <span className="ml-[3px] text-[#FF6B35]">*</span>}
+        {required && (
+          <span style={{ color: 'var(--accent-text)' }} className="ml-[3px]">
+            *
+          </span>
+        )}
       </label>
       {children}
     </div>

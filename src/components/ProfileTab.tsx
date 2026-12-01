@@ -10,11 +10,41 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { useRecipes } from "../context/RecipesContext";
 import { useSaves } from "../context/SavesContext";
+import { useTheme, ThemeMode, CitrusAccent } from "../context/ThemeContext";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 
+function getCategoryTagStyle(
+  cat: { color: string; bgColor: string },
+  mode: ThemeMode,
+  selected = true
+) {
+  if (!selected) {
+    return {
+      backgroundColor: "var(--bg-pill)",
+      color: "var(--text-muted)",
+      borderColor: "transparent",
+    };
+  }
+
+  if (mode === "dark") {
+    return {
+      backgroundColor: `${cat.color}26`,
+      color: cat.color,
+      borderColor: `${cat.color}55`,
+    };
+  }
+
+  return {
+    backgroundColor: cat.bgColor,
+    color: cat.color,
+    borderColor: `${cat.color}33`,
+  };
+}
+
 export default function ProfileTab() {
   const { language, setLanguage } = useLanguage();
+  const { mode, setMode, accent, setAccent } = useTheme();
   const t = translations[language].profile as Record<string, any>;
   const { user } = useAuth();
 
@@ -240,8 +270,57 @@ export default function ProfileTab() {
   const activeAvatarSrc = avatarPreviewUrl || profile?.avatar || null;
   const activeBannerSrc = bannerPreviewUrl || profile?.banner || null;
 
+  const modeOptions: { id: ThemeMode; label: string; icon: string }[] = [
+    {
+      id: "light",
+      label: language === "en" ? "Light" : "Claro",
+      icon: "☀️",
+    },
+    {
+      id: "dark",
+      label: language === "en" ? "Dark" : "Oscuro",
+      icon: "🌙",
+    },
+  ];
+
+  const accentOptions: {
+    id: CitrusAccent;
+    label: string;
+    tag: string;
+    color: string;
+    swatchBg: string;
+  }[] = [
+    {
+      id: "orange",
+      label: language === "en" ? "Orange" : "Naranja",
+      tag: language === "en" ? "Original" : "Original",
+      color: "#FF6B35",
+      swatchBg: "linear-gradient(135deg, #FF6B35 0%, #FF9A5C 100%)",
+    },
+    {
+      id: "lime",
+      label: language === "en" ? "Lime" : "Lima",
+      tag: language === "en" ? "Citrus" : "Cítrico",
+      color: "#84CC16",
+      swatchBg: "linear-gradient(135deg, #84CC16 0%, #A3E635 100%)",
+    },
+    {
+      id: "lemon",
+      label: language === "en" ? "Lemon" : "Limón",
+      tag: language === "en" ? "Lime-Lemon" : "Limón-Verde",
+      color: "#A3E635",
+      swatchBg: "linear-gradient(135deg, #BEF264 0%, #D9F99D 100%)",
+    },
+  ];
+
   return (
-    <div className="min-h-screen select-none bg-[#F2F2F7] pb-[112px]">
+    <div
+      style={{
+        backgroundColor: "var(--bg-app)",
+        color: "var(--text-primary)",
+      }}
+      className="min-h-screen select-none pb-[112px] transition-colors duration-300"
+    >
       {/* Toast flotante iOS 26 */}
       <AnimatePresence>
         {toast && (
@@ -250,7 +329,12 @@ export default function ProfileTab() {
             animate={{ opacity: 1, y: 0, x: "-50%" }}
             exit={{ opacity: 0, y: -14, x: "-50%" }}
             transition={{ duration: 0.25, ease: iosEase }}
-            className="fixed left-1/2 top-6 z-[9999] flex select-none items-center gap-2 rounded-full border border-black/[0.05] bg-white/95 px-5 py-3 text-sm font-extrabold text-[#1C1C1E] shadow-[0_12px_32px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              color: "var(--text-primary)",
+              borderColor: "var(--border-subtle)",
+            }}
+            className="fixed left-1/2 top-6 z-[9999] flex select-none items-center gap-2 rounded-full border px-5 py-3 text-sm font-extrabold shadow-[0_12px_32px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
           >
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#34C759] text-xs text-white">
               ✓
@@ -263,16 +347,22 @@ export default function ProfileTab() {
       {/* Header Sticky con degradé suave y glassmorphism iOS 26 */}
       <header
         style={{
+          backgroundColor:
+            mode === "dark"
+              ? "rgba(14, 14, 17, 0.85)"
+              : "rgba(242, 242, 247, 0.85)",
           WebkitMaskImage:
             "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)",
           maskImage:
             "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)",
         }}
-        className="sticky top-0 z-30 select-none bg-[#F2F2F7]/85 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%]"
+        className="sticky top-0 z-30 select-none pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300"
       >
         <div className="flex items-center justify-between px-5">
           <motion.h1
-            animate={{ color: isScrolled ? "#FF6B35" : "#1C1C1E" }}
+            animate={{
+              color: isScrolled ? "var(--accent-text)" : "var(--text-primary)",
+            }}
             transition={{ duration: 0.25, ease: iosEase }}
             className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px]"
           >
@@ -300,7 +390,12 @@ export default function ProfileTab() {
                   whileTap={{ scale: 0.95 }}
                   transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={startEditing}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-full border-none bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] px-4 py-2 text-[13px] font-extrabold text-white shadow-[0_4px_14px_rgba(255,107,53,0.32)] transition-shadow hover:shadow-[0_6px_18px_rgba(255,107,53,0.42)]"
+                  style={{
+                    background: "var(--accent-gradient)",
+                    color: "var(--accent-on-primary)",
+                    boxShadow: "0 4px 14px var(--accent-ring)",
+                  }}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-full border-none px-4 py-2 text-[13px] font-extrabold transition-shadow"
                 >
                   <Pencil size={14} strokeWidth={2.4} />
                   <span>{t.editProfile}</span>
@@ -313,7 +408,12 @@ export default function ProfileTab() {
                   whileTap={{ scale: 0.92 }}
                   transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={() => setShowSettings(true)}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-black/[0.04] bg-white/95 text-[#1C1C1E] shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    color: "var(--text-primary)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
                 >
                   <svg
                     width="18"
@@ -325,7 +425,7 @@ export default function ProfileTab() {
                     strokeLinecap="round"
                   >
                     <circle cx="12" cy="12" r="3" />
-                    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06-.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+                    <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
                   </svg>
                 </motion.button>
               </>
@@ -340,14 +440,18 @@ export default function ProfileTab() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.32, ease: iosEase }}
-          className="mb-4 overflow-hidden rounded-[32px] border border-black/[0.04] bg-white shadow-[0_8px_28px_rgba(0,0,0,0.05)]"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            borderColor: "var(--border-subtle)",
+          }}
+          className="mb-4 overflow-hidden rounded-[32px] border shadow-[0_8px_28px_rgba(0,0,0,0.05)] transition-colors duration-300"
         >
           {/* Banner */}
           <div
             style={{
               background: activeBannerSrc
                 ? `url(${activeBannerSrc}) center/cover no-repeat`
-                : "linear-gradient(135deg, #FF6B35 0%, #FF9A5C 100%)",
+                : "var(--accent-gradient)",
             }}
             className="relative h-[132px] w-full"
           >
@@ -379,16 +483,23 @@ export default function ProfileTab() {
                     alt={profile?.name}
                     draggable={false}
                     onContextMenu={(e) => e.preventDefault()}
-                    className="pointer-events-none h-[88px] w-[88px] select-none rounded-full border-4 border-white object-cover shadow-[0_8px_22px_rgba(0,0,0,0.14)]"
+                    style={{ borderColor: "var(--bg-surface)" }}
+                    className="pointer-events-none h-[88px] w-[88px] select-none rounded-full border-4 object-cover shadow-[0_8px_22px_rgba(0,0,0,0.14)]"
                   />
                 ) : (
-                  <div className="flex h-[88px] w-[88px] items-center justify-center rounded-full border-4 border-white bg-[#F2F2F7] shadow-[0_8px_22px_rgba(0,0,0,0.1)]">
+                  <div
+                    style={{
+                      backgroundColor: "var(--bg-pill)",
+                      borderColor: "var(--bg-surface)",
+                    }}
+                    className="flex h-[88px] w-[88px] items-center justify-center rounded-full border-4 shadow-[0_8px_22px_rgba(0,0,0,0.1)]"
+                  >
                     <svg
                       width="34"
                       height="34"
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke="#8E8E93"
+                      stroke="var(--text-muted)"
                       strokeWidth="2"
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -413,7 +524,14 @@ export default function ProfileTab() {
                 )}
 
                 {isEditing && (
-                  <label className="absolute bottom-0 right-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#FF6B35] text-white shadow-sm transition-transform duration-200 hover:scale-105 active:scale-95">
+                  <label
+                    style={{
+                      borderColor: "var(--bg-surface)",
+                      background: "var(--accent-gradient)",
+                      color: "var(--accent-on-primary)",
+                    }}
+                    className="absolute bottom-0 right-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm transition-transform duration-200 hover:scale-105 active:scale-95"
+                  >
                     <Pencil size={12} strokeWidth={2.5} />
                     <input
                       type="file"
@@ -439,10 +557,15 @@ export default function ProfileTab() {
                       name: e.target.value,
                     })
                   }
-                  className="w-full select-text rounded-[16px] border border-black/[0.05] bg-[#F7F7FA] px-3.5 py-2 text-center text-xl font-black text-[#1C1C1E] outline-none transition-all focus:border-[#FF6B35] focus:bg-white focus:shadow-[0_0_0_4px_rgba(255,107,53,0.12)]"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    color: "var(--text-primary)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="w-full select-text rounded-[16px] border px-3.5 py-2 text-center text-xl font-black outline-none transition-all focus:border-[var(--accent-primary)]"
                 />
               ) : (
-                <h2 className="m-0 text-[23px] font-black tracking-[-0.4px] text-[#1C1C1E]">
+                <h2 className="m-0 text-[23px] font-black tracking-[-0.4px]">
                   {profile?.name}
                 </h2>
               )}
@@ -456,10 +579,18 @@ export default function ProfileTab() {
                       username: e.target.value,
                     })
                   }
-                  className="mt-2 w-full select-text rounded-[16px] border border-black/[0.05] bg-[#F7F7FA] px-3.5 py-2 text-center text-sm font-bold text-[#636366] outline-none transition-all focus:border-[#FF6B35] focus:bg-white focus:shadow-[0_0_0_4px_rgba(255,107,53,0.12)]"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    color: "var(--text-secondary)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="mt-2 w-full select-text rounded-[16px] border px-3.5 py-2 text-center text-sm font-bold outline-none transition-all focus:border-[var(--accent-primary)]"
                 />
               ) : (
-                <p className="m-0 mt-0.5 text-sm font-bold text-[#8E8E93]">
+                <p
+                  style={{ color: "var(--text-muted)" }}
+                  className="m-0 mt-0.5 text-sm font-bold"
+                >
                   @{profile?.username}
                 </p>
               )}
@@ -473,12 +604,20 @@ export default function ProfileTab() {
                       bio: e.target.value,
                     })
                   }
-                  className="mt-3 w-full resize-none select-text rounded-[18px] border border-black/[0.05] bg-[#F7F7FA] p-3 text-center text-sm font-medium text-[#1C1C1E] outline-none transition-all focus:border-[#FF6B35] focus:bg-white focus:shadow-[0_0_0_4px_rgba(255,107,53,0.12)]"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    color: "var(--text-primary)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="mt-3 w-full resize-none select-text rounded-[18px] border p-3 text-center text-sm font-medium outline-none transition-all focus:border-[var(--accent-primary)]"
                   rows={3}
                 />
               ) : (
                 profile?.bio && (
-                  <p className="mx-auto mt-2.5 max-w-[320px] text-[13.5px] leading-[1.5] text-[#636366]">
+                  <p
+                    style={{ color: "var(--text-secondary)" }}
+                    className="mx-auto mt-2.5 max-w-[320px] text-[13.5px] leading-[1.5]"
+                  >
                     {profile.bio}
                   </p>
                 )
@@ -503,12 +642,19 @@ export default function ProfileTab() {
               ].map((stat) => (
                 <div
                   key={stat.label}
-                  className="rounded-[20px] border border-black/[0.03] bg-[#F7F7FA] px-2 py-3.5 text-center transition-transform duration-200 hover:-translate-y-0.5"
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="rounded-[20px] border px-2 py-3.5 text-center transition-transform duration-200 hover:-translate-y-0.5"
                 >
-                  <div className="text-[22px] font-black tracking-[-0.3px] text-[#1C1C1E]">
+                  <div className="text-[22px] font-black tracking-[-0.3px]">
                     {stat.value}
                   </div>
-                  <div className="mt-0.5 text-[11px] font-bold text-[#8E8E93]">
+                  <div
+                    style={{ color: "var(--text-muted)" }}
+                    className="mt-0.5 text-[11px] font-bold"
+                  >
                     {stat.label}
                   </div>
                 </div>
@@ -522,9 +668,16 @@ export default function ProfileTab() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.34, ease: iosEase, delay: 0.04 }}
-          className="mb-4 rounded-[28px] border border-black/[0.04] bg-white p-4 shadow-[0_6px_22px_rgba(0,0,0,0.04)]"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            borderColor: "var(--border-subtle)",
+          }}
+          className="mb-4 rounded-[28px] border p-4 shadow-[0_6px_22px_rgba(0,0,0,0.04)] transition-colors duration-300"
         >
-          <p className="mb-3 mt-0 px-1 text-[11px] font-extrabold uppercase tracking-[0.06em] text-[#8E8E93]">
+          <p
+            style={{ color: "var(--text-muted)" }}
+            className="mb-3 mt-0 px-1 text-[11px] font-extrabold uppercase tracking-[0.06em]"
+          >
             {t.interests}
           </p>
 
@@ -532,6 +685,7 @@ export default function ProfileTab() {
             {isEditing
               ? CATEGORIES.map((cat) => {
                   const isSelected = editData.interests.includes(cat.id);
+                  const tagStyle = getCategoryTagStyle(cat, mode, isSelected);
                   return (
                     <motion.button
                       key={cat.id}
@@ -539,9 +693,9 @@ export default function ProfileTab() {
                       whileTap={{ scale: 0.95 }}
                       onClick={() => toggleEditInterest(cat.id)}
                       style={{
-                        backgroundColor: isSelected ? cat.bgColor : "#F2F2F7",
-                        color: isSelected ? cat.color : "#8E8E93",
-                        borderColor: isSelected ? `${cat.color}44` : "transparent",
+                        backgroundColor: tagStyle.backgroundColor,
+                        color: tagStyle.color,
+                        borderColor: tagStyle.borderColor,
                       }}
                       className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200"
                     >
@@ -553,14 +707,16 @@ export default function ProfileTab() {
               : interests.map((id) => {
                   const cat = CATEGORIES.find((c) => c.id === id);
                   if (!cat) return null;
+                  const tagStyle = getCategoryTagStyle(cat, mode, true);
                   return (
                     <div
                       key={cat.id}
                       style={{
-                        backgroundColor: cat.bgColor,
-                        color: cat.color,
+                        backgroundColor: tagStyle.backgroundColor,
+                        color: tagStyle.color,
+                        borderColor: tagStyle.borderColor,
                       }}
-                      className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold transition-transform duration-200 hover:-translate-y-0.5"
+                      className="flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200 hover:-translate-y-0.5"
                     >
                       <span>{cat.emoji}</span>
                       <span>{cat.name[language]}</span>
@@ -569,7 +725,10 @@ export default function ProfileTab() {
                 })}
 
             {!isEditing && interests.length === 0 && (
-              <p className="m-0 px-1 text-xs font-semibold text-[#8E8E93]">
+              <p
+                style={{ color: "var(--text-muted)" }}
+                className="m-0 px-1 text-xs font-semibold"
+              >
                 {t.noInterests ||
                   (language === "en"
                     ? "No interests selected yet"
@@ -580,7 +739,13 @@ export default function ProfileTab() {
         </motion.div>
 
         {/* Segmented Control: Mis Recetas / Guardadas */}
-        <div className="mb-4 flex rounded-full border border-black/[0.04] bg-white p-1 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+        <div
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            borderColor: "var(--border-subtle)",
+          }}
+          className="mb-4 flex rounded-full border p-1 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+        >
           {(
             [
               {
@@ -601,15 +766,22 @@ export default function ProfileTab() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`relative flex-1 cursor-pointer rounded-full border-none py-2.5 text-[13px] font-extrabold transition-colors duration-200 ${
-                  isActive ? "text-white" : "bg-transparent text-[#8E8E93]"
-                }`}
+                style={{
+                  color: isActive
+                    ? "var(--accent-on-primary)"
+                    : "var(--text-muted)",
+                }}
+                className="relative flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-[13px] font-extrabold transition-colors duration-200"
               >
                 {isActive && (
                   <motion.div
                     layoutId="profile-active-tab-pill"
                     transition={{ type: "spring", stiffness: 460, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] shadow-[0_4px_12px_rgba(255,107,53,0.32)]"
+                    style={{
+                      background: "var(--accent-gradient)",
+                      boxShadow: "0 4px 12px var(--accent-ring)",
+                    }}
+                    className="absolute inset-0 rounded-full"
                   />
                 )}
                 <span className="relative z-[1] flex items-center justify-center gap-1.5">
@@ -627,13 +799,20 @@ export default function ProfileTab() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.26, ease: iosEase }}
-            className="flex flex-col items-center justify-center rounded-[28px] border border-black/[0.04] bg-white px-6 py-12 text-center shadow-[0_4px_18px_rgba(0,0,0,0.03)]"
+            style={{
+              backgroundColor: "var(--bg-surface)",
+              borderColor: "var(--border-subtle)",
+            }}
+            className="flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_4px_18px_rgba(0,0,0,0.03)]"
           >
-            <div className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full bg-[#F2F2F7] text-[28px]">
+            <div
+              style={{ backgroundColor: "var(--bg-pill)" }}
+              className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
+            >
               {activeTab === "recipes" ? "🍳" : "🔖"}
             </div>
 
-            <p className="m-0 text-[15px] font-extrabold text-[#1C1C1E]">
+            <p className="m-0 text-[15px] font-extrabold">
               {activeTab === "recipes"
                 ? t.emptyRecipesTitle ||
                   (language === "en" ? "No recipes yet" : "Aún no hay recetas")
@@ -641,7 +820,10 @@ export default function ProfileTab() {
                   (language === "en" ? "No saved recipes" : "Sin guardadas")}
             </p>
 
-            <p className="m-0 mt-1 text-xs font-medium text-[#8E8E93]">
+            <p
+              style={{ color: "var(--text-muted)" }}
+              className="m-0 mt-1 text-xs font-medium"
+            >
               {activeTab === "recipes"
                 ? t.emptyRecipesSubtitle ||
                   (language === "en"
@@ -668,7 +850,11 @@ export default function ProfileTab() {
                 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setOpenRecipe(recipe)}
-                className="group relative aspect-square cursor-pointer overflow-hidden rounded-[20px] border border-black/[0.04] bg-white p-0 shadow-[0_3px_12px_rgba(0,0,0,0.04)]"
+                style={{
+                  backgroundColor: "var(--bg-surface)",
+                  borderColor: "var(--border-subtle)",
+                }}
+                className="group relative aspect-square cursor-pointer overflow-hidden rounded-[20px] border p-0 shadow-[0_3px_12px_rgba(0,0,0,0.04)]"
               >
                 <img
                   src={recipe.image}
@@ -705,12 +891,16 @@ export default function ProfileTab() {
               animate={{ y: 0, scale: 1 }}
               exit={{ y: "100%", scale: 0.98 }}
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="w-full max-w-[460px] rounded-t-[34px] bg-[#F7F7FA] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
+              style={{
+                backgroundColor: "var(--bg-subtle)",
+                color: "var(--text-primary)",
+              }}
+              className="w-full max-w-[460px] rounded-t-[34px] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
             >
               <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15 sm:hidden" />
 
               <div className="mb-5 flex items-center justify-between">
-                <h3 className="m-0 text-[20px] font-black tracking-[-0.35px] text-[#1C1C1E]">
+                <h3 className="m-0 text-[20px] font-black tracking-[-0.35px]">
                   {t.settings}
                 </h3>
 
@@ -720,25 +910,178 @@ export default function ProfileTab() {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.9 }}
                   onClick={() => setShowSettings(false)}
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/[0.04] bg-white text-xs font-extrabold text-[#636366] shadow-2xs transition-colors hover:bg-[#EFEFF4] hover:text-[#1C1C1E]"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    color: "var(--text-secondary)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs font-extrabold shadow-2xs transition-colors"
                 >
                   ✕
                 </motion.button>
               </div>
 
               <div className="flex flex-col gap-3 pb-2">
-                {/* Switch de Idioma */}
-                <div className="flex items-center justify-between rounded-[22px] border border-black/[0.04] bg-white p-4 shadow-[0_2px_10px_rgba(0,0,0,0.025)]">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F2F7] text-lg">
-                      🌐
-                    </span>
-                    <span className="text-sm font-extrabold text-[#1C1C1E]">
-                      {t.language}
-                    </span>
+                {/* 1. Modo Claro / Oscuro + 2. Colores Cítricos (Naranja / Lima / Limón) */}
+                <div
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="rounded-[22px] border p-4 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
+                >
+                  {/* Fila superior: Modo Claro / Oscuro */}
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <span
+                        style={{ backgroundColor: "var(--bg-pill)" }}
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
+                      >
+                        🎨
+                      </span>
+                      <div>
+                        <span className="block text-sm font-extrabold">
+                          {t.theme || (language === "en" ? "Theme" : "Tema")}
+                        </span>
+                        <span
+                          style={{ color: "var(--text-muted)" }}
+                          className="block text-[11px] font-semibold"
+                        >
+                          {language === "en"
+                            ? "Light or dark appearance"
+                            : "Apariencia clara u oscura"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        backgroundColor: "var(--bg-pill)",
+                        borderColor: "var(--border-subtle)",
+                      }}
+                      className="relative flex rounded-full border p-1"
+                    >
+                      {modeOptions.map((m) => {
+                        const isSelected = mode === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setMode(m.id)}
+                            style={{
+                              color: isSelected
+                                ? "var(--text-primary)"
+                                : "var(--text-muted)",
+                            }}
+                            className="relative z-[1] flex cursor-pointer items-center gap-1 rounded-full border-none bg-transparent px-3 py-1.5 text-xs font-extrabold transition-colors duration-200"
+                          >
+                            {isSelected && (
+                              <motion.div
+                                layoutId="ios26-theme-mode-thumb"
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 520,
+                                  damping: 32,
+                                }}
+                                style={{ backgroundColor: "var(--bg-surface)" }}
+                                className="absolute inset-0 -z-[1] rounded-full shadow-[0_3px_8px_rgba(0,0,0,0.1)]"
+                              />
+                            )}
+                            <span>{m.icon}</span>
+                            <span>{m.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <div className="relative flex rounded-full border border-black/[0.04] bg-[#F2F2F7] p-1">
+                  {/* Fila inferior: 3 Opciones Cítricas (Naranja / Lima / Limón) */}
+                  <div
+                    style={{ borderColor: "var(--border-subtle)" }}
+                    className="border-t pt-3.5"
+                  >
+                    <span
+                      style={{ color: "var(--text-muted)" }}
+                      className="mb-2.5 block text-[11px] font-extrabold uppercase tracking-[0.05em]"
+                    >
+                      {language === "en" ? "Citrus color" : "Color cítrico"}
+                    </span>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      {accentOptions.map((opt) => {
+                        const active = accent === opt.id;
+                        return (
+                          <motion.button
+                            key={opt.id}
+                            type="button"
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() => setAccent(opt.id)}
+                            style={{
+                              backgroundColor: active
+                                ? "var(--accent-soft)"
+                                : "var(--bg-subtle)",
+                              borderColor: active
+                                ? opt.color
+                                : "var(--border-subtle)",
+                            }}
+                            className="flex cursor-pointer flex-col items-start gap-1.5 rounded-[18px] border p-2.5 text-left transition-all"
+                          >
+                            <div className="flex w-full items-center justify-between">
+                              <span
+                                style={{ background: opt.swatchBg }}
+                                className="h-4 w-4 rounded-full shadow-2xs"
+                              />
+                              {active && (
+                                <span
+                                  style={{ color: "var(--accent-text)" }}
+                                  className="text-[11px] font-black"
+                                >
+                                  ✓
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="text-xs font-extrabold">
+                              {opt.label}
+                            </span>
+                            <span
+                              style={{ color: "var(--text-muted)" }}
+                              className="text-[10px] font-bold"
+                            >
+                              {opt.tag}
+                            </span>
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Switch de Idioma */}
+                <div
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="flex items-center justify-between rounded-[22px] border p-4 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      style={{ backgroundColor: "var(--bg-pill)" }}
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
+                    >
+                      🌐
+                    </span>
+                    <span className="text-sm font-extrabold">{t.language}</span>
+                  </div>
+
+                  <div
+                    style={{
+                      backgroundColor: "var(--bg-pill)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                    className="relative flex rounded-full border p-1"
+                  >
                     {(["es", "en"] as const).map((langOption) => {
                       const isSelected = language === langOption;
                       return (
@@ -746,9 +1089,12 @@ export default function ProfileTab() {
                           key={langOption}
                           type="button"
                           onClick={() => setLanguage(langOption)}
-                          className={`relative z-[1] cursor-pointer rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors duration-200 ${
-                            isSelected ? "text-[#1C1C1E]" : "text-[#8E8E93]"
-                          }`}
+                          style={{
+                            color: isSelected
+                              ? "var(--text-primary)"
+                              : "var(--text-muted)",
+                          }}
+                          className="relative z-[1] cursor-pointer rounded-full border-none bg-transparent px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors duration-200"
                         >
                           {isSelected && (
                             <motion.div
@@ -758,7 +1104,8 @@ export default function ProfileTab() {
                                 stiffness: 520,
                                 damping: 32,
                               }}
-                              className="absolute inset-0 -z-[1] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.1)]"
+                              style={{ backgroundColor: "var(--bg-surface)" }}
+                              className="absolute inset-0 -z-[1] rounded-full shadow-[0_3px_8px_rgba(0,0,0,0.1)]"
                             />
                           )}
                           {langOption.toUpperCase()}
@@ -773,7 +1120,11 @@ export default function ProfileTab() {
                   type="button"
                   whileTap={{ scale: 0.985 }}
                   onClick={handleLogout}
-                  className="flex w-full cursor-pointer items-center justify-between rounded-[22px] border border-black/[0.04] bg-white px-4 py-4 text-sm font-extrabold text-[#FF3B30] shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-colors hover:bg-[#FFF5F5]"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between rounded-[22px] border px-4 py-4 text-sm font-extrabold text-[#FF3B30] shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-colors"
                 >
                   <span className="flex items-center gap-3">
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF3B30]/10 text-base">
@@ -781,7 +1132,7 @@ export default function ProfileTab() {
                     </span>
                     <span>{t.logout}</span>
                   </span>
-                  <span className="text-[#8E8E93]">→</span>
+                  <span style={{ color: "var(--text-muted)" }}>→</span>
                 </motion.button>
               </div>
             </motion.div>

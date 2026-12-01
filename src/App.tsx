@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 
 import { LanguageProvider } from "./context/LanguageContext";
+import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { LikesProvider } from "./context/LikesContext";
 import { SavesProvider } from "./context/SavesContext";
@@ -23,6 +24,7 @@ const VALID_TABS: Tab[] = ["home", "discover", "add", "friends", "profile"];
 
 function AppContent() {
   const { user, loading } = useAuth();
+  const { mode, accent } = useTheme();
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [homeRefreshKey, setHomeRefreshKey] = useState(0);
 
@@ -148,7 +150,13 @@ function AppContent() {
 
   if (loading) {
     return (
-      <div className="flex h-screen select-none items-center justify-center bg-[#F2F2F7] text-sm font-semibold text-[#8E8E93]">
+      <div
+        style={{
+          backgroundColor: "var(--bg-app)",
+          color: "var(--text-muted)",
+        }}
+        className="flex h-screen select-none items-center justify-center text-sm font-semibold"
+      >
         Loading...
       </div>
     );
@@ -157,12 +165,24 @@ function AppContent() {
   // 2. SI ESTÁ EN MODO RECUPERACIÓN: Muestra obligatoriamente esta pantalla de nueva contraseña
   if (isRecovery) {
     return (
-      <div className="flex min-h-screen select-none items-center justify-center bg-[#F2F2F7] p-6">
-        <div className="w-full max-w-[380px] rounded-[24px] bg-white p-[30px] shadow-[0_10px_40px_rgba(0,0,0,0.08)]">
-          <h1 className="mb-2.5 text-[28px] font-extrabold text-[#1C1C1E]">
+      <div
+        style={{ backgroundColor: "var(--bg-app)" }}
+        className="flex min-h-screen select-none items-center justify-center p-6"
+      >
+        <div
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            color: "var(--text-primary)",
+          }}
+          className="w-full max-w-[380px] rounded-[24px] p-[30px] shadow-[0_10px_40px_rgba(0,0,0,0.08)]"
+        >
+          <h1 className="mb-2.5 text-[28px] font-extrabold">
             Nueva contraseña 🔑
           </h1>
-          <p className="mb-6 text-sm text-[#666666]">
+          <p
+            style={{ color: "var(--text-secondary)" }}
+            className="mb-6 text-sm"
+          >
             Ingresa tu nueva contraseña para actualizar tu cuenta.
           </p>
 
@@ -178,13 +198,17 @@ function AppContent() {
               placeholder="Nueva contraseña"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="mb-5 w-full rounded-[14px] border border-[#ddd] p-3.5 text-sm outline-none transition-colors focus:border-[#FF6B35]"
+              className="mb-5 w-full rounded-[14px] border border-[#ddd] p-3.5 text-sm outline-none transition-colors focus:border-[var(--accent-primary)]"
               required
             />
             <button
               type="submit"
               disabled={updating}
-              className="w-full cursor-pointer rounded-[14px] border-none bg-[#FF6B35] p-4 font-bold text-white transition-opacity disabled:cursor-not-allowed disabled:bg-[#ccc]"
+              style={{
+                background: "var(--accent-gradient)",
+                color: "var(--accent-on-primary)",
+              }}
+              className="w-full cursor-pointer rounded-[14px] border-none p-4 font-bold transition-opacity disabled:cursor-not-allowed disabled:bg-[#ccc]"
             >
               {updating ? "Guardando..." : "Guardar contraseña"}
             </button>
@@ -199,7 +223,15 @@ function AppContent() {
   }
 
   return (
-    <div className="relative mx-auto min-h-screen max-w-[480px] select-none bg-[#F2F2F7]">
+    <div
+      data-theme={mode}
+      data-accent={accent}
+      style={{
+        backgroundColor: "var(--bg-app)",
+        color: "var(--text-primary)",
+      }}
+      className="relative mx-auto min-h-screen max-w-[480px] select-none transition-colors duration-300"
+    >
       <div className={activeTab === "home" ? "block" : "hidden"}>
         <HomeTab
           key={homeRefreshKey}
@@ -232,17 +264,19 @@ function AppContent() {
 export default function App() {
   return (
     <LanguageProvider>
-      <AuthProvider>
-        <RecipesProvider>
-          <LikesProvider>
-            <SavesProvider>
-              <ShoppingListProvider>
-                <AppContent />
-              </ShoppingListProvider>
-            </SavesProvider>
-          </LikesProvider>
-        </RecipesProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <RecipesProvider>
+            <LikesProvider>
+              <SavesProvider>
+                <ShoppingListProvider>
+                  <AppContent />
+                </ShoppingListProvider>
+              </SavesProvider>
+            </LikesProvider>
+          </RecipesProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </LanguageProvider>
   );
 }

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { translations } from '../utils/translations';
 import UserProfile from './UserProfile';
 import CommentsModal from './CommentsModal';
@@ -16,6 +17,7 @@ type Props = {
 export default function NotificationsModal({ onClose }: Props) {
   const { user } = useAuth();
   const { language } = useLanguage();
+  const { mode } = useTheme();
   const t = translations[language].notifications;
 
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -60,7 +62,6 @@ export default function NotificationsModal({ onClose }: Props) {
         if (error) throw error;
         setNotifications(data || []);
 
-        // Marcar todas como leídas al abrirlas
         await supabase
           .from('notifications')
           .update({ read: true })
@@ -91,14 +92,27 @@ export default function NotificationsModal({ onClose }: Props) {
         animate={{ y: 0, scale: 1 }}
         exit={{ y: '100%', scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 320, damping: 32, mass: 0.9 }}
-        className="max-h-[86vh] w-full max-w-[460px] select-none overflow-y-auto rounded-t-[34px] bg-[#F7F7FA] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
+        style={{
+          backgroundColor: 'var(--bg-subtle)',
+          color: 'var(--text-primary)',
+        }}
+        className="max-h-[86vh] w-full max-w-[460px] select-none overflow-y-auto rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
       >
         {/* Header Glassmorphism Sticky iOS 26 */}
-        <div className="sticky top-0 z-20 rounded-t-[34px] border-b border-black/[0.04] bg-[#F7F7FA]/85 px-5 pb-3.5 pt-3 backdrop-blur-2xl backdrop-saturate-[180%]">
+        <div
+          style={{
+            backgroundColor:
+              mode === 'dark'
+                ? 'rgba(24, 24, 30, 0.85)'
+                : 'rgba(247, 247, 250, 0.85)',
+            borderColor: 'var(--border-subtle)',
+          }}
+          className="sticky top-0 z-20 rounded-t-[34px] border-b px-5 pb-3.5 pt-3 backdrop-blur-2xl backdrop-saturate-[180%]"
+        >
           <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15 sm:hidden" />
 
           <div className="flex items-center justify-between">
-            <h2 className="m-0 text-[20px] font-black tracking-[-0.35px] text-[#1C1C1E]">
+            <h2 className="m-0 text-[20px] font-black tracking-[-0.35px]">
               {t.title}
             </h2>
 
@@ -108,7 +122,12 @@ export default function NotificationsModal({ onClose }: Props) {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.92 }}
               onClick={onClose}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-black/[0.04] bg-white text-xs font-extrabold text-[#636366] shadow-2xs transition-colors duration-200 hover:bg-[#EFEFF4] hover:text-[#1C1C1E]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-secondary)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs font-extrabold shadow-2xs transition-colors duration-200"
             >
               ✕
             </motion.button>
@@ -121,7 +140,11 @@ export default function NotificationsModal({ onClose }: Props) {
               <motion.div
                 animate={{ rotate: 360 }}
                 transition={{ repeat: Infinity, duration: 0.95, ease: 'linear' }}
-                className="h-8 w-8 rounded-full border-[3px] border-[#FF6B35]/20 border-t-[#FF6B35]"
+                style={{
+                  borderColor: 'var(--accent-soft)',
+                  borderTopColor: 'var(--accent-primary)',
+                }}
+                className="h-8 w-8 rounded-full border-[3px]"
               />
             </div>
           ) : notifications.length === 0 ? (
@@ -129,15 +152,23 @@ export default function NotificationsModal({ onClose }: Props) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.26, ease: iosEase }}
-              className="flex flex-col items-center justify-center rounded-[24px] border border-black/[0.04] bg-white px-6 py-12 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="flex flex-col items-center justify-center rounded-[24px] border px-6 py-12 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
             >
-              <div className="mb-2.5 flex h-12 w-12 items-center justify-center rounded-full bg-[#F2F2F7] text-2xl">
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="mb-2.5 flex h-12 w-12 items-center justify-center rounded-full text-2xl"
+              >
                 🔔
               </div>
-              <p className="m-0 text-sm font-extrabold text-[#1C1C1E]">
-                {t.emptyTitle}
-              </p>
-              <p className="m-0 mt-1 text-xs font-medium text-[#8E8E93]">
+              <p className="m-0 text-sm font-extrabold">{t.emptyTitle}</p>
+              <p
+                style={{ color: 'var(--text-muted)' }}
+                className="m-0 mt-1 text-xs font-medium"
+              >
                 {t.emptySubtitle}
               </p>
             </motion.div>
@@ -166,13 +197,14 @@ export default function NotificationsModal({ onClose }: Props) {
                         setSelectedUserId(notif.sender.id);
                       }
                     }}
-                    className={`flex cursor-pointer items-center gap-3 rounded-[22px] border p-3 transition-all duration-200 ${
-                      isUnread
-                        ? 'border-[#FF6B35]/20 bg-white shadow-[0_6px_18px_rgba(255,107,53,0.08)]'
-                        : 'border-black/[0.04] bg-white/90 shadow-[0_2px_10px_rgba(0,0,0,0.025)] hover:bg-white'
-                    }`}
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: isUnread
+                        ? 'var(--accent-primary)'
+                        : 'var(--border-subtle)',
+                    }}
+                    className="flex cursor-pointer items-center gap-3 rounded-[22px] border p-3 shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-all duration-200"
                   >
-                    {/* Avatar + badge tipo */}
                     <div className="relative h-12 w-12 shrink-0">
                       <img
                         src={
@@ -186,18 +218,19 @@ export default function NotificationsModal({ onClose }: Props) {
                       />
 
                       <div
-                        className={`absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full shadow-xs ring-2 ring-white ${
+                        style={
                           isComment
-                            ? 'bg-gradient-to-br from-[#FF6B35] to-[#FF9A5C]'
-                            : 'bg-[#1C1C1E]'
-                        }`}
+                            ? { background: 'var(--accent-gradient)' }
+                            : { backgroundColor: 'var(--text-primary)' }
+                        }
+                        className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full text-white shadow-xs ring-2 ring-white"
                       >
                         {isComment ? (
                           <svg
                             width="10"
                             height="10"
                             viewBox="0 0 24 24"
-                            fill="white"
+                            fill="currentColor"
                           >
                             <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" />
                           </svg>
@@ -206,7 +239,7 @@ export default function NotificationsModal({ onClose }: Props) {
                             width="10"
                             height="10"
                             viewBox="0 0 24 24"
-                            fill="white"
+                            fill="currentColor"
                           >
                             <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
                           </svg>
@@ -214,29 +247,33 @@ export default function NotificationsModal({ onClose }: Props) {
                       </div>
                     </div>
 
-                    {/* Texto de notificación */}
                     <div className="min-w-0 flex-1">
-                      <p className="m-0 text-[13.5px] leading-[1.35] text-[#1C1C1E]">
+                      <p className="m-0 text-[13.5px] leading-[1.35]">
                         <strong className="font-extrabold">
                           {notif.sender?.name}
                         </strong>{' '}
-                        <span className="font-medium text-[#636366]">
+                        <span
+                          style={{ color: 'var(--text-secondary)' }}
+                          className="font-medium"
+                        >
                           {isComment ? t.commentedOnRecipe : t.startedFollowing}
                         </span>
                       </p>
 
                       {isComment && notif.recipe?.title && (
-                        <p className="m-0 mt-0.5 truncate text-xs font-bold text-[#1C1C1E]/80">
+                        <p className="m-0 mt-0.5 truncate text-xs font-bold opacity-85">
                           {notif.recipe.title}
                         </p>
                       )}
 
-                      <span className="mt-1 block text-[11px] font-semibold text-[#8E8E93]">
+                      <span
+                        style={{ color: 'var(--text-muted)' }}
+                        className="mt-1 block text-[11px] font-semibold"
+                      >
                         {new Date(notif.created_at).toLocaleDateString()}
                       </span>
                     </div>
 
-                    {/* Miniatura de receta o indicador de no leída */}
                     <div className="flex shrink-0 items-center gap-2">
                       {isComment && notif.recipe?.image && (
                         <img
@@ -248,7 +285,10 @@ export default function NotificationsModal({ onClose }: Props) {
                       )}
 
                       {isUnread && (
-                        <span className="h-2 w-2 rounded-full bg-[#FF6B35]" />
+                        <span
+                          style={{ backgroundColor: 'var(--accent-primary)' }}
+                          className="h-2 w-2 rounded-full"
+                        />
                       )}
                     </div>
                   </motion.div>
@@ -258,7 +298,6 @@ export default function NotificationsModal({ onClose }: Props) {
           )}
         </div>
 
-        {/* Modales anidados */}
         <AnimatePresence>
           {selectedUserId && (
             <UserProfile
