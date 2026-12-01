@@ -1,3 +1,6 @@
+import { motion } from 'framer-motion';
+import { JSX } from 'react/jsx-runtime';
+
 type Tab = 'home' | 'discover' | 'add' | 'friends' | 'profile';
 
 type NavbarProps = {
@@ -5,80 +8,194 @@ type NavbarProps = {
   onTabChange: (tab: Tab) => void;
 };
 
+const iosSpring = {
+  type: 'spring' as const,
+  stiffness: 460,
+  damping: 32,
+  mass: 0.85,
+};
+
+const iconSpring = {
+  type: 'spring' as const,
+  stiffness: 520,
+  damping: 26,
+};
+
 const HomeIcon = ({ active }: { active: boolean }) => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill={active ? '#FF6B35' : 'none'} stroke={active ? '#FF6B35' : '#343434'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
-    <polyline points="9,22 9,12 15,12 15,22"/>
+  <svg
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill={active ? '#FF6B35' : 'none'}
+    stroke={active ? '#FF6B35' : '#343434'}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+    <polyline points="9,22 9,12 15,12 15,22" />
   </svg>
 );
 
 const DiscoverIcon = ({ active }: { active: boolean }) => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={active ? '#FF6B35' : '#343434'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="11" cy="11" r="8"/>
-    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+  <svg
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={active ? '#FF6B35' : '#343434'}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" />
   </svg>
 );
 
 const FriendsIcon = ({ active }: { active: boolean }) => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={active ? '#FF6B35' : '#343434'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
-    <circle cx="9" cy="7" r="4"/>
-    <path d="M23 21v-2a4 4 0 00-3-3.87"/>
-    <path d="M16 3.13a4 4 0 010 7.75"/>
+  <svg
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={active ? '#FF6B35' : '#343434'}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M23 21v-2a4 4 0 00-3-3.87" />
+    <path d="M16 3.13a4 4 0 010 7.75" />
   </svg>
 );
 
 const ProfileIcon = ({ active }: { active: boolean }) => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={active ? '#FF6B35' : '#343434'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
-    <circle cx="12" cy="7" r="4"/>
+  <svg
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke={active ? '#FF6B35' : '#343434'}
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
   </svg>
 );
 
+const NAV_ITEMS: Array<{
+  tab: Exclude<Tab, 'add'>;
+  label: string;
+  renderIcon: (active: boolean) => JSX.Element;
+}> = [
+  {
+    tab: 'home',
+    label: 'Home',
+    renderIcon: (active) => <HomeIcon active={active} />,
+  },
+  {
+    tab: 'discover',
+    label: 'Discover',
+    renderIcon: (active) => <DiscoverIcon active={active} />,
+  },
+  {
+    tab: 'friends',
+    label: 'Friends',
+    renderIcon: (active) => <FriendsIcon active={active} />,
+  },
+  {
+    tab: 'profile',
+    label: 'Profile',
+    renderIcon: (active) => <ProfileIcon active={active} />,
+  },
+];
+
 export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
+  const renderTabButton = (item: (typeof NAV_ITEMS)[number]) => {
+    const isActive = activeTab === item.tab;
+
+    return (
+      <motion.button
+        key={item.tab}
+        type="button"
+        aria-label={item.label}
+        onClick={() => onTabChange(item.tab)}
+        whileTap={{ scale: 0.9 }}
+        transition={iconSpring}
+        className="relative z-[2] flex h-full flex-1 cursor-pointer select-none flex-col items-center justify-center rounded-full border-none bg-transparent"
+      >
+        {isActive && (
+          <motion.span
+            layoutId="ios26-active-tab-pill"
+            transition={iosSpring}
+            style={{
+              position: 'absolute',
+              inset: '2px 4px',
+              borderRadius: '9999px',
+              background: 'rgba(255, 255, 255, 0.62)',
+              border: 'none',
+              zIndex: 1,
+            }}
+          />
+        )}
+
+        <motion.span
+          animate={{
+            scale: isActive ? 1.07 : 1,
+            y: isActive ? -0.5 : 0,
+          }}
+          transition={iconSpring}
+          className="relative z-[2] flex items-center justify-center"
+        >
+          {item.renderIcon(isActive)}
+        </motion.span>
+      </motion.button>
+    );
+  };
+
   return (
     <nav
+      className="select-none"
       style={{
         position: 'fixed',
-        bottom: '24px', // Despegado del fondo para que flote
-        left: '50%', // Centrado horizontal
-        transform: 'translateX(-50%)', // Compensación del centrado
+        bottom: '24px',
+        left: '50%',
+        transform: 'translateX(-50%)',
         zIndex: 50,
         background: 'rgba(255, 255, 255, 0.75)',
-        backdropFilter: 'blur(7px) saturate(180%)', // Efecto cristal típico de iOS
+        backdropFilter: 'blur(25px) saturate(180%)',
         WebkitBackdropFilter: 'blur(25px) saturate(180%)',
-        border: '1px solid rgba(255, 255, 255, 0.46)', // Borde sutil brillante
-        borderRadius: '9999px', // Bordes completamente redondeados
-        boxShadow: '0 12px 32px rgba(0, 0, 0, 0.20)', // Sombra para dar profundidad
-        width: 'calc(100% - 50px)', // Ancho responsivo con márgenes laterales
-        maxWidth: '420px', // Ancho máximo para que no se estire en pantallas grandes
+        border: '1px solid rgba(255, 255, 255, 0.46)',
+        borderRadius: '9999px',
+        boxShadow: '0 12px 32px rgba(0, 0, 0, 0.20)',
+        width: 'calc(100% - 50px)',
+        maxWidth: '420px',
         padding: '8px 7px',
         height: '70px',
       }}
     >
-      <div className="flex items-center justify-between w-full h-full">
-        {/* Home */}
-        <button onClick={() => onTabChange('home')} className="flex flex-col items-center gap-0.5 px-3 py-1 flex-1">
-          <HomeIcon active={activeTab === 'home'} />
-          {/* <span style={{ fontSize: 10, fontWeight: 600, color: activeTab === 'home' ? '#FF6B35' : '#343434', letterSpacing: 0.2 }}>
-            Home
-          </span> */}
-        </button>
+      <div className="relative flex h-full w-full items-center justify-between gap-1">
+        {renderTabButton(NAV_ITEMS[0])}
+        {renderTabButton(NAV_ITEMS[1])}
 
-        {/* Discover */}
-        <button onClick={() => onTabChange('discover')} className="flex flex-col items-center gap-0.5 px-3 py-1 flex-1">
-          <DiscoverIcon active={activeTab === 'discover'} />
-          {/* <span style={{ fontSize: 10, fontWeight: 600, color: activeTab === 'discover' ? '#FF6B35' : '#343434', letterSpacing: 0.2 }}>
-            Discover
-          </span> */}
-        </button>
-
-        {/* Add — center button adaptado al nuevo tamaño */}
-        <div className="flex justify-center flex-1">
-          <button
+        {/* Add — center floating button por encima del óvalo deslizable */}
+        <div className="relative z-[10] flex flex-1 justify-center">
+          <motion.button
+            type="button"
+            aria-label="Add"
             onClick={() => onTabChange('add')}
+            animate={{
+              scale: activeTab === 'add' ? 0.94 : 1,
+            }}
+            whileHover={{ scale: activeTab === 'add' ? 0.95 : 1.04 }}
+            whileTap={{ scale: 0.88 }}
+            transition={iconSpring}
             style={{
-              width: 52, // Ligeramente ajustado para encajar mejor en la píldora
+              width: 52,
               height: 52,
               borderRadius: '9999px',
               background: 'linear-gradient(135deg, #FF6B35 0%, #FF9A5C 100%)',
@@ -86,32 +203,29 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
               alignItems: 'center',
               justifyContent: 'center',
               boxShadow: '0 6px 16px rgba(255, 107, 53, 0.50)',
-              transform: activeTab === 'add' ? 'scale(0.94)' : 'scale(1)',
-              transition: 'transform 0.15s ease',
+              border: 'none',
+              cursor: 'pointer',
+              position: 'relative',
+              zIndex: 10,
             }}
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
-              <line x1="12" y1="5" x2="12" y2="19"/>
-              <line x1="5" y1="12" x2="19" y2="12"/>
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="white"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
             </svg>
-          </button>
+          </motion.button>
         </div>
 
-        {/* Friends */}
-        <button onClick={() => onTabChange('friends')} className="flex flex-col items-center gap-0.5 px-3 py-1 flex-1">
-          <FriendsIcon active={activeTab === 'friends'} />
-          {/* <span style={{ fontSize: 10, fontWeight: 600, color: activeTab === 'friends' ? '#FF6B35' : '#343434', letterSpacing: 0.2 }}>
-            Friends
-          </span> */}
-        </button>
-
-        {/* Profile */}
-        <button onClick={() => onTabChange('profile')} className="flex flex-col items-center gap-0.5 px-3 py-1 flex-1">
-          <ProfileIcon active={activeTab === 'profile'} />
-          {/* <span style={{ fontSize: 10, fontWeight: 600, color: activeTab === 'profile' ? '#FF6B35' : '#343434', letterSpacing: 0.2 }}>
-            Profile
-          </span> */}
-        </button>
+        {renderTabButton(NAV_ITEMS[2])}
+        {renderTabButton(NAV_ITEMS[3])}
       </div>
     </nav>
   );

@@ -8,15 +8,25 @@ import { useLikes } from '../context/LikesContext';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 
+export type RecipeCardSize =
+  | 'large'
+  | 'medium'
+  | 'small'
+  | 'compact'
+  | 'editorial'
+  | 'featured';
+
 type RecipeCardProps = {
   recipe: Recipe;
-  size?: 'large' | 'medium' | 'small';
+  size?: RecipeCardSize;
+  badgeText?: string;
   onOpen?: (recipe: Recipe) => void;
 };
 
 export default function RecipeCard({
   recipe,
   size = 'medium',
+  badgeText,
   onOpen,
 }: RecipeCardProps) {
   const { language } = useLanguage();
@@ -41,6 +51,279 @@ export default function RecipeCard({
     await toggleLike(recipe.id);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onOpen?.(recipe);
+    }
+  };
+
+  // 1. FEATURED — Tarjeta protagonista del día (horizontal con badge editorial)
+  if (size === 'featured') {
+    return (
+      <motion.div
+        whileHover={{ y: -2 }}
+        whileTap={{ scale: 0.986 }}
+        transition={{ duration: 0.24, ease: iosEase }}
+        onClick={() => onOpen?.(recipe)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        className="flex cursor-pointer select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white p-3 shadow-[0_8px_24px_rgba(0,0,0,0.055)] transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)]"
+      >
+        <div className="relative h-[132px] w-[126px] shrink-0 overflow-hidden rounded-[20px] bg-[#F2F2F7]">
+          <img
+            src={recipe.image}
+            alt={recipe.title}
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+            className="pointer-events-none h-full w-full select-none object-cover"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+          <div className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-extrabold text-white backdrop-blur-md">
+            {recipe.duration} {minutesLabel}
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-between pl-3.5 pr-1 py-0.5">
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FF6B35]/12 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FF6B35]">
+                <span>✨</span>
+                <span>
+                  {badgeText ||
+                    (language === 'en' ? 'Chef Pick' : 'Recomendada hoy')}
+                </span>
+              </span>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.88 }}
+                onClick={handleLike}
+                aria-label="Like"
+                className={`flex cursor-pointer items-center gap-1 rounded-full border-none px-2 py-0.5 text-[11px] font-extrabold transition-colors ${
+                  liked
+                    ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
+                    : 'bg-[#F7F7FA] text-[#8E8E93] hover:bg-[#EFEFF4]'
+                }`}
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill={liked ? '#FF2D55' : 'none'}
+                  stroke={liked ? '#FF2D55' : 'currentColor'}
+                  strokeWidth="2.2"
+                >
+                  <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+                </svg>
+                <span>{likeCount}</span>
+              </motion.button>
+            </div>
+
+            <h3 className="m-0 mb-1 line-clamp-1 text-[15px] font-extrabold leading-[1.28] tracking-[-0.25px] text-[#1C1C1E]">
+              {recipe.title}
+            </h3>
+
+            {recipe.description && (
+              <p className="m-0 line-clamp-2 text-[12px] leading-[1.38] text-[#636366]">
+                {recipe.description}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              {recipe.author?.avatar && (
+                <img
+                  src={recipe.author.avatar}
+                  alt={recipe.author?.name}
+                  draggable={false}
+                  className="h-5 w-5 shrink-0 rounded-full object-cover"
+                />
+              )}
+              <span className="truncate text-[11px] font-bold text-[#8E8E93]">
+                {recipe.author?.name}
+              </span>
+            </div>
+
+            {category && (
+              <span className="shrink-0 text-[11px] font-bold text-[#8E8E93]">
+                {category.emoji} {category.name[language]}
+              </span>
+            )}
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // 2. EDITORIAL — Tarjeta vertical inmersiva (carrusel estilo Apple Editorial)
+  if (size === 'editorial') {
+    return (
+      <motion.div
+        whileHover={{ y: -3 }}
+        whileTap={{ scale: 0.982 }}
+        transition={{ duration: 0.24, ease: iosEase }}
+        onClick={() => onOpen?.(recipe)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        className="relative h-[244px] w-[196px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[26px] border border-black/[0.05] bg-[#1C1C1E] shadow-[0_8px_22px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_14px_28px_rgba(0,0,0,0.12)]"
+      >
+        <img
+          src={recipe.image}
+          alt={recipe.title}
+          draggable={false}
+          onContextMenu={(e) => e.preventDefault()}
+          className="pointer-events-none h-full w-full select-none object-cover transition-transform duration-500 ease-out hover:scale-[1.04]"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/15" />
+
+        {/* Fila superior: tiempo + botón like glass */}
+        <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-1.5">
+          <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-1 text-[10.5px] font-extrabold text-white backdrop-blur-md">
+            {recipe.duration} {minutesLabel}
+          </span>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.86 }}
+            onClick={handleLike}
+            aria-label="Like"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/35 backdrop-blur-md"
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill={liked ? '#FF2D55' : 'none'}
+              stroke={liked ? '#FF2D55' : 'white'}
+              strokeWidth="2.2"
+            >
+              <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+            </svg>
+          </motion.button>
+        </div>
+
+        {/* Pie inmersivo: categoría, título y autor */}
+        <div className="absolute inset-x-3.5 bottom-3.5">
+          {category && (
+            <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-extrabold text-white backdrop-blur-md">
+              <span>{category.emoji}</span>
+              <span>{category.name[language]}</span>
+            </span>
+          )}
+          <h3 className="m-0 mb-2 line-clamp-2 text-[14.5px] font-extrabold leading-[1.25] tracking-[-0.2px] text-white">
+            {recipe.title}
+          </h3>
+          <div className="flex items-center gap-1.5">
+            {recipe.author?.avatar && (
+              <img
+                src={recipe.author.avatar}
+                alt={recipe.author?.name}
+                draggable={false}
+                className="h-4 w-4 shrink-0 rounded-full object-cover ring-1 ring-white/40"
+              />
+            )}
+            <span className="truncate text-[11px] font-semibold text-white/85">
+              {recipe.author?.name}
+            </span>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // 3. COMPACT — Fila horizontal limpia estilo lista iOS
+  if (size === 'compact') {
+    return (
+      <motion.div
+        whileHover={{ y: -1.5 }}
+        whileTap={{ scale: 0.988 }}
+        transition={{ duration: 0.2, ease: iosEase }}
+        onClick={() => onOpen?.(recipe)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        className="flex cursor-pointer select-none items-center gap-3.5 rounded-[24px] border border-black/[0.04] bg-white p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)]"
+      >
+        <div className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[18px] bg-[#F2F2F7]">
+          <img
+            src={recipe.image}
+            alt={recipe.title}
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+            className="pointer-events-none h-full w-full select-none object-cover"
+          />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center gap-1.5">
+            {category && (
+              <span
+                style={{
+                  backgroundColor: category.bgColor,
+                  color: category.color,
+                }}
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold"
+              >
+                <span>{category.emoji}</span>
+                <span>{category.name[language]}</span>
+              </span>
+            )}
+            <span className="text-[11px] font-bold text-[#8E8E93]">
+              · {recipe.duration} {minutesLabel}
+            </span>
+          </div>
+
+          <h3 className="m-0 mb-1 truncate text-[14.5px] font-extrabold tracking-[-0.2px] text-[#1C1C1E]">
+            {recipe.title}
+          </h3>
+
+          <div className="flex items-center gap-1.5">
+            {recipe.author?.avatar && (
+              <img
+                src={recipe.author.avatar}
+                alt={recipe.author?.name}
+                draggable={false}
+                className="h-4 w-4 shrink-0 rounded-full object-cover"
+              />
+            )}
+            <span className="truncate text-[11.5px] font-semibold text-[#8E8E93]">
+              {recipe.author?.name}
+            </span>
+          </div>
+        </div>
+
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.88 }}
+          onClick={handleLike}
+          aria-label="Like"
+          className={`mr-1 flex shrink-0 cursor-pointer items-center gap-1 rounded-full border-none px-2.5 py-1.5 text-[11px] font-extrabold transition-colors ${
+            liked
+              ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
+              : 'bg-[#F7F7FA] text-[#8E8E93] hover:bg-[#EFEFF4]'
+          }`}
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill={liked ? '#FF2D55' : 'none'}
+            stroke={liked ? '#FF2D55' : 'currentColor'}
+            strokeWidth="2.2"
+          >
+            <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+          </svg>
+          <span>{likeCount}</span>
+        </motion.button>
+      </motion.div>
+    );
+  }
+
+  // 4. LARGE — Carrusel Popular
   if (size === 'large') {
     return (
       <motion.div
@@ -50,12 +333,7 @@ export default function RecipeCard({
         onClick={() => onOpen?.(recipe)}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onOpen?.(recipe);
-          }
-        }}
+        onKeyDown={handleKeyDown}
         className="w-[282px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
       >
         <div className="relative h-[182px] w-full overflow-hidden bg-[#F2F2F7]">
@@ -150,6 +428,7 @@ export default function RecipeCard({
     );
   }
 
+  // 5. SMALL — Grid compacto
   if (size === 'small') {
     return (
       <motion.div
@@ -159,12 +438,7 @@ export default function RecipeCard({
         onClick={() => onOpen?.(recipe)}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onOpen?.(recipe);
-          }
-        }}
+        onKeyDown={handleKeyDown}
         className="cursor-pointer select-none overflow-hidden rounded-[22px] border border-black/[0.04] bg-white shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_22px_rgba(0,0,0,0.07)]"
       >
         <div className="relative h-[112px] w-full overflow-hidden bg-[#F2F2F7]">
@@ -199,7 +473,7 @@ export default function RecipeCard({
     );
   }
 
-  // Medium (default) — full width card iOS 26
+  // 6. MEDIUM (default) — Full width card iOS 26
   return (
     <motion.div
       whileHover={{ y: -2 }}
@@ -208,12 +482,7 @@ export default function RecipeCard({
       onClick={() => onOpen?.(recipe)}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen?.(recipe);
-        }
-      }}
+      onKeyDown={handleKeyDown}
       className="cursor-pointer select-none overflow-hidden rounded-[28px] border border-black/[0.04] bg-white shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
     >
       <div className="relative h-[204px] w-full overflow-hidden bg-[#F2F2F7]">

@@ -7,6 +7,7 @@ import { translations } from '../utils/translations';
 import { useLikes } from '../context/LikesContext';
 import { useSaves } from '../context/SavesContext';
 import { useRecipes } from '../context/RecipesContext';
+import { useShoppingList } from '../context/ShoppingListContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import UserProfile from './UserProfile';
@@ -22,10 +23,12 @@ type Props = {
 export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Props) {
   const { user } = useAuth();
   const { deleteRecipe } = useRecipes();
+  const { addRecipeToShoppingList } = useShoppingList();
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [toast, setToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+  const [justAddedToBasket, setJustAddedToBasket] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -63,15 +66,16 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const saved = isSaved(recipe.id);
   const likes = getLikes(recipe.id);
 
+  const recipeAny = recipe as any;
   const isOwner = Boolean(user?.id && user.id === recipe.author_id);
   const currentCategory = CATEGORIES.find((c) => c.id === recipe.category);
-  const authorId = recipe.author_id || recipe.author?.id || recipe.profiles?.id;
+  const authorId = recipe.author_id || recipe.author?.id || recipeAny.profiles?.id;
 
   const rawUsername =
     recipe.author?.username ||
-    recipe.profiles?.username ||
+    recipeAny.profiles?.username ||
     recipe.author?.name ||
-    recipe.profiles?.name ||
+    recipeAny.profiles?.name ||
     '';
   const formattedUsername = rawUsername ? `@${rawUsername.replace(/^@/, '')}` : '';
 
@@ -115,7 +119,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     if (!authorId) return;
 
     if (user && authorId === user.id) {
-      // Si eres tú mismo, cerramos el modal y vamos al profiletab
       if (onNavigateToProfile) {
         onNavigateToProfile();
       } else {
@@ -123,7 +126,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       }
       onClose();
     } else {
-      // Si es otro usuario, abrimos su UserProfile
       setViewingUserId(authorId);
     }
   };
@@ -136,6 +138,20 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const handleSave = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     await toggleSaved(recipe.id);
+  };
+
+  const handleAddToBasket = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    addRecipeToShoppingList(recipe);
+    setJustAddedToBasket(true);
+    setToastMessage(
+      language === 'en'
+        ? 'Ingredients added to shopping list'
+        : 'Ingredientes agregados al canasto'
+    );
+    setToast(true);
+    window.setTimeout(() => setToast(false), 1500);
+    window.setTimeout(() => setJustAddedToBasket(false), 1600);
   };
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -314,7 +330,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               </motion.button>
             </div>
 
-            {/* Foto en edición */}
             <div className="mb-5">
               <input
                 ref={fileRef}
@@ -416,7 +431,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               </Field>
             </div>
 
-            {/* Switch estilo iOS 26 naranja */}
             <Field
               label={
                 tAdd.visibility || (language === 'en' ? 'Visibility' : 'Visibilidad')
@@ -426,7 +440,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 <div className="flex items-center gap-3">
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-full text-lg transition-colors duration-300 ${
-                      isPublic ? 'bg-[#FF6B35]/12 text-[#FF6B35]' : 'bg-[#F2F2F7] text-[#636366]'
+                      isPublic
+                        ? 'bg-[#FF6B35]/12 text-[#FF6B35]'
+                        : 'bg-[#F2F2F7] text-[#636366]'
                     }`}
                   >
                     {isPublic ? '🌍' : '🔒'}
@@ -471,7 +487,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               </div>
             </Field>
 
-            {/* Ingredientes en edición */}
             <Field label={tAdd.ingredients} required>
               <div className="flex flex-col gap-2.5">
                 {ingredients.map((ing, i) => (
@@ -510,7 +525,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               </div>
             </Field>
 
-            {/* Pasos en edición */}
             <Field label={tAdd.steps} required>
               <div className="flex flex-col gap-2.5">
                 {steps.map((step, i) => (
@@ -552,7 +566,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         ) : (
           /* ================= VISTA DETALLE IOS 26 PREMIUM ================= */
           <div className="pb-24">
-            {/* Hero inmersivo extendido para cubrir debajo del borde curvado */}
             <div className="relative h-[304px] w-full overflow-hidden bg-zinc-900">
               <img
                 src={recipe.image}
@@ -562,10 +575,8 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/75" />
 
-              {/* Grab indicator superior */}
               <div className="pointer-events-none absolute left-1/2 top-2.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/60 sm:hidden" />
 
-              {/* Controles superiores flotantes glass */}
               <div className="absolute inset-x-4 top-4 flex items-center justify-between">
                 {currentCategory ? (
                   <div
@@ -605,7 +616,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 </motion.button>
               </div>
 
-              {/* Título y @username sobre el degradado inferior */}
               <div className="absolute inset-x-5 bottom-11">
                 <h2 className="m-0 text-[24px] font-black leading-[1.15] tracking-[-0.5px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
                   {recipe.title}
@@ -617,9 +627,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     onClick={handleAuthorClick}
                     className="mt-2.5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/18 py-1 pl-1 pr-3 text-white backdrop-blur-xl transition-all hover:bg-white/28"
                   >
-                    {(recipe.author?.avatar || recipe.profiles?.avatar) && (
+                    {(recipe.author?.avatar || recipeAny.profiles?.avatar) && (
                       <img
-                        src={recipe.author?.avatar || recipe.profiles?.avatar}
+                        src={recipe.author?.avatar || recipeAny.profiles?.avatar}
                         alt={formattedUsername}
                         className="h-6 w-6 rounded-full object-cover"
                       />
@@ -632,24 +642,23 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               </div>
             </div>
 
-            {/* Cuerpo flotante con bordes redondeados superiores */}
             <div className="relative -mt-7 rounded-t-[28px] bg-[#F7F7FA] px-5 pt-5">
-              {/* Fila unificada: Likes + Guardar a la izquierda, Tiempo + Porciones a la derecha */}
+              {/* Fila unificada: Likes + Guardar + Canasto a la izquierda, Tiempo + Porciones a la derecha */}
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[22px] border border-black/[0.04] bg-white px-2.5 py-2 shadow-[0_4px_18px_rgba(0,0,0,0.04)]">
                 <div className="flex items-center gap-1.5">
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.9 }}
                     onClick={handleLike}
-                    className={`flex cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3.5 py-2 text-xs font-extrabold transition-all duration-200 ${
+                    className={`flex cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3 py-2 text-xs font-extrabold transition-all duration-200 ${
                       liked
                         ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
                         : 'bg-[#F2F2F7] text-[#636366] hover:bg-[#E5E5EA]'
                     }`}
                   >
                     <svg
-                      width="16"
-                      height="16"
+                      width="15"
+                      height="15"
                       viewBox="0 0 24 24"
                       fill={liked ? '#FF2D55' : 'none'}
                       stroke={liked ? '#FF2D55' : 'currentColor'}
@@ -672,8 +681,8 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     }`}
                   >
                     <svg
-                      width="16"
-                      height="16"
+                      width="15"
+                      height="15"
                       viewBox="0 0 24 24"
                       fill={saved ? '#FF6B35' : 'none'}
                       stroke={saved ? '#FF6B35' : 'currentColor'}
@@ -682,18 +691,74 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
                     </svg>
                   </motion.button>
+
+                  {/* Botón iOS 26 rediseñado: Agregar ingredientes al canasto */}
+                  <motion.button
+                    type="button"
+                    aria-label={
+                      language === 'en'
+                        ? 'Add ingredients to shopping basket'
+                        : 'Agregar ingredientes al canasto'
+                    }
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.94 }}
+                    onClick={handleAddToBasket}
+                    className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3 text-xs font-extrabold transition-all duration-200 ${
+                      justAddedToBasket
+                        ? 'bg-gradient-to-r from-[#FF6B35] to-[#FF9A5C] text-white shadow-[0_4px_12px_rgba(255,107,53,0.35)]'
+                        : 'bg-[#FF6B35]/12 text-[#FF6B35] hover:bg-[#FF6B35]/20'
+                    }`}
+                  >
+                    {justAddedToBasket ? (
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    ) : (
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="9" cy="21" r="1" />
+                        <circle cx="20" cy="21" r="1" />
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                      </svg>
+                    )}
+                    <span>
+                      {justAddedToBasket
+                        ? language === 'en'
+                          ? 'Added'
+                          : 'Listo'
+                        : language === 'en'
+                        ? 'Basket'
+                        : 'Canasto'}
+                    </span>
+                  </motion.button>
                 </div>
 
-                {/* Tiempo y porciones en la misma fila */}
                 <div className="flex items-center gap-1.5">
-                  <div className="flex items-center gap-1 rounded-[16px] bg-[#F7F7FA] px-3 py-2 text-xs font-extrabold text-[#1C1C1E]">
+                  <div className="flex items-center gap-1 rounded-[16px] bg-[#F7F7FA] px-2.5 py-2 text-xs font-extrabold text-[#1C1C1E]">
                     <span>⏱</span>
                     <span>
                       {recipe.duration ?? 0} {minutesLabel}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1 rounded-[16px] bg-[#F7F7FA] px-3 py-2 text-xs font-extrabold text-[#1C1C1E]">
+                  <div className="flex items-center gap-1 rounded-[16px] bg-[#F7F7FA] px-2.5 py-2 text-xs font-extrabold text-[#1C1C1E]">
                     <span>🍽</span>
                     <span>
                       {recipe.servings ?? 0} {servingsLabel}
@@ -702,7 +767,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 </div>
               </div>
 
-              {/* Descripción */}
               {recipe.description && (
                 <div className="mb-5 rounded-[20px] border border-black/[0.04] bg-white px-4 py-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]">
                   <p className="m-0 text-sm leading-[1.58] text-[#3A3A3C]">
@@ -711,7 +775,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 </div>
               )}
 
-              {/* Segmented Control iOS 26 con thumb animado */}
               <div className="relative mb-4 grid grid-cols-2 rounded-full bg-[#E5E5EA]/85 p-1">
                 {(['ingredients', 'steps'] as const).map((tab) => {
                   const isSelected = activeTab === tab;
@@ -737,7 +800,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 })}
               </div>
 
-              {/* Contenido de Ingredientes o Pasos */}
               <AnimatePresence mode="wait">
                 {activeTab === 'ingredients' ? (
                   <motion.div
@@ -746,7 +808,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.22, ease: iosEase }}
-                    className="flex flex-col gap-2 mb-6"
+                    className="mb-6 flex flex-col gap-2"
                   >
                     {recipe.ingredients?.map((ingredient, i) => (
                       <div
@@ -769,7 +831,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.22, ease: iosEase }}
-                    className="flex flex-col gap-2.5 mb-6"
+                    className="mb-6 flex flex-col gap-2.5"
                   >
                     {recipe.steps?.map((step, i) => (
                       <div
@@ -788,7 +850,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 )}
               </AnimatePresence>
 
-              {/* Acciones de dueño si aplica */}
               {isOwner && (
                 <div className="mb-4 flex items-center gap-2">
                   <motion.button
@@ -835,12 +896,10 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   </motion.button>
                 </div>
               )}
-
             </div>
           </div>
         )}
 
-        {/* Alert Dialog estilo iOS para confirmar eliminación */}
         <AnimatePresence>
           {showDeleteModal && (
             <motion.div

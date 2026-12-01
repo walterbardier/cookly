@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 import { LanguageProvider } from "./context/LanguageContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { LikesProvider } from "./context/LikesContext";
 import { SavesProvider } from "./context/SavesContext";
 import { RecipesProvider } from "./context/RecipesContext";
+import { ShoppingListProvider } from "./context/ShoppingListContext";
 
 import Navbar from "./components/Navbar";
 import HomeTab from "./components/HomeTab";
@@ -13,6 +14,7 @@ import AddRecipeTab from "./components/AddRecipeTab";
 import FriendsTab from "./components/FriendsTab";
 import ProfileTab from "./components/ProfileTab";
 import LoginPage from "./components/LoginPage";
+import FloatingShoppingBasket from "./components/FloatingShoppingBasket";
 import { supabase } from "./lib/supabase";
 
 type Tab = "home" | "discover" | "add" | "friends" | "profile";
@@ -22,6 +24,15 @@ const VALID_TABS: Tab[] = ["home", "discover", "add", "friends", "profile"];
 function AppContent() {
   const { user, loading } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>("home");
+  const [homeRefreshKey, setHomeRefreshKey] = useState(0);
+
+  const scrollPositions = useRef<Record<Tab, number>>({
+    home: 0,
+    discover: 0,
+    add: 0,
+    friends: 0,
+    profile: 0,
+  });
 
   // 1. Detectar si la URL actual contiene el parámetro de recuperación de Supabase
   const [isRecovery, setIsRecovery] = useState(
@@ -32,6 +43,31 @@ function AppContent() {
   const [newPassword, setNewPassword] = useState("");
   const [updating, setUpdating] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const restoreScrollForTab = (tab: Tab) => {
+    requestAnimationFrame(() => {
+      window.scrollTo({
+        top: scrollPositions.current[tab] || 0,
+        behavior: "instant" as ScrollBehavior,
+      });
+    });
+  };
+
+  const handleTabChange = (nextTab: Tab) => {
+    if (nextTab === activeTab) {
+      if (nextTab === "home") {
+        scrollPositions.current.home = 0;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        setHomeRefreshKey((prev) => prev + 1);
+        window.dispatchEvent(new CustomEvent("cookly:refresh-home"));
+      }
+      return;
+    }
+
+    scrollPositions.current[activeTab] = window.scrollY;
+    setActiveTab(nextTab);
+    restoreScrollForTab(nextTab);
+  };
 
   // Escuchar si el evento de recuperación ocurre mientras la app está abierta
   useEffect(() => {
@@ -51,14 +87,14 @@ function AppContent() {
   // Escuchar eventos personalizados para cambiar de pestaña
   useEffect(() => {
     const handleNavigateProfile = () => {
-      setActiveTab("profile");
+      handleTabChange("profile");
     };
 
     const handleNavigateTab = (event: Event) => {
       const customEvent = event as CustomEvent<{ tab?: string }>;
       const targetTab = customEvent.detail?.tab as Tab | undefined;
       if (targetTab && VALID_TABS.includes(targetTab)) {
-        setActiveTab(targetTab);
+        handleTabChange(targetTab);
       }
     };
 
@@ -69,16 +105,18 @@ function AppContent() {
       window.removeEventListener("navigate-to-profile", handleNavigateProfile);
       window.removeEventListener("cookly:navigate-tab", handleNavigateTab);
     };
-  }, []);
+  }, [activeTab]);
 
   const handleNavigateTabProp = (tab: string) => {
     if (VALID_TABS.includes(tab as Tab)) {
-      setActiveTab(tab as Tab);
+      handleTabChange(tab as Tab);
     }
   };
 
   const handleAddSuccess = () => {
+    scrollPositions.current.profile = 0;
     setActiveTab("profile");
+    restoreScrollForTab("profile");
   };
 
   // Función para guardar la nueva contraseña en Supabase
@@ -163,7 +201,10 @@ function AppContent() {
   return (
     <div className="relative mx-auto min-h-screen max-w-[480px] select-none bg-[#F2F2F7]">
       <div className={activeTab === "home" ? "block" : "hidden"}>
-        <HomeTab onNavigateTab={handleNavigateTabProp} />
+        <HomeTab
+          key={homeRefreshKey}
+          onNavigateTab={handleNavigateTabProp}
+        />
       </div>
 
       <div className={activeTab === "discover" ? "block" : "hidden"}>
@@ -182,7 +223,8 @@ function AppContent() {
         <ProfileTab />
       </div>
 
-      <Navbar activeTab={activeTab} onTabChange={setActiveTab} />
+      <FloatingShoppingBasket />
+      <Navbar activeTab={activeTab} onTabChange={handleTabChange} />
     </div>
   );
 }
@@ -194,7 +236,9 @@ export default function App() {
         <RecipesProvider>
           <LikesProvider>
             <SavesProvider>
-              <AppContent />
+              <ShoppingListProvider>
+                <AppContent />
+              </ShoppingListProvider>
             </SavesProvider>
           </LikesProvider>
         </RecipesProvider>
