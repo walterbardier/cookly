@@ -17,6 +17,65 @@ export type PatchNoteArticle = {
 
 export const PATCH_NOTES: PatchNoteArticle[] = [
   {
+    id: "patch-0-5-2",
+    version: "0.5.2",
+    title: {
+      es: "Enlaces Directos, Compartir Recetas y Perfiles, y Nuevo Estilo en Comentarios",
+      en: "Direct Links, Recipe & Profile Sharing, and Refreshed Comments UI",
+    },
+    date: "2026-12-02",
+    summary: {
+      es: "Sumamos URLs en vivo en el navegador para recetas y perfiles, compartir adaptado a iOS y PC, y un rediseño de comentarios con píldora de receta y animaciones más fluidas.",
+      en: "We added live browser URLs for recipes and profiles, iOS- and desktop-aware sharing, and a refreshed comments experience with a recipe pill and smoother animations.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Enlaces Directos y Compartir Recetas y Perfiles",
+          en: "Direct Links & Sharing Recipes and Profiles",
+        },
+        paragraphs: [
+          {
+            es: "Ahora abrir una receta o visitar un perfil actualiza la dirección del navegador en tiempo real a /recipes/<id> o /profile/<username>, permitiendo entrar directo desde enlaces compartidos y navegar con el historial sin perder el hilo.",
+            en: "Opening a recipe or viewing a profile now updates the browser URL live to /recipes/<id> or /profile/<username>, letting you jump straight in from shared links and navigate browser history smoothly.",
+          },
+          {
+            es: "Agregamos la opción de compartir tanto en recetas como en perfiles: en iOS abre el menú nativo de compartir y en PC copia el enlace listo para enviar.",
+            en: "We added sharing on both recipes and profiles: on iOS it opens the native share sheet, while on desktop it copies the link straight to your clipboard.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Comentarios con Píldora de Receta y Nueva UI",
+          en: "Comments Recipe Pill & Refreshed UI",
+        },
+        paragraphs: [
+          {
+            es: "Renovamos la interfaz de comentarios incorporando una píldora de receta más clara y compacta para ubicar en todo momento de qué plato se está conversando.",
+            en: "We refreshed the comments interface with a cleaner, more compact recipe pill so you always see which dish the thread belongs to.",
+          },
+          {
+            es: "La nueva distribución visual hace que leer respuestas y participar en la conversación sea más cómodo y ordenado.",
+            en: "The updated layout makes reading replies and joining the conversation cleaner and easier to follow.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Mayor Fluidez y Animaciones",
+          en: "Smoother Motion & Animations",
+        },
+        paragraphs: [
+          {
+            es: "Ajustamos las transiciones y animaciones en modales y vistas para que abrir, cerrar y desplazarte por la app se sienta más ágil y natural.",
+            en: "We tuned transitions and animations across modals and views so opening, closing, and scrolling feels more responsive and natural.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "patch-0-5-1",
     version: "0.5.1",
     title: {
@@ -82,7 +141,7 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
       es: "Eventos, Misiones, Marcos Coleccionables y Mejoras de UI",
       en: "Events, Missions, Collectible Frames & UI Polish",
     },
-    date: "2026-12-02",
+    date: "2026-12-01",
     summary: {
       es: "Sumamos eventos y misiones por metas, marcos desbloqueables en el perfil, novedades más claras y ajustes de interfaz para que cada interacción se sienta más fluida.",
       en: "We added goal-based events and missions, unlockable profile frames, clearer patch notes, and UI refinements for a smoother everyday experience.",
@@ -157,7 +216,7 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
       es: "Modo Oscuro, Temas Cítricos y Lista de Compras",
       en: "Dark Mode, Citrus Themes & Shopping Basket",
     },
-    date: "2026-12-02",
+    date: "2026-11-30",
     summary: {
       es: "Cuidá tu vista con el nuevo modo oscuro, personalizá la app con temas cítricos y organizá tus ingredientes con la nueva lista de compras inteligente.",
       en: "Ease eye strain with dark mode, customize the app with citrus themes, and organize ingredients with the smart shopping basket.",

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -27,6 +27,9 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [openCommentsRecipe, setOpenCommentsRecipe] = useState<any | null>(null);
 
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const touchStartYRef = useRef<number | null>(null);
+
   // Bloquear scroll del Home atrás mientras está abierto el modal
   useEffect(() => {
     const scrollY = window.scrollY;
@@ -51,6 +54,32 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
       window.scrollTo(0, scrollY);
     };
   }, []);
+
+  // Evitar que al deslizar hacia abajo estando ya arriba del todo se tire el sheet o se pase del límite
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length > 0) {
+      touchStartYRef.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const el = sheetRef.current;
+    if (!el || touchStartYRef.current === null || e.touches.length === 0) return;
+
+    const currentY = e.touches[0].clientY;
+    const deltaY = currentY - touchStartYRef.current;
+
+    if (el.scrollTop <= 0 && deltaY > 0) {
+      el.scrollTop = 0;
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchStartYRef.current = null;
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -111,10 +140,14 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25, ease: iosEase }}
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 backdrop-blur-md sm:items-center sm:p-4"
     >
       <motion.div
+        ref={sheetRef}
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         initial={{ y: '100%', scale: 0.98 }}
         animate={{ y: 0, scale: 1 }}
         exit={{ y: '100%', scale: 0.98 }}
@@ -123,7 +156,7 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="max-h-[86vh] w-full max-w-[460px] touch-pan-y select-none overflow-y-auto overscroll-contain rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
+        className="max-h-[86vh] w-full max-w-[460px] touch-pan-y select-none overflow-y-auto overscroll-none rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px] [-webkit-overflow-scrolling:auto]"
       >
         {/* Header Glassmorphism Sticky iOS 26 */}
         <div
@@ -146,17 +179,28 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
             <motion.button
               type="button"
               aria-label="Close"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.92 }}
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.9 }}
               onClick={onClose}
               style={{
                 backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-secondary)',
+                color: 'var(--text-primary)',
                 borderColor: 'var(--border-subtle)',
               }}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs font-extrabold shadow-2xs transition-colors duration-200"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-md backdrop-blur-xl transition-opacity duration-200 hover:opacity-90"
             >
-              ✕
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
             </motion.button>
           </div>
         </div>
