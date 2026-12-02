@@ -1,5 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import {
+  motion,
+  AnimatePresence,
+  useScroll,
+  useTransform,
+  useSpring,
+  useMotionTemplate,
+} from 'framer-motion';
 import type { Recipe } from '../data/mockData';
 import { CATEGORIES } from '../data/mockData';
 import { useLanguage } from '../context/LanguageContext';
@@ -85,6 +92,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const [photo, setPhoto] = useState<string | null>(recipe.image || null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const { language } = useLanguage();
   const t = translations[language].recipeModal;
@@ -94,6 +102,29 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
   const { isLiked, getLikes, toggleLike } = useLikes();
   const { isSaved, toggleSaved } = useSaves();
+
+  const { scrollY } = useScroll({
+    container: scrollContainerRef,
+  });
+
+  // Scroll suavizado estilo Apple para transiciones fluidas
+  const smoothScrollY = useSpring(scrollY, {
+    stiffness: 260,
+    damping: 34,
+    mass: 0.65,
+  });
+
+  // Blur progresivo en la imagen al scrollear + zoom sutil
+  const heroBlurPx = useTransform(smoothScrollY, [0, 190], [0, 16]);
+  const heroFilter = useMotionTemplate`blur(${heroBlurPx}px)`;
+  const heroImageScale = useTransform(smoothScrollY, [-80, 0, 190], [1.08, 1, 1.05]);
+  const heroOverlayOpacity = useTransform(smoothScrollY, [0, 190], [0.55, 0.72]);
+
+  // Fade-out suave de título, usuario y categoría mientras scrolleás
+  const heroInfoOpacity = useTransform(smoothScrollY, [0, 130], [1, 0]);
+  const heroInfoY = useTransform(smoothScrollY, [0, 130], [0, -16]);
+  const categoryBadgeOpacity = useTransform(smoothScrollY, [0, 95], [1, 0]);
+  const categoryBadgeY = useTransform(smoothScrollY, [0, 95], [0, -10]);
 
   const liked = isLiked(recipe.id);
   const saved = isSaved(recipe.id);
@@ -145,13 +176,13 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     const prevBodyPosition = body.style.position;
     const prevBodyWidth = body.style.width;
     const prevBodyTop = body.style.top;
-    const scrollY = window.scrollY;
+    const scrollYPos = window.scrollY;
 
     html.style.overflow = 'hidden';
     body.style.overflow = 'hidden';
     body.style.position = 'fixed';
     body.style.width = '100%';
-    body.style.top = `-${scrollY}px`;
+    body.style.top = `-${scrollYPos}px`;
 
     return () => {
       html.style.overflow = prevHtmlOverflow;
@@ -159,7 +190,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       body.style.position = prevBodyPosition;
       body.style.width = prevBodyWidth;
       body.style.top = prevBodyTop;
-      window.scrollTo(0, scrollY);
+      window.scrollTo(0, scrollYPos);
     };
   }, []);
 
@@ -302,16 +333,17 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.28, ease: iosEase }}
+      transition={{ duration: 0.34, ease: iosEase }}
       onClick={onClose}
       className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 pt-11 backdrop-blur-md sm:items-center sm:p-4"
     >
       <motion.div
+        ref={scrollContainerRef}
         onClick={(e) => e.stopPropagation()}
-        initial={{ y: '100%', scale: 0.98 }}
+        initial={{ y: '100%', scale: 0.985 }}
         animate={{ y: 0, scale: 1 }}
-        exit={{ y: '100%', scale: 0.98 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 32, mass: 0.9 }}
+        exit={{ y: '100%', scale: 0.985 }}
+        transition={{ type: 'spring', stiffness: 290, damping: 32, mass: 0.85 }}
         style={{
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
@@ -731,21 +763,32 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         ) : (
           /* ================= VISTA DETALLE IOS 26 PREMIUM ================= */
           <div className="pb-24">
-            <div className="relative h-[304px] w-full overflow-hidden bg-zinc-900">
-              <img
+            {/* Imagen fija arriba al scrollear + difuminado progresivo + fade out de info */}
+            <div className="sticky top-0 z-0 h-[304px] w-full overflow-hidden bg-zinc-900">
+              <motion.img
                 src={recipe.image}
                 alt={recipe.title}
                 draggable={false}
+                style={{
+                  scale: heroImageScale,
+                  filter: heroFilter,
+                  willChange: 'transform, filter',
+                }}
                 className="h-full w-full object-cover"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75" />
+              <motion.div
+                style={{ opacity: heroOverlayOpacity }}
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/80"
+              />
 
               <div className="pointer-events-none absolute left-1/2 top-2.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/60 sm:hidden" />
 
               <div className="absolute inset-x-4 top-4 z-20 flex items-center justify-between">
                 {currentCategory && categoryBadgeStyle ? (
-                  <div
+                  <motion.div
                     style={{
+                      opacity: categoryBadgeOpacity,
+                      y: categoryBadgeY,
                       backgroundColor: categoryBadgeStyle.backgroundColor,
                       color: categoryBadgeStyle.color,
                       borderColor: categoryBadgeStyle.borderColor,
@@ -754,7 +797,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   >
                     <span>{currentCategory.emoji}</span>
                     <span>{currentCategory.name[language]}</span>
-                  </div>
+                  </motion.div>
                 ) : (
                   <span />
                 )}
@@ -782,7 +825,14 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 </motion.button>
               </div>
 
-              <div className="absolute inset-x-5 bottom-11">
+              <motion.div
+                style={{
+                  opacity: heroInfoOpacity,
+                  y: heroInfoY,
+                  willChange: 'transform, opacity',
+                }}
+                className="pointer-events-none absolute inset-x-5 bottom-11"
+              >
                 <h2 className="m-0 text-[24px] font-black leading-[1.15] tracking-[-0.5px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
                   {recipe.title}
                 </h2>
@@ -791,7 +841,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   <button
                     type="button"
                     onClick={handleAuthorClick}
-                    className="mt-2.5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/18 py-1 pl-1 pr-3 text-white backdrop-blur-xl transition-all hover:bg-white/28"
+                    className="pointer-events-auto mt-2.5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/18 py-1 pl-1 pr-3 text-white backdrop-blur-xl transition-all hover:bg-white/28"
                   >
                     {(recipe.author?.avatar || recipeAny.profiles?.avatar) && (
                       <img
@@ -805,12 +855,13 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     </span>
                   </button>
                 )}
-              </div>
+              </motion.div>
             </div>
 
+            {/* Div que se mueve por encima de la imagen fija con toda la info */}
             <div
               style={{ backgroundColor: 'var(--bg-subtle)' }}
-              className="relative -mt-7 rounded-t-[28px] px-5 pt-5"
+              className="relative z-10 -mt-7 rounded-t-[28px] px-5 pt-5"
             >
               <div className="mb-4 flex flex-col gap-2.5">
                 <div
