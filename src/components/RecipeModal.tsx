@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { Recipe } from '../data/mockData';
 import { CATEGORIES } from '../data/mockData';
@@ -135,22 +135,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
   const minutesLabel =
     (t as any).minutesShort || (language === 'en' ? 'min' : 'min');
-
-  useEffect(() => {
-    const html = document.documentElement;
-    const body = document.body;
-
-    const prevHtmlOverflow = html.style.overflow;
-    const prevBodyOverflow = body.style.overflow;
-
-    html.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
-
-    return () => {
-      html.style.overflow = prevHtmlOverflow;
-      body.style.overflow = prevBodyOverflow;
-    };
-  }, []);
 
   const handleAuthorClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -293,19 +277,19 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       exit={{ opacity: 0 }}
       transition={{ duration: 0.24, ease: iosEase }}
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/50 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
     >
       <motion.div
         onClick={(e) => e.stopPropagation()}
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        exit={{ y: '100%' }}
-        transition={{ type: 'spring', stiffness: 340, damping: 34, mass: 0.9 }}
+        initial={{ y: '100%', scale: 0.98 }}
+        animate={{ y: 0, scale: 1 }}
+        exit={{ y: '100%', scale: 0.98 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 32 }}
         style={{
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="relative max-h-[calc(100dvh-56px)] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.28)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
+        className="relative max-h-[85dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:max-h-[88vh] sm:rounded-[34px]"
       >
         {/* Toast iOS 26 */}
         <AnimatePresence>
