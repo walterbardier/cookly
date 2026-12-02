@@ -142,24 +142,13 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
     const prevHtmlOverflow = html.style.overflow;
     const prevBodyOverflow = body.style.overflow;
-    const prevBodyPosition = body.style.position;
-    const prevBodyWidth = body.style.width;
-    const prevBodyTop = body.style.top;
-    const scrollY = window.scrollY;
 
     html.style.overflow = 'hidden';
     body.style.overflow = 'hidden';
-    body.style.position = 'fixed';
-    body.style.width = '100%';
-    body.style.top = `-${scrollY}px`;
 
     return () => {
       html.style.overflow = prevHtmlOverflow;
       body.style.overflow = prevBodyOverflow;
-      body.style.position = prevBodyPosition;
-      body.style.width = prevBodyWidth;
-      body.style.top = prevBodyTop;
-      window.scrollTo(0, scrollY);
     };
   }, []);
 
@@ -304,7 +293,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       exit={{ opacity: 0 }}
       transition={{ duration: 0.28, ease: iosEase }}
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 pt-11 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 backdrop-blur-md sm:items-center sm:p-4"
     >
       <motion.div
         onClick={(e) => e.stopPropagation()}
@@ -316,7 +305,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
+        className="relative max-h-[92dvh] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
       >
         {/* Toast iOS 26 */}
         <AnimatePresence>
@@ -331,7 +320,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 color: 'var(--text-primary)',
                 borderColor: 'var(--border-subtle)',
               }}
-              className="fixed left-1/2 top-12 z-[99999] -translate-x-1/2 rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
+              className="fixed left-1/2 top-7 z-[99999] -translate-x-1/2 rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
             >
               ✨ {toastMessage}
             </motion.div>
@@ -742,7 +731,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
               <div className="pointer-events-none absolute left-1/2 top-2.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/60 sm:hidden" />
 
-              <div className="absolute inset-x-4 top-4 z-20 flex items-center justify-between">
+              <div className="absolute inset-x-4 top-5 z-20 flex items-center justify-between">
                 {currentCategory && categoryBadgeStyle ? (
                   <div
                     style={{
