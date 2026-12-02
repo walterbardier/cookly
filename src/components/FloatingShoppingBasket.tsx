@@ -124,6 +124,13 @@ export default function FloatingShoppingBasket() {
   const recipeGroups = Object.values(groupedByRecipe);
   const hasChecked = items.some((i) => i.checked);
 
+  const topFadeColor =
+    mode === "dark" ? "rgba(14, 14, 17, 1)" : "rgba(242, 242, 247, 1)";
+  const midFadeColor =
+    mode === "dark" ? "rgba(14, 14, 17, 0.72)" : "rgba(242, 242, 247, 0.72)";
+  const bottomFadeColor =
+    mode === "dark" ? "rgba(14, 14, 17, 0)" : "rgba(242, 242, 247, 0)";
+
   return (
     <>
       {!isShoppingOpen && (
@@ -309,15 +316,39 @@ export default function FloatingShoppingBasket() {
                     : "rgba(255, 255, 255, 0.9)",
                 borderColor: "var(--border-subtle)",
               }}
-              className="flex items-center justify-between border-b px-5 pb-4 pt-[calc(env(safe-area-inset-top,14px)+14px)] backdrop-blur-xl"
+              className="z-20 flex items-center justify-between border-b px-5 pb-4 pt-[calc(env(safe-area-inset-top,14px)+14px)] backdrop-blur-xl"
             >
               <div>
-                <h1 className="m-0 text-[24px] font-black tracking-[-0.5px]">
-                  {language === "en" ? "Shopping List" : "Lista de compras"}
-                </h1>
+                <div className="flex items-center gap-2.5">
+                  <span
+                    style={{
+                      backgroundColor: "var(--accent-soft)",
+                      color: "var(--accent-text)",
+                    }}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                  >
+                    <svg
+                      width="17"
+                      height="17"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="9" cy="21" r="1" />
+                      <circle cx="20" cy="21" r="1" />
+                      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                    </svg>
+                  </span>
+                  <h1 className="m-0 text-[24px] font-black tracking-[-0.5px]">
+                    {language === "en" ? "Shopping List" : "Lista de compras"}
+                  </h1>
+                </div>
                 <p
                   style={{ color: "var(--text-muted)" }}
-                  className="m-0 mt-0.5 text-xs font-semibold"
+                  className="m-0 mt-1 text-xs font-semibold"
                 >
                   {uncheckedCount > 0
                     ? language === "en"
@@ -347,171 +378,184 @@ export default function FloatingShoppingBasket() {
               </button>
             </header>
 
-            {items.length > 0 && (
-              <div className="flex items-center justify-between gap-2 px-5 pt-3.5">
-                <button
-                  type="button"
-                  disabled={!hasChecked}
-                  onClick={clearCheckedItems}
-                  style={
-                    hasChecked
-                      ? {
-                          backgroundColor: "var(--bg-surface)",
-                          color: "var(--text-primary)",
-                        }
-                      : {
-                          backgroundColor: "var(--bg-subtle)",
-                          color: "var(--text-muted)",
-                        }
-                  }
-                  className={`cursor-pointer rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold transition-opacity ${
-                    hasChecked ? "shadow-2xs" : "cursor-default opacity-70"
-                  }`}
-                >
-                  {language === "en" ? "Clear checked" : "Quitar marcados"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={clearAllItems}
-                  className="cursor-pointer rounded-full border-none bg-[#FF3B30]/12 px-3.5 py-1.5 text-xs font-extrabold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/20"
-                >
-                  {language === "en" ? "Clear all" : "Vaciar lista"}
-                </button>
-              </div>
-            )}
-
-            <div className="flex-1 overflow-y-auto px-5 pb-10 pt-4">
-              {items.length === 0 ? (
+            <div className="relative flex-1 overflow-y-auto">
+              {items.length > 0 && (
                 <div
                   style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
+                    background: `linear-gradient(to bottom, ${topFadeColor} 0%, ${midFadeColor} 58%, ${bottomFadeColor} 100%)`,
+                    WebkitMaskImage:
+                      "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%)",
+                    maskImage:
+                      "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 65%, rgba(0,0,0,0) 100%)",
                   }}
-                  className="mt-10 flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_6px_22px_rgba(0,0,0,0.04)]"
+                  className="sticky top-0 z-10 flex items-center justify-between gap-2 px-5 pb-5 pt-3.5 backdrop-blur-2xl backdrop-saturate-150"
                 >
-                  <span className="mb-3 text-4xl">🛒</span>
-                  <h2 className="m-0 mb-1.5 text-[18px] font-extrabold">
-                    {language === "en"
-                      ? "Your basket is empty"
-                      : "Tu canasto está vacío"}
-                  </h2>
-                  <p
-                    style={{ color: "var(--text-muted)" }}
-                    className="m-0 max-w-[260px] text-[13px] font-medium leading-[1.45]"
+                  <button
+                    type="button"
+                    disabled={!hasChecked}
+                    onClick={clearCheckedItems}
+                    style={
+                      hasChecked
+                        ? {
+                            backgroundColor: "var(--bg-surface)",
+                            color: "var(--text-primary)",
+                            borderColor: "var(--border-subtle)",
+                          }
+                        : {
+                            backgroundColor: "var(--bg-surface)",
+                            color: "var(--text-muted)",
+                            borderColor: "var(--border-subtle)",
+                          }
+                    }
+                    className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-extrabold shadow-xs backdrop-blur-xl transition-opacity ${
+                      hasChecked ? "opacity-100" : "cursor-default opacity-60"
+                    }`}
                   >
-                    {language === "en"
-                      ? "Tap the add to basket button inside any recipe to automatically build your grocery list."
-                      : "Tocá el botón de canasto dentro de cualquier receta para armar tu lista de compras al instante."}
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-4">
-                  {recipeGroups.map((group) => (
-                    <section
-                      key={group.recipeId}
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        borderColor: "var(--border-subtle)",
-                      }}
-                      className="overflow-hidden rounded-[26px] border shadow-[0_6px_20px_rgba(0,0,0,0.04)]"
-                    >
-                      <div
-                        style={{
-                          backgroundColor: "var(--bg-subtle)",
-                          borderColor: "var(--border-subtle)",
-                        }}
-                        className="flex items-center gap-3 border-b px-4 py-3"
-                      >
-                        {group.recipeImage && (
-                          <img
-                            src={group.recipeImage}
-                            alt={group.recipeTitle}
-                            className="h-9 w-9 shrink-0 rounded-xl object-cover"
-                          />
-                        )}
-                        <h3 className="m-0 flex-1 truncate text-[14px] font-extrabold">
-                          {group.recipeTitle}
-                        </h3>
-                      </div>
+                    {language === "en" ? "Clear checked" : "Quitar marcados"}
+                  </button>
 
-                      <div
-                        style={{ borderColor: "var(--border-subtle)" }}
-                        className="divide-y divide-[var(--border-subtle)]"
-                      >
-                        {group.entries.map((entry) => (
-                          <div
-                            key={entry.id}
-                            onClick={() => toggleItem(entry.id)}
-                            className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors"
-                          >
-                            <div className="flex min-w-0 flex-1 items-center gap-3">
-                              <span
-                                style={
-                                  entry.checked
-                                    ? {
-                                        borderColor: "var(--accent-primary)",
-                                        backgroundColor: "var(--accent-primary)",
-                                        color: "var(--accent-on-primary)",
-                                      }
-                                    : {
-                                        borderColor: "var(--text-muted)",
-                                        backgroundColor: "transparent",
-                                        color: "transparent",
-                                      }
-                                }
-                                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-black transition-colors"
-                              >
-                                ✓
-                              </span>
-
-                              <div className="min-w-0 flex-1">
-                                <p
-                                  style={{
-                                    color: entry.checked
-                                      ? "var(--text-muted)"
-                                      : "var(--text-primary)",
-                                  }}
-                                  className={`m-0 truncate text-[14px] font-bold ${
-                                    entry.checked ? "line-through" : ""
-                                  }`}
-                                >
-                                  {entry.name}
-                                </p>
-                                {(entry.amount || entry.unit) && (
-                                  <p
-                                    style={{ color: "var(--text-muted)" }}
-                                    className="m-0 text-[11.5px] font-semibold"
-                                  >
-                                    {[entry.amount, entry.unit]
-                                      .filter(Boolean)
-                                      .join(" ")}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                removeItem(entry.id);
-                              }}
-                              aria-label={
-                                language === "en" ? "Remove item" : "Eliminar"
-                              }
-                              style={{ color: "var(--text-muted)" }}
-                              className="cursor-pointer border-none bg-transparent px-1.5 py-1 text-xs font-bold transition-colors hover:text-[#FF3B30]"
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={clearAllItems}
+                    className="cursor-pointer rounded-full border border-[#FF3B30]/20 bg-[#FF3B30]/14 px-3.5 py-1.5 text-xs font-extrabold text-[#FF3B30] shadow-xs backdrop-blur-xl transition-colors hover:bg-[#FF3B30]/22"
+                  >
+                    {language === "en" ? "Clear all" : "Vaciar lista"}
+                  </button>
                 </div>
               )}
+
+              <div className="px-5 pb-10 pt-1">
+                {items.length === 0 ? (
+                  <div
+                    style={{
+                      backgroundColor: "var(--bg-surface)",
+                      borderColor: "var(--border-subtle)",
+                    }}
+                    className="mt-10 flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_6px_22px_rgba(0,0,0,0.04)]"
+                  >
+                    <span className="mb-3 text-4xl">🛒</span>
+                    <h2 className="m-0 mb-1.5 text-[18px] font-extrabold">
+                      {language === "en"
+                        ? "Your basket is empty"
+                        : "Tu canasto está vacío"}
+                    </h2>
+                    <p
+                      style={{ color: "var(--text-muted)" }}
+                      className="m-0 max-w-[260px] text-[13px] font-medium leading-[1.45]"
+                    >
+                      {language === "en"
+                        ? "Tap the add to basket button inside any recipe to automatically build your grocery list."
+                        : "Tocá el botón de canasto dentro de cualquier receta para armar tu lista de compras al instante."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {recipeGroups.map((group) => (
+                      <section
+                        key={group.recipeId}
+                        style={{
+                          backgroundColor: "var(--bg-surface)",
+                          borderColor: "var(--border-subtle)",
+                        }}
+                        className="overflow-hidden rounded-[26px] border shadow-[0_6px_20px_rgba(0,0,0,0.04)]"
+                      >
+                        <div
+                          style={{
+                            backgroundColor: "var(--bg-subtle)",
+                            borderColor: "var(--border-subtle)",
+                          }}
+                          className="flex items-center gap-3 border-b px-4 py-3"
+                        >
+                          {group.recipeImage && (
+                            <img
+                              src={group.recipeImage}
+                              alt={group.recipeTitle}
+                              className="h-9 w-9 shrink-0 rounded-xl object-cover"
+                            />
+                          )}
+                          <h3 className="m-0 flex-1 truncate text-[14px] font-extrabold">
+                            {group.recipeTitle}
+                          </h3>
+                        </div>
+
+                        <div
+                          style={{ borderColor: "var(--border-subtle)" }}
+                          className="divide-y divide-[var(--border-subtle)]"
+                        >
+                          {group.entries.map((entry) => (
+                            <div
+                              key={entry.id}
+                              onClick={() => toggleItem(entry.id)}
+                              className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors"
+                            >
+                              <div className="flex min-w-0 flex-1 items-center gap-3">
+                                <span
+                                  style={
+                                    entry.checked
+                                      ? {
+                                          borderColor: "var(--accent-primary)",
+                                          backgroundColor: "var(--accent-primary)",
+                                          color: "var(--accent-on-primary)",
+                                        }
+                                      : {
+                                          borderColor: "var(--text-muted)",
+                                          backgroundColor: "transparent",
+                                          color: "transparent",
+                                        }
+                                  }
+                                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-black transition-colors"
+                                >
+                                  ✓
+                                </span>
+
+                                <div className="min-w-0 flex-1">
+                                  <p
+                                    style={{
+                                      color: entry.checked
+                                        ? "var(--text-muted)"
+                                        : "var(--text-primary)",
+                                    }}
+                                    className={`m-0 truncate text-[14px] font-bold ${
+                                      entry.checked ? "line-through" : ""
+                                    }`}
+                                  >
+                                    {entry.name}
+                                  </p>
+                                  {(entry.amount || entry.unit) && (
+                                    <p
+                                      style={{ color: "var(--text-muted)" }}
+                                      className="m-0 text-[11.5px] font-semibold"
+                                    >
+                                      {[entry.amount, entry.unit]
+                                        .filter(Boolean)
+                                        .join(" ")}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeItem(entry.id);
+                                }}
+                                aria-label={
+                                  language === "en" ? "Remove item" : "Eliminar"
+                                }
+                                style={{ color: "var(--text-muted)" }}
+                                className="cursor-pointer border-none bg-transparent px-1.5 py-1 text-xs font-bold transition-colors hover:text-[#FF3B30]"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </motion.div>
         )}
