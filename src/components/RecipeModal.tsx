@@ -277,16 +277,16 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         {toast && (
           <div className="pointer-events-none fixed inset-x-0 top-6 z-[999999] flex justify-center px-4">
             <motion.div
-              initial={{ opacity: 0, y: -16, scale: 0.95 }}
+              initial={{ opacity: 0, y: -18, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -12, scale: 0.95 }}
-              transition={{ duration: 0.25, ease: iosEase }}
+              exit={{ opacity: 0, y: -14, scale: 0.94 }}
+              transition={{ duration: 0.26, ease: iosEase }}
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-primary)',
                 borderColor: 'var(--border-subtle)',
               }}
-              className="rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_14px_34px_rgba(0,0,0,0.22)] backdrop-blur-2xl"
+              className="rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_14px_34px_rgba(0,0,0,0.25)] backdrop-blur-2xl"
             >
               ✨ {toastMessage}
             </motion.div>
@@ -294,154 +294,200 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         )}
       </AnimatePresence>
 
+      {/* Pantalla completa con transición suave estilo iOS */}
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.24, ease: iosEase }}
-        onClick={onClose}
-        className="fixed inset-0 z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
+        initial={{ opacity: 0, y: 24, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 20, scale: 0.985 }}
+        transition={{ duration: 0.34, ease: iosEase }}
+        style={{
+          backgroundColor: 'var(--bg-subtle)',
+          color: 'var(--text-primary)',
+        }}
+        className="fixed inset-0 z-[100] h-[100dvh] w-full select-none overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]"
       >
-        <motion.div
-          onClick={(e) => e.stopPropagation()}
-          initial={{ y: '100%', scale: 0.98 }}
-          animate={{ y: 0, scale: 1 }}
-          exit={{ y: '100%', scale: 0.98 }}
-          transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-          style={{
-            backgroundColor: 'var(--bg-subtle)',
-            color: 'var(--text-primary)',
-          }}
-          className="relative max-h-[93dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:max-h-[92vh] sm:rounded-[34px]"
-        >
-          {/* ================= MODO EDICIÓN IOS 26 ================= */}
-          {isEditing ? (
+        {/* ================= MODO EDICIÓN IOS 26 ================= */}
+        {isEditing ? (
+          <div
+            style={{ backgroundColor: 'var(--bg-app)' }}
+            className="mx-auto min-h-full max-w-[540px] px-5 pb-28"
+          >
             <div
-              style={{ backgroundColor: 'var(--bg-app)' }}
-              className="min-h-full px-5 pb-28"
+              style={{
+                backgroundColor:
+                  mode === 'dark'
+                    ? 'rgba(14, 14, 17, 0.85)'
+                    : 'rgba(242, 242, 247, 0.85)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="sticky top-0 z-30 -mx-5 mb-5 flex items-center justify-between border-b px-5 pb-3.5 pt-4 backdrop-blur-2xl backdrop-saturate-150"
             >
-              <div
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() => setIsEditing(false)}
                 style={{
-                  backgroundColor:
-                    mode === 'dark'
-                      ? 'rgba(14, 14, 17, 0.85)'
-                      : 'rgba(242, 242, 247, 0.85)',
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                }}
+                className="cursor-pointer rounded-full border-none px-4 py-2 text-xs font-bold shadow-xs transition-opacity hover:opacity-90"
+              >
+                {t.cancel}
+              </motion.button>
+
+              <span className="text-[15px] font-extrabold tracking-[-0.3px]">
+                {tAdd.editTitle}
+              </span>
+
+              <motion.button
+                type="button"
+                whileTap={canSave && !loading ? { scale: 0.94 } : undefined}
+                disabled={loading || !canSave}
+                onClick={handleUpdateRecipe}
+                style={
+                  canSave
+                    ? {
+                        background: 'var(--accent-gradient)',
+                        color: 'var(--accent-on-primary)',
+                        boxShadow: '0 6px 16px var(--accent-ring)',
+                      }
+                    : {
+                        backgroundColor: 'var(--bg-pill)',
+                        color: 'var(--text-muted)',
+                      }
+                }
+                className={`flex items-center gap-1 rounded-full border-none px-4 py-2 text-xs font-extrabold transition-all duration-200 ${
+                  canSave ? 'cursor-pointer hover:brightness-105' : 'cursor-default'
+                }`}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                {loading
+                  ? language === 'en'
+                    ? 'Saving...'
+                    : 'Guardando...'
+                  : t.saveChanges}
+              </motion.button>
+            </div>
+
+            <div className="mb-5">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.985 }}
+                onClick={() => fileRef.current?.click()}
+                style={
+                  photo
+                    ? { backgroundColor: '#18181B' }
+                    : {
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                      }
+                }
+                className={`relative flex h-[200px] w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[24px] transition-all ${
+                  photo ? 'border-none shadow-[0_8px_24px_rgba(0,0,0,0.08)]' : 'border-2 border-dashed'
+                }`}
+              >
+                {photo ? (
+                  <>
+                    <img
+                      src={photo}
+                      alt={title}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                    <div className="absolute bottom-3 right-3 rounded-full border border-white/25 bg-black/50 px-3.5 py-1.5 backdrop-blur-md">
+                      <span className="text-[11px] font-bold text-white">
+                        {tAdd.changePhoto}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <span
+                    style={{ color: 'var(--accent-text)' }}
+                    className="text-sm font-bold"
+                  >
+                    {tAdd.addPhoto}
+                  </span>
+                )}
+              </motion.button>
+            </div>
+
+            <Field label={tAdd.recipeTitle} required>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
                   borderColor: 'var(--border-subtle)',
                 }}
-                className="sticky top-0 z-30 -mx-5 mb-5 flex items-center justify-between border-b px-5 pb-3.5 pt-4 backdrop-blur-2xl backdrop-saturate-150"
-              >
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.94 }}
-                  onClick={() => setIsEditing(false)}
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                  }}
-                  className="cursor-pointer rounded-full border-none px-4 py-2 text-xs font-bold shadow-xs transition-opacity hover:opacity-90"
-                >
-                  {t.cancel}
-                </motion.button>
+                className="w-full rounded-[18px] border px-4 py-3.5 text-[15px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
+              />
+            </Field>
 
-                <span className="text-[15px] font-extrabold tracking-[-0.3px]">
-                  {tAdd.editTitle}
-                </span>
+            <Field label={tAdd.description}>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={3}
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="w-full resize-none rounded-[18px] border px-4 py-3.5 text-[15px] font-medium shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
+              />
+            </Field>
 
-                <motion.button
-                  type="button"
-                  whileTap={canSave && !loading ? { scale: 0.94 } : undefined}
-                  disabled={loading || !canSave}
-                  onClick={handleUpdateRecipe}
-                  style={
-                    canSave
-                      ? {
-                          background: 'var(--accent-gradient)',
-                          color: 'var(--accent-on-primary)',
-                          boxShadow: '0 6px 16px var(--accent-ring)',
-                        }
-                      : {
-                          backgroundColor: 'var(--bg-pill)',
-                          color: 'var(--text-muted)',
-                        }
-                  }
-                  className={`flex items-center gap-1 rounded-full border-none px-4 py-2 text-xs font-extrabold transition-all duration-200 ${
-                    canSave ? 'cursor-pointer hover:brightness-105' : 'cursor-default'
-                  }`}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  {loading
-                    ? language === 'en'
-                      ? 'Saving...'
-                      : 'Guardando...'
-                    : t.saveChanges}
-                </motion.button>
-              </div>
-
-              <div className="mb-5">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoChange}
-                  className="hidden"
-                />
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.985 }}
-                  onClick={() => fileRef.current?.click()}
-                  style={
-                    photo
-                      ? { backgroundColor: '#18181B' }
-                      : {
-                          backgroundColor: 'var(--bg-surface)',
-                          borderColor: 'var(--border-subtle)',
-                        }
-                  }
-                  className={`relative flex h-[184px] w-full cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[24px] transition-all ${
-                    photo ? 'border-none shadow-[0_8px_24px_rgba(0,0,0,0.08)]' : 'border-2 border-dashed'
-                  }`}
-                >
-                  {photo ? (
-                    <>
-                      <img
-                        src={photo}
-                        alt={title}
-                        className="absolute inset-0 h-full w-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
-                      <div className="absolute bottom-3 right-3 rounded-full border border-white/25 bg-black/50 px-3.5 py-1.5 backdrop-blur-md">
-                        <span className="text-[11px] font-bold text-white">
-                          {tAdd.changePhoto}
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <span
-                      style={{ color: 'var(--accent-text)' }}
-                      className="text-sm font-bold"
+            <Field label={tAdd.category} required>
+              <div className="flex flex-wrap gap-2">
+                {CATEGORIES.map((cat) => {
+                  const active = category === cat.id;
+                  return (
+                    <motion.button
+                      key={cat.id}
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      onClick={() => setCategory(cat.id)}
+                      style={{
+                        backgroundColor: active ? cat.color : 'var(--bg-surface)',
+                        color: active ? '#FFFFFF' : 'var(--text-primary)',
+                        borderColor: active ? cat.color : 'var(--border-subtle)',
+                      }}
+                      className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold shadow-2xs transition-all duration-200"
                     >
-                      {tAdd.addPhoto}
-                    </span>
-                  )}
-                </motion.button>
+                      <span>{cat.emoji}</span>
+                      <span>{cat.name[language]}</span>
+                    </motion.button>
+                  );
+                })}
               </div>
+            </Field>
 
-              <Field label={tAdd.recipeTitle} required>
+            <div className="mb-5 grid grid-cols-2 gap-3">
+              <Field label={tAdd.duration} required>
                 <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  type="number"
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     color: 'var(--text-primary)',
@@ -451,672 +497,409 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 />
               </Field>
 
-              <Field label={tAdd.description}>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  rows={3}
+              <Field label={tAdd.servings} required>
+                <input
+                  type="number"
+                  value={servings}
+                  onChange={(e) => setServings(e.target.value)}
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     color: 'var(--text-primary)',
                     borderColor: 'var(--border-subtle)',
                   }}
-                  className="w-full resize-none rounded-[18px] border px-4 py-3.5 text-[15px] font-medium shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
+                  className="w-full rounded-[18px] border px-4 py-3.5 text-[15px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
                 />
               </Field>
+            </div>
 
-              <Field label={tAdd.category} required>
-                <div className="flex flex-wrap gap-2">
-                  {CATEGORIES.map((cat) => {
-                    const active = category === cat.id;
-                    return (
-                      <motion.button
-                        key={cat.id}
-                        type="button"
-                        whileTap={{ scale: 0.94 }}
-                        onClick={() => setCategory(cat.id)}
-                        style={{
-                          backgroundColor: active ? cat.color : 'var(--bg-surface)',
-                          color: active ? '#FFFFFF' : 'var(--text-primary)',
-                          borderColor: active ? cat.color : 'var(--border-subtle)',
-                        }}
-                        className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold shadow-2xs transition-all duration-200"
-                      >
-                        <span>{cat.emoji}</span>
-                        <span>{cat.name[language]}</span>
-                      </motion.button>
-                    );
-                  })}
+            <Field
+              label={
+                tAdd.visibility || (language === 'en' ? 'Visibility' : 'Visibilidad')
+              }
+            >
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="flex items-center justify-between rounded-[22px] border px-4 py-3.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    style={
+                      isPublic
+                        ? {
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-text)',
+                          }
+                        : {
+                            backgroundColor: 'var(--bg-pill)',
+                            color: 'var(--text-secondary)',
+                          }
+                    }
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-lg transition-colors duration-300"
+                  >
+                    {isPublic ? '🌍' : '🔒'}
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-sm font-extrabold">
+                      {isPublic
+                        ? tAdd.public || (language === 'en' ? 'Public' : 'Público')
+                        : tAdd.private || (language === 'en' ? 'Private' : 'Privado')}
+                    </span>
+                    <span
+                      style={{ color: 'var(--text-muted)' }}
+                      className="text-[11px] font-medium"
+                    >
+                      {language === 'en'
+                        ? isPublic
+                          ? 'Anyone can discover this recipe'
+                          : 'Kept private in your profile'
+                        : isPublic
+                        ? 'Cualquiera puede ver esta receta'
+                        : 'Guardada en privado en tu perfil'}
+                    </span>
+                  </div>
                 </div>
-              </Field>
 
-              <div className="mb-5 grid grid-cols-2 gap-3">
-                <Field label={tAdd.duration} required>
-                  <input
-                    type="number"
-                    value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
-                    className="w-full rounded-[18px] border px-4 py-3.5 text-[15px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isPublic}
+                  onClick={() => setIsPublic((prev) => !prev)}
+                  style={
+                    isPublic
+                      ? {
+                          background: 'var(--accent-gradient)',
+                          boxShadow: '0 6px 16px var(--accent-ring)',
+                        }
+                      : { backgroundColor: 'var(--bg-pill)' }
+                  }
+                  className="relative flex h-[32px] w-[54px] shrink-0 cursor-pointer items-center rounded-full border-none p-[3px] transition-colors duration-300"
+                >
+                  <motion.span
+                    layout
+                    transition={{ type: 'spring', stiffness: 540, damping: 34 }}
+                    className={`h-[26px] w-[26px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.2)] ${
+                      isPublic ? 'ml-auto' : 'mr-auto'
+                    }`}
                   />
-                </Field>
+                </button>
+              </div>
+            </Field>
 
-                <Field label={tAdd.servings} required>
-                  <input
-                    type="number"
-                    value={servings}
-                    onChange={(e) => setServings(e.target.value)}
+            <Field label={tAdd.ingredients} required>
+              <div className="flex flex-col gap-2.5">
+                {ingredients.map((ing, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <span
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent-text)',
+                      }}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
+                    >
+                      {i + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={ing}
+                      onChange={(e) =>
+                        setIngredients((prev) =>
+                          prev.map((v, idx) => (idx === i ? e.target.value : v))
+                        )
+                      }
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                      className="flex-1 rounded-[16px] border px-3.5 py-2.5 text-sm font-medium shadow-2xs outline-none transition-all focus:border-[var(--accent-primary)]"
+                    />
+                    {ingredients.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeIngredient(i)}
+                        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-[#FF3B30]/10 text-sm font-bold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/20"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={addIngredient}
+                  style={{
+                    borderColor: 'var(--accent-primary)',
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--accent-text)',
+                  }}
+                  className="mt-1 cursor-pointer rounded-[16px] border border-dashed py-2.5 text-xs font-extrabold transition-opacity hover:opacity-85"
+                >
+                  + {tAdd.addIngredient}
+                </button>
+              </div>
+            </Field>
+
+            <Field label={tAdd.steps} required>
+              <div className="flex flex-col gap-2.5">
+                {steps.map((step, i) => (
+                  <div key={i} className="flex items-start gap-2">
+                    <span
+                      style={{
+                        background: 'var(--accent-gradient)',
+                        color: 'var(--accent-on-primary)',
+                      }}
+                      className="mt-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
+                    >
+                      {i + 1}
+                    </span>
+                    <textarea
+                      value={step}
+                      onChange={(e) =>
+                        setSteps((prev) =>
+                          prev.map((v, idx) => (idx === i ? e.target.value : v))
+                        )
+                      }
+                      rows={2}
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                      className="flex-1 resize-none rounded-[16px] border px-3.5 py-2.5 text-sm font-medium shadow-2xs outline-none transition-all focus:border-[var(--accent-primary)]"
+                    />
+                    {steps.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeStep(i)}
+                        className="mt-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-[#FF3B30]/10 text-sm font-bold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/20"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={addStep}
+                  style={{
+                    borderColor: 'var(--accent-primary)',
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--accent-text)',
+                  }}
+                  className="mt-1 cursor-pointer rounded-[16px] border border-dashed py-2.5 text-xs font-extrabold transition-opacity hover:opacity-85"
+                >
+                  + {tAdd.addStep}
+                </button>
+              </div>
+            </Field>
+          </div>
+        ) : (
+          /* ================= VISTA DETALLE PANTALLA COMPLETA IOS ================= */
+          <div className="mx-auto min-h-full w-full max-w-[540px] pb-24">
+            <div className="relative h-[340px] w-full overflow-hidden bg-zinc-900">
+              <img
+                src={recipe.image}
+                alt={recipe.title}
+                draggable={false}
+                className="h-full w-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75" />
+
+              <div className="absolute inset-x-4 top-4 z-20 flex items-center justify-between">
+                {currentCategory && categoryBadgeStyle ? (
+                  <div
                     style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      borderColor: 'var(--border-subtle)',
+                      backgroundColor: categoryBadgeStyle.backgroundColor,
+                      color: categoryBadgeStyle.color,
+                      borderColor: categoryBadgeStyle.borderColor,
                     }}
-                    className="w-full rounded-[18px] border px-4 py-3.5 text-[15px] font-semibold shadow-[0_2px_10px_rgba(0,0,0,0.03)] outline-none transition-all duration-200 focus:border-[var(--accent-primary)]"
-                  />
-                </Field>
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold shadow-xs backdrop-blur-md transition-colors duration-200"
+                  >
+                    <span>{currentCategory.emoji}</span>
+                    <span>{currentCategory.name[language]}</span>
+                  </div>
+                ) : (
+                  <span />
+                )}
+
+                <motion.button
+                  type="button"
+                  aria-label="Cerrar"
+                  whileHover={{ scale: 1.06 }}
+                  whileTap={{ scale: 0.9 }}
+                  onClick={onClose}
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/55 text-white shadow-md backdrop-blur-xl transition-colors hover:bg-black/70"
+                >
+                  <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </motion.button>
               </div>
 
-              <Field
-                label={
-                  tAdd.visibility || (language === 'en' ? 'Visibility' : 'Visibilidad')
-                }
-              >
+              <div className="absolute inset-x-5 bottom-11">
+                <h2 className="m-0 text-[25px] font-black leading-[1.15] tracking-[-0.5px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+                  {recipe.title}
+                </h2>
+
+                {formattedUsername && (
+                  <button
+                    type="button"
+                    onClick={handleAuthorClick}
+                    className="mt-2.5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/18 py-1 pl-1 pr-3 text-white backdrop-blur-xl transition-all hover:bg-white/28"
+                  >
+                    {(recipe.author?.avatar || recipeAny.profiles?.avatar) && (
+                      <img
+                        src={recipe.author?.avatar || recipeAny.profiles?.avatar}
+                        alt={formattedUsername}
+                        className="h-6 w-6 rounded-full object-cover"
+                      />
+                    )}
+                    <span className="text-xs font-bold tracking-[-0.1px]">
+                      {formattedUsername}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              style={{ backgroundColor: 'var(--bg-subtle)' }}
+              className="relative -mt-7 rounded-t-[28px] px-5 pt-5"
+            >
+              <div className="mb-4 flex flex-col gap-2.5">
                 <div
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',
                   }}
-                  className="flex items-center justify-between rounded-[22px] border px-4 py-3.5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
+                  className="flex items-center justify-between gap-2.5 rounded-[24px] border p-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.045)]"
                 >
-                  <div className="flex items-center gap-3">
-                    <div
+                  <div className="flex items-center gap-2">
+                    <motion.button
+                      type="button"
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={handleLike}
                       style={
-                        isPublic
-                          ? {
-                              backgroundColor: 'var(--accent-soft)',
-                              color: 'var(--accent-text)',
-                            }
+                        liked
+                          ? undefined
                           : {
                               backgroundColor: 'var(--bg-pill)',
                               color: 'var(--text-secondary)',
                             }
                       }
-                      className="flex h-10 w-10 items-center justify-center rounded-full text-lg transition-colors duration-300"
-                    >
-                      {isPublic ? '🌍' : '🔒'}
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-extrabold">
-                        {isPublic
-                          ? tAdd.public || (language === 'en' ? 'Public' : 'Público')
-                          : tAdd.private || (language === 'en' ? 'Private' : 'Privado')}
-                      </span>
-                      <span
-                        style={{ color: 'var(--text-muted)' }}
-                        className="text-[11px] font-medium"
-                      >
-                        {language === 'en'
-                          ? isPublic
-                            ? 'Anyone can discover this recipe'
-                            : 'Kept private in your profile'
-                          : isPublic
-                          ? 'Cualquiera puede ver esta receta'
-                          : 'Guardada en privado en tu perfil'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={isPublic}
-                    onClick={() => setIsPublic((prev) => !prev)}
-                    style={
-                      isPublic
-                        ? {
-                            background: 'var(--accent-gradient)',
-                            boxShadow: '0 6px 16px var(--accent-ring)',
-                          }
-                        : { backgroundColor: 'var(--bg-pill)' }
-                    }
-                    className="relative flex h-[32px] w-[54px] shrink-0 cursor-pointer items-center rounded-full border-none p-[3px] transition-colors duration-300"
-                  >
-                    <motion.span
-                      layout
-                      transition={{ type: 'spring', stiffness: 540, damping: 34 }}
-                      className={`h-[26px] w-[26px] rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.2)] ${
-                        isPublic ? 'ml-auto' : 'mr-auto'
+                      className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3.5 text-xs font-extrabold transition-all duration-200 ${
+                        liked
+                          ? 'bg-[#FF2D55]/14 text-[#FF2D55] shadow-[0_3px_10px_rgba(255,45,85,0.14)]'
+                          : 'hover:opacity-85'
                       }`}
-                    />
-                  </button>
-                </div>
-              </Field>
-
-              <Field label={tAdd.ingredients} required>
-                <div className="flex flex-col gap-2.5">
-                  {ingredients.map((ing, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <span
-                        style={{
-                          backgroundColor: 'var(--accent-soft)',
-                          color: 'var(--accent-text)',
-                        }}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
-                      >
-                        {i + 1}
-                      </span>
-                      <input
-                        type="text"
-                        value={ing}
-                        onChange={(e) =>
-                          setIngredients((prev) =>
-                            prev.map((v, idx) => (idx === i ? e.target.value : v))
-                          )
-                        }
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          borderColor: 'var(--border-subtle)',
-                        }}
-                        className="flex-1 rounded-[16px] border px-3.5 py-2.5 text-sm font-medium shadow-2xs outline-none transition-all focus:border-[var(--accent-primary)]"
-                      />
-                      {ingredients.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeIngredient(i)}
-                          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-[#FF3B30]/10 text-sm font-bold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/20"
-                        >
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={addIngredient}
-                    style={{
-                      borderColor: 'var(--accent-primary)',
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--accent-text)',
-                    }}
-                    className="mt-1 cursor-pointer rounded-[16px] border border-dashed py-2.5 text-xs font-extrabold transition-opacity hover:opacity-85"
-                  >
-                    + {tAdd.addIngredient}
-                  </button>
-                </div>
-              </Field>
-
-              <Field label={tAdd.steps} required>
-                <div className="flex flex-col gap-2.5">
-                  {steps.map((step, i) => (
-                    <div key={i} className="flex items-start gap-2">
-                      <span
-                        style={{
-                          background: 'var(--accent-gradient)',
-                          color: 'var(--accent-on-primary)',
-                        }}
-                        className="mt-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
-                      >
-                        {i + 1}
-                      </span>
-                      <textarea
-                        value={step}
-                        onChange={(e) =>
-                          setSteps((prev) =>
-                            prev.map((v, idx) => (idx === i ? e.target.value : v))
-                          )
-                        }
-                        rows={2}
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          borderColor: 'var(--border-subtle)',
-                        }}
-                        className="flex-1 resize-none rounded-[16px] border px-3.5 py-2.5 text-sm font-medium shadow-2xs outline-none transition-all focus:border-[var(--accent-primary)]"
-                      />
-                      {steps.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeStep(i)}
-                          className="mt-2 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-[#FF3B30]/10 text-sm font-bold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/20"
-                        >
-                          ×
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={addStep}
-                    style={{
-                      borderColor: 'var(--accent-primary)',
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--accent-text)',
-                    }}
-                    className="mt-1 cursor-pointer rounded-[16px] border border-dashed py-2.5 text-xs font-extrabold transition-opacity hover:opacity-85"
-                  >
-                    + {tAdd.addStep}
-                  </button>
-                </div>
-              </Field>
-            </div>
-          ) : (
-            /* ================= VISTA DETALLE IOS 26 PREMIUM ================= */
-            <div className="pb-24">
-              <div className="relative h-[324px] w-full overflow-hidden bg-zinc-900">
-                <img
-                  src={recipe.image}
-                  alt={recipe.title}
-                  draggable={false}
-                  className="h-full w-full object-cover"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75" />
-
-                <div className="pointer-events-none absolute left-1/2 top-2.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/60 sm:hidden" />
-
-                <div className="absolute inset-x-4 top-4 z-20 flex items-center justify-between">
-                  {currentCategory && categoryBadgeStyle ? (
-                    <div
-                      style={{
-                        backgroundColor: categoryBadgeStyle.backgroundColor,
-                        color: categoryBadgeStyle.color,
-                        borderColor: categoryBadgeStyle.borderColor,
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold shadow-xs backdrop-blur-md transition-colors duration-200"
                     >
-                      <span>{currentCategory.emoji}</span>
-                      <span>{currentCategory.name[language]}</span>
-                    </div>
-                  ) : (
-                    <span />
-                  )}
-
-                  <motion.button
-                    type="button"
-                    aria-label="Cerrar"
-                    whileHover={{ scale: 1.06 }}
-                    whileTap={{ scale: 0.9 }}
-                    onClick={onClose}
-                    className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/55 text-white shadow-md backdrop-blur-xl transition-colors hover:bg-black/70"
-                  >
-                    <svg
-                      width="17"
-                      height="17"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.6"
-                      strokeLinecap="round"
-                    >
-                      <line x1="18" y1="6" x2="6" y2="18" />
-                      <line x1="6" y1="6" x2="18" y2="18" />
-                    </svg>
-                  </motion.button>
-                </div>
-
-                <div className="absolute inset-x-5 bottom-11">
-                  <h2 className="m-0 text-[24px] font-black leading-[1.15] tracking-[-0.5px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
-                    {recipe.title}
-                  </h2>
-
-                  {formattedUsername && (
-                    <button
-                      type="button"
-                      onClick={handleAuthorClick}
-                      className="mt-2.5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/18 py-1 pl-1 pr-3 text-white backdrop-blur-xl transition-all hover:bg-white/28"
-                    >
-                      {(recipe.author?.avatar || recipeAny.profiles?.avatar) && (
-                        <img
-                          src={recipe.author?.avatar || recipeAny.profiles?.avatar}
-                          alt={formattedUsername}
-                          className="h-6 w-6 rounded-full object-cover"
-                        />
-                      )}
-                      <span className="text-xs font-bold tracking-[-0.1px]">
-                        {formattedUsername}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div
-                style={{ backgroundColor: 'var(--bg-subtle)' }}
-                className="relative -mt-7 rounded-t-[28px] px-5 pt-5"
-              >
-                <div className="mb-4 flex flex-col gap-2.5">
-                  <div
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
-                    className="flex items-center justify-between gap-2.5 rounded-[24px] border p-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.045)]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <motion.button
-                        type="button"
-                        whileHover={{ scale: 1.03 }}
-                        whileTap={{ scale: 0.92 }}
-                        onClick={handleLike}
-                        style={
-                          liked
-                            ? undefined
-                            : {
-                                backgroundColor: 'var(--bg-pill)',
-                                color: 'var(--text-secondary)',
-                              }
-                        }
-                        className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3.5 text-xs font-extrabold transition-all duration-200 ${
-                          liked
-                            ? 'bg-[#FF2D55]/14 text-[#FF2D55] shadow-[0_3px_10px_rgba(255,45,85,0.14)]'
-                            : 'hover:opacity-85'
-                        }`}
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill={liked ? '#FF2D55' : 'none'}
+                        stroke={liked ? '#FF2D55' : 'currentColor'}
+                        strokeWidth="2.3"
                       >
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill={liked ? '#FF2D55' : 'none'}
-                          stroke={liked ? '#FF2D55' : 'currentColor'}
-                          strokeWidth="2.3"
-                        >
-                          <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
-                        </svg>
-                        <span>{likes}</span>
-                      </motion.button>
-
-                      <motion.button
-                        type="button"
-                        aria-label="Save"
-                        whileHover={{ scale: 1.04 }}
-                        whileTap={{ scale: 0.92 }}
-                        onClick={handleSave}
-                        style={
-                          saved
-                            ? undefined
-                            : {
-                                backgroundColor: 'var(--bg-pill)',
-                                color: 'var(--text-secondary)',
-                              }
-                        }
-                        className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-[16px] border-none transition-all duration-200 ${
-                          saved
-                            ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
-                            : 'hover:opacity-85'
-                        }`}
-                      >
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill={saved ? 'currentColor' : 'none'}
-                          stroke="currentColor"
-                          strokeWidth="2.3"
-                        >
-                          <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
-                        </svg>
-                      </motion.button>
-                    </div>
+                        <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+                      </svg>
+                      <span>{likes}</span>
+                    </motion.button>
 
                     <motion.button
                       type="button"
-                      aria-label={
-                        isAllIngredientsInBasket
-                          ? language === 'en'
-                            ? 'Ingredients added to shopping basket'
-                            : 'Ingredientes agregados al canasto'
-                          : language === 'en'
-                          ? 'Add ingredients to shopping basket'
-                          : 'Agregar ingredientes al canasto'
-                      }
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={handleAddToBasket}
+                      aria-label="Save"
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={handleSave}
                       style={
-                        isAllIngredientsInBasket
-                          ? {
-                              borderColor: 'var(--accent-primary)',
-                              backgroundColor: 'var(--accent-soft)',
-                              color: 'var(--accent-text)',
-                            }
+                        saved
+                          ? undefined
                           : {
-                              background: 'var(--accent-gradient)',
-                              color: 'var(--accent-on-primary)',
-                              boxShadow: '0 6px 18px var(--accent-ring)',
+                              backgroundColor: 'var(--bg-pill)',
+                              color: 'var(--text-secondary)',
                             }
                       }
-                      className={`flex h-10 cursor-pointer items-center gap-2 rounded-[17px] px-4 text-xs font-black tracking-[-0.1px] transition-all duration-200 ${
-                        isAllIngredientsInBasket ? 'border shadow-2xs' : 'border-none hover:brightness-105'
+                      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-[16px] border-none transition-all duration-200 ${
+                        saved
+                          ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
+                          : 'hover:opacity-85'
                       }`}
                     >
-                      {isAllIngredientsInBasket ? (
-                        <svg
-                          width="15"
-                          height="15"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      ) : (
-                        <svg
-                          width="15"
-                          height="15"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.4"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <circle cx="9" cy="21" r="1" />
-                          <circle cx="20" cy="21" r="1" />
-                          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                        </svg>
-                      )}
-                      <span>
-                        {isAllIngredientsInBasket
-                          ? language === 'en'
-                            ? 'Added'
-                            : 'Agregado'
-                          : language === 'en'
-                          ? 'Basket'
-                          : 'Canasto'}
-                      </span>
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill={saved ? 'currentColor' : 'none'}
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                      >
+                        <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
+                      </svg>
                     </motion.button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-subtle)',
-                      }}
-                      className="flex items-center gap-2.5 rounded-[20px] border px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
-                    >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FF9500]/14 text-sm">
-                        ⏱
-                      </div>
-                      <div className="min-w-0">
-                        <span
-                          style={{ color: 'var(--text-muted)' }}
-                          className="block text-[10px] font-bold uppercase tracking-[0.04em]"
-                        >
-                          {language === 'en' ? 'Time' : 'Tiempo'}
-                        </span>
-                        <span className="block truncate text-[13px] font-extrabold">
-                          {recipe.duration ?? 0} {minutesLabel}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-subtle)',
-                      }}
-                      className="flex items-center gap-2.5 rounded-[20px] border px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
-                    >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#34C759]/14 text-sm">
-                        🍽
-                      </div>
-                      <div className="min-w-0">
-                        <span
-                          style={{ color: 'var(--text-muted)' }}
-                          className="block text-[10px] font-bold uppercase tracking-[0.04em]"
-                        >
-                          {language === 'en' ? 'Yield' : 'Rinde'}
-                        </span>
-                        <span className="block truncate text-[13px] font-extrabold">
-                          {recipe.servings ?? 0} {servingsLabel}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {recipe.description && (
-                  <div
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
-                    className="mb-5 rounded-[20px] border px-4 py-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                  <motion.button
+                    type="button"
+                    aria-label={
+                      isAllIngredientsInBasket
+                        ? language === 'en'
+                          ? 'Ingredients added to shopping basket'
+                          : 'Ingredientes agregados al canasto'
+                        : language === 'en'
+                        ? 'Add ingredients to shopping basket'
+                        : 'Agregar ingredientes al canasto'
+                    }
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={handleAddToBasket}
+                    style={
+                      isAllIngredientsInBasket
+                        ? {
+                            borderColor: 'var(--accent-primary)',
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-text)',
+                          }
+                        : {
+                            background: 'var(--accent-gradient)',
+                            color: 'var(--accent-on-primary)',
+                            boxShadow: '0 6px 18px var(--accent-ring)',
+                          }
+                    }
+                    className={`flex h-10 cursor-pointer items-center gap-2 rounded-[17px] px-4 text-xs font-black tracking-[-0.1px] transition-all duration-200 ${
+                      isAllIngredientsInBasket ? 'border shadow-2xs' : 'border-none hover:brightness-105'
+                    }`}
                   >
-                    <p
-                      style={{ color: 'var(--text-secondary)' }}
-                      className="m-0 text-sm leading-[1.58]"
-                    >
-                      {recipe.description}
-                    </p>
-                  </div>
-                )}
-
-                <div
-                  style={{ backgroundColor: 'var(--bg-pill)' }}
-                  className="relative mb-4 grid grid-cols-2 rounded-full p-1"
-                >
-                  {(['ingredients', 'steps'] as const).map((tab) => {
-                    const isSelected = activeTab === tab;
-                    return (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={() => setActiveTab(tab)}
-                        style={{
-                          color: isSelected
-                            ? 'var(--text-primary)'
-                            : 'var(--text-secondary)',
-                        }}
-                        className="relative z-10 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-[13px] font-extrabold transition-colors duration-200"
-                      >
-                        {isSelected && (
-                          <motion.span
-                            layoutId="recipeDetailSegment"
-                            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                            style={{ backgroundColor: 'var(--bg-surface)' }}
-                            className="absolute inset-0 -z-10 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
-                          />
-                        )}
-                        {tab === 'ingredients' ? t.ingredientsTab : t.stepsTab}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <AnimatePresence mode="wait">
-                  {activeTab === 'ingredients' ? (
-                    <motion.div
-                      key="ingredients"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.22, ease: iosEase }}
-                      className="mb-6 flex flex-col gap-2"
-                    >
-                      {recipe.ingredients?.map((ingredient, i) => (
-                        <div
-                          key={i}
-                          style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            borderColor: 'var(--border-subtle)',
-                          }}
-                          className="flex items-center gap-3 rounded-[18px] border px-3.5 py-3 shadow-[0_1px_6px_rgba(0,0,0,0.025)]"
-                        >
-                          <span
-                            style={{
-                              backgroundColor: 'var(--accent-soft)',
-                              color: 'var(--accent-text)',
-                            }}
-                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black"
-                          >
-                            {i + 1}
-                          </span>
-                          <span className="text-sm font-semibold">
-                            {ingredient}
-                          </span>
-                        </div>
-                      ))}
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="steps"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.22, ease: iosEase }}
-                      className="mb-6 flex flex-col gap-2.5"
-                    >
-                      {recipe.steps?.map((step, i) => (
-                        <div
-                          key={i}
-                          style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            borderColor: 'var(--border-subtle)',
-                          }}
-                          className="flex items-start gap-3 rounded-[20px] border p-4 shadow-[0_1px_6px_rgba(0,0,0,0.025)]"
-                        >
-                          <span
-                            style={{
-                              background: 'var(--accent-gradient)',
-                              color: 'var(--accent-on-primary)',
-                            }}
-                            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black shadow-2xs"
-                          >
-                            {i + 1}
-                          </span>
-                          <p className="m-0 text-sm font-medium leading-[1.6]">
-                            {step}
-                          </p>
-                        </div>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {isOwner && (
-                  <div className="mb-4 flex items-center gap-2">
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => setIsEditing(true)}
-                      style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        color: 'var(--accent-text)',
-                      }}
-                      className="flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] border-none text-xs font-extrabold transition-opacity hover:opacity-85"
-                    >
+                    {isAllIngredientsInBasket ? (
                       <svg
-                        width="14"
-                        height="14"
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    ) : (
+                      <svg
+                        width="15"
+                        height="15"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -1124,95 +907,301 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
-                        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                        <circle cx="9" cy="21" r="1" />
+                        <circle cx="20" cy="21" r="1" />
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
                       </svg>
-                      <span>{t.editRecipe}</span>
-                    </motion.button>
+                    )}
+                    <span>
+                      {isAllIngredientsInBasket
+                        ? language === 'en'
+                          ? 'Added'
+                          : 'Agregado'
+                        : language === 'en'
+                        ? 'Basket'
+                        : 'Canasto'}
+                    </span>
+                  </motion.button>
+                </div>
 
-                    <motion.button
-                      type="button"
-                      aria-label={t.deleteRecipe}
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => setShowDeleteModal(true)}
-                      className="flex h-10 w-11 cursor-pointer items-center justify-center rounded-[16px] border-none bg-[#FF3B30]/10 text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/18"
-                    >
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.3"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="flex items-center gap-2.5 rounded-[20px] border px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
+                  >
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FF9500]/14 text-sm">
+                      ⏱
+                    </div>
+                    <div className="min-w-0">
+                      <span
+                        style={{ color: 'var(--text-muted)' }}
+                        className="block text-[10px] font-bold uppercase tracking-[0.04em]"
                       >
-                        <polyline points="3 6 5 6 21 6" />
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                      </svg>
-                    </motion.button>
+                        {language === 'en' ? 'Time' : 'Tiempo'}
+                      </span>
+                      <span className="block truncate text-[13px] font-extrabold">
+                        {recipe.duration ?? 0} {minutesLabel}
+                      </span>
+                    </div>
                   </div>
-                )}
-              </div>
-            </div>
-          )}
 
-          <AnimatePresence>
-            {showDeleteModal && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18, ease: iosEase }}
-                onClick={() => setShowDeleteModal(false)}
-                className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-5 backdrop-blur-md"
-              >
-                <motion.div
-                  onClick={(e) => e.stopPropagation()}
-                  initial={{ opacity: 0, scale: 0.92 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.94 }}
-                  transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="flex items-center gap-2.5 rounded-[20px] border px-3.5 py-2.5 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
+                  >
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#34C759]/14 text-sm">
+                      🍽
+                    </div>
+                    <div className="min-w-0">
+                      <span
+                        style={{ color: 'var(--text-muted)' }}
+                        className="block text-[10px] font-bold uppercase tracking-[0.04em]"
+                      >
+                        {language === 'en' ? 'Yield' : 'Rinde'}
+                      </span>
+                      <span className="block truncate text-[13px] font-extrabold">
+                        {recipe.servings ?? 0} {servingsLabel}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {recipe.description && (
+                <div
                   style={{
                     backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
                   }}
-                  className="w-full max-w-[320px] rounded-[28px] p-6 text-center shadow-[0_20px_50px_rgba(0,0,0,0.2)] backdrop-blur-2xl"
+                  className="mb-5 rounded-[20px] border px-4 py-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
                 >
-                  <h3 className="m-0 mb-2 text-[17px] font-extrabold">
-                    {t.deleteRecipeTitle}
-                  </h3>
                   <p
                     style={{ color: 'var(--text-secondary)' }}
-                    className="m-0 mb-6 text-xs leading-[1.5]"
+                    className="m-0 text-sm leading-[1.58]"
                   >
-                    {t.deleteRecipeDescription}
+                    {recipe.description}
                   </p>
-                  <div className="flex gap-2.5">
+                </div>
+              )}
+
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="relative mb-4 grid grid-cols-2 rounded-full p-1"
+              >
+                {(['ingredients', 'steps'] as const).map((tab) => {
+                  const isSelected = activeTab === tab;
+                  return (
                     <button
+                      key={tab}
                       type="button"
-                      onClick={() => setShowDeleteModal(false)}
+                      onClick={() => setActiveTab(tab)}
                       style={{
-                        backgroundColor: 'var(--bg-pill)',
-                        color: 'var(--text-primary)',
+                        color: isSelected
+                          ? 'var(--text-primary)'
+                          : 'var(--text-secondary)',
                       }}
-                      className="h-11 flex-1 cursor-pointer rounded-full border-none text-xs font-extrabold transition-opacity hover:opacity-85"
+                      className="relative z-10 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-[13px] font-extrabold transition-colors duration-200"
                     >
-                      {t.cancel}
+                      {isSelected && (
+                        <motion.span
+                          layoutId="recipeDetailSegment"
+                          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                          style={{ backgroundColor: 'var(--bg-surface)' }}
+                          className="absolute inset-0 -z-10 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+                        />
+                      )}
+                      {tab === 'ingredients' ? t.ingredientsTab : t.stepsTab}
                     </button>
-                    <button
-                      type="button"
-                      disabled={deleting}
-                      onClick={handleDeleteRecipe}
-                      className="h-11 flex-1 cursor-pointer rounded-full border-none bg-[#FF3B30] text-xs font-extrabold text-white shadow-[0_6px_16px_rgba(255,59,48,0.3)] transition-colors hover:bg-[#E53227]"
+                  );
+                })}
+              </div>
+
+              <AnimatePresence mode="wait">
+                {activeTab === 'ingredients' ? (
+                  <motion.div
+                    key="ingredients"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22, ease: iosEase }}
+                    className="mb-6 flex flex-col gap-2"
+                  >
+                    {recipe.ingredients?.map((ingredient, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                        className="flex items-center gap-3 rounded-[18px] border px-3.5 py-3 shadow-[0_1px_6px_rgba(0,0,0,0.025)]"
+                      >
+                        <span
+                          style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-text)',
+                          }}
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black"
+                        >
+                          {i + 1}
+                        </span>
+                        <span className="text-sm font-semibold">
+                          {ingredient}
+                        </span>
+                      </div>
+                    ))}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="steps"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22, ease: iosEase }}
+                    className="mb-6 flex flex-col gap-2.5"
+                  >
+                    {recipe.steps?.map((step, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                        className="flex items-start gap-3 rounded-[20px] border p-4 shadow-[0_1px_6px_rgba(0,0,0,0.025)]"
+                      >
+                        <span
+                          style={{
+                            background: 'var(--accent-gradient)',
+                            color: 'var(--accent-on-primary)',
+                          }}
+                          className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black shadow-2xs"
+                        >
+                          {i + 1}
+                        </span>
+                        <p className="m-0 text-sm font-medium leading-[1.6]">
+                          {step}
+                        </p>
+                      </div>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {isOwner && (
+                <div className="mb-4 flex items-center gap-2">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => setIsEditing(true)}
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-text)',
+                    }}
+                    className="flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[16px] border-none text-xs font-extrabold transition-opacity hover:opacity-85"
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     >
-                      {t.confirmDelete}
-                    </button>
-                  </div>
-                </motion.div>
+                      <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                    </svg>
+                    <span>{t.editRecipe}</span>
+                  </motion.button>
+
+                  <motion.button
+                    type="button"
+                    aria-label={t.deleteRecipe}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => setShowDeleteModal(true)}
+                    className="flex h-10 w-11 cursor-pointer items-center justify-center rounded-[16px] border-none bg-[#FF3B30]/10 text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/18"
+                  >
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                  </motion.button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <AnimatePresence>
+          {showDeleteModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18, ease: iosEase }}
+              onClick={() => setShowDeleteModal(false)}
+              className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-5 backdrop-blur-md"
+            >
+              <motion.div
+                onClick={(e) => e.stopPropagation()}
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.94 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                }}
+                className="w-full max-w-[320px] rounded-[28px] p-6 text-center shadow-[0_20px_50px_rgba(0,0,0,0.2)] backdrop-blur-2xl"
+              >
+                <h3 className="m-0 mb-2 text-[17px] font-extrabold">
+                  {t.deleteRecipeTitle}
+                </h3>
+                <p
+                  style={{ color: 'var(--text-secondary)' }}
+                  className="m-0 mb-6 text-xs leading-[1.5]"
+                >
+                  {t.deleteRecipeDescription}
+                </p>
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteModal(false)}
+                    style={{
+                      backgroundColor: 'var(--bg-pill)',
+                      color: 'var(--text-primary)',
+                    }}
+                    className="h-11 flex-1 cursor-pointer rounded-full border-none text-xs font-extrabold transition-opacity hover:opacity-85"
+                  >
+                    {t.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={handleDeleteRecipe}
+                    className="h-11 flex-1 cursor-pointer rounded-full border-none bg-[#FF3B30] text-xs font-extrabold text-white shadow-[0_6px_16px_rgba(255,59,48,0.3)] transition-colors hover:bg-[#E53227]"
+                  >
+                    {t.confirmDelete}
+                  </button>
+                </div>
               </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {viewingUserId && (
           <UserProfile userId={viewingUserId} onClose={() => setViewingUserId(null)} />
