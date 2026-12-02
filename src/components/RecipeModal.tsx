@@ -167,6 +167,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const minutesLabel =
     (t as any).minutesShort || (language === 'en' ? 'min' : 'min');
 
+  const shareLabel =
+    (t as any).share || (language === 'en' ? 'Share' : 'Compartir');
+
   useEffect(() => {
     const html = document.documentElement;
     const body = document.body;
@@ -194,6 +197,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     };
   }, []);
 
+  const showTemporaryToast = (message: string) => {
+    setToastMessage(message);
+    setToast(true);
+    window.setTimeout(() => setToast(false), 1600);
+  };
+
   const handleAuthorClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!authorId) return;
@@ -220,16 +229,54 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     await toggleSaved(recipe.id);
   };
 
+  const handleShare = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const shareUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname}?recipe=${recipe.id}`
+        : '';
+
+    const shareData = {
+      title: recipe.title,
+      text:
+        recipe.description ||
+        (language === 'en'
+          ? `Check out this recipe: ${recipe.title}`
+          : `Mirá esta receta: ${recipe.title}`),
+      url: shareUrl,
+    };
+
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share(shareData);
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl || recipe.title);
+        showTemporaryToast(
+          language === 'en' ? 'Link copied to clipboard' : 'Enlace copiado'
+        );
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && shareUrl) {
+        await navigator.clipboard.writeText(shareUrl);
+        showTemporaryToast(
+          language === 'en' ? 'Link copied to clipboard' : 'Enlace copiado'
+        );
+      }
+    }
+  };
+
   const handleAddToBasket = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     addRecipeToShoppingList(recipe);
-    setToastMessage(
+    showTemporaryToast(
       language === 'en'
         ? 'Ingredients added to shopping list'
         : 'Ingredientes agregados al canasto'
     );
-    setToast(true);
-    window.setTimeout(() => setToast(false), 1500);
   };
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -869,9 +916,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',
                   }}
-                  className="flex items-center justify-between gap-2.5 rounded-[24px] border p-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.045)]"
+                  className="flex items-center justify-between gap-2 rounded-[24px] border p-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.045)]"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2">
                     <motion.button
                       type="button"
                       whileHover={{ scale: 1.03 }}
@@ -885,7 +932,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                               color: 'var(--text-secondary)',
                             }
                       }
-                      className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3.5 text-xs font-extrabold transition-all duration-200 ${
+                      className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3 text-xs font-extrabold transition-all duration-200 ${
                         liked
                           ? 'bg-[#FF2D55]/14 text-[#FF2D55] shadow-[0_3px_10px_rgba(255,45,85,0.14)]'
                           : 'hover:opacity-85'
@@ -918,7 +965,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                               color: 'var(--text-secondary)',
                             }
                       }
-                      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-[16px] border-none transition-all duration-200 ${
+                      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[16px] border-none transition-all duration-200 ${
                         saved
                           ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
                           : 'hover:opacity-85'
@@ -934,6 +981,35 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       >
                         <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
                       </svg>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      aria-label={shareLabel}
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={handleShare}
+                      style={{
+                        backgroundColor: 'var(--bg-pill)',
+                        color: 'var(--text-secondary)',
+                      }}
+                      className="flex h-10 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3 text-xs font-extrabold transition-all duration-200 hover:opacity-85"
+                    >
+                      <svg
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                        <polyline points="16 6 12 2 8 6" />
+                        <line x1="12" y1="2" x2="12" y2="15" />
+                      </svg>
+                      <span>{shareLabel}</span>
                     </motion.button>
                   </div>
 
@@ -964,7 +1040,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                             boxShadow: '0 6px 18px var(--accent-ring)',
                           }
                     }
-                    className={`flex h-10 cursor-pointer items-center gap-2 rounded-[17px] px-4 text-xs font-black tracking-[-0.1px] transition-all duration-200 ${
+                    className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[17px] px-3.5 text-xs font-black tracking-[-0.1px] transition-all duration-200 ${
                       isAllIngredientsInBasket ? 'border shadow-2xs' : 'border-none hover:brightness-105'
                     }`}
                   >
