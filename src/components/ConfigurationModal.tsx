@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "../lib/supabase";
 import { useLanguage } from "../context/LanguageContext";
@@ -9,15 +10,44 @@ const iosEase = [0.22, 1, 0.36, 1] as const;
 type ConfigurationModalProps = {
   open: boolean;
   onClose: () => void;
+  version?: string;
 };
 
 export default function ConfigurationModal({
   open,
   onClose,
+  // Acá cambio la versión actual / Actual version
+  version = "0.6.0",
 }: ConfigurationModalProps) {
   const { language, setLanguage } = useLanguage();
   const { mode, setMode, accent, setAccent } = useTheme();
   const t = translations[language].profile as Record<string, any>;
+
+  useEffect(() => {
+    if (!open) return;
+
+    const scrollY = window.scrollY;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyPosition = document.body.style.position;
+    const prevBodyTop = document.body.style.top;
+    const prevBodyWidth = document.body.style.width;
+
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = "100%";
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.position = prevBodyPosition;
+      document.body.style.top = prevBodyTop;
+      document.body.style.width = prevBodyWidth;
+      window.scrollTo(0, scrollY);
+    };
+  }, [open]);
 
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
@@ -78,7 +108,7 @@ export default function ConfigurationModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.24, ease: iosEase }}
           onClick={onClose}
-          className="fixed inset-0 z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
+          className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
         >
           <motion.div
             onClick={(e) => e.stopPropagation()}
@@ -90,33 +120,59 @@ export default function ConfigurationModal({
               backgroundColor: "var(--bg-subtle)",
               color: "var(--text-primary)",
             }}
-            className="w-full max-w-[460px] rounded-t-[34px] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
+            className="relative max-h-[88dvh] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
           >
-            <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15 sm:hidden" />
+            {/* Header fijo con blur iOS 26 y degradé 100% arriba -> 0% abajo */}
+            <div
+              style={{
+                backgroundColor:
+                  mode === "dark"
+                    ? "rgba(24, 24, 30, 0.92)"
+                    : "rgba(247, 247, 250, 0.92)",
+                WebkitMaskImage:
+                  "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 62%, rgba(0,0,0,0) 100%)",
+                maskImage:
+                  "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 62%, rgba(0,0,0,0) 100%)",
+              }}
+              className="sticky top-0 z-20 rounded-t-[34px] px-5 pb-6 pt-3 backdrop-blur-2xl backdrop-saturate-[180%]"
+            >
+              <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15 sm:hidden" />
 
-            <div className="mb-5 flex items-center justify-between">
-              <h3 className="m-0 text-[20px] font-black tracking-[-0.35px]">
-                {t.settings}
-              </h3>
+              <div className="flex items-center justify-between">
+                <h3 className="m-0 text-[20px] font-black tracking-[-0.35px]">
+                  {t.settings}
+                </h3>
 
-              <motion.button
-                type="button"
-                aria-label="Close settings"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.9 }}
-                onClick={onClose}
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-secondary)",
-                  borderColor: "var(--border-subtle)",
-                }}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs font-extrabold shadow-2xs transition-colors"
-              >
-                ✕
-              </motion.button>
+                <motion.button
+                  type="button"
+                  aria-label="Close settings"
+                  whileHover={{ scale: 1.06 }}
+                  whileTap={{ scale: 0.9 }}
+                  onClick={onClose}
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    color: "var(--text-primary)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-md backdrop-blur-xl transition-opacity duration-200 hover:opacity-90"
+                >
+                  <svg
+                    width="17"
+                    height="17"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </motion.button>
+              </div>
             </div>
 
-            <div className="flex flex-col gap-3 pb-2">
+            <div className="flex flex-col gap-3 px-5 pb-7 pt-1">
               {/* 1. Modo Claro / Oscuro + 2. Colores Cítricos (Naranja / Lima / Limón) */}
               <div
                 style={{
@@ -125,7 +181,7 @@ export default function ConfigurationModal({
                 }}
                 className="rounded-[22px] border p-4 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
               >
-                {/* Fila superior: Modo Claro / Oscuro */}
+                {/* Fila superior: Solo icono, tema y selector */}
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <span
@@ -134,19 +190,9 @@ export default function ConfigurationModal({
                     >
                       🎨
                     </span>
-                    <div>
-                      <span className="block text-sm font-extrabold">
-                        {t.theme || (language === "en" ? "Theme" : "Tema")}
-                      </span>
-                      <span
-                        style={{ color: "var(--text-muted)" }}
-                        className="block text-[11px] font-semibold"
-                      >
-                        {language === "en"
-                          ? "Light or dark appearance"
-                          : "Apariencia clara u oscura"}
-                      </span>
-                    </div>
+                    <span className="text-sm font-extrabold">
+                      {t.theme || (language === "en" ? "Theme" : "Tema")}
+                    </span>
                   </div>
 
                   <div
@@ -329,6 +375,13 @@ export default function ConfigurationModal({
                 </span>
                 <span style={{ color: "var(--text-muted)" }}>→</span>
               </motion.button>
+
+              <p
+                style={{ color: "var(--text-muted)" }}
+                className="m-0 pt-2 text-center text-[11px] font-semibold opacity-45"
+              >
+                {language === "en" ? `Version ${version}` : `Versión ${version}`}
+              </p>
             </div>
           </motion.div>
         </motion.div>

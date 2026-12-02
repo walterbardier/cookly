@@ -17,6 +17,85 @@ export type PatchNoteArticle = {
 
 export const PATCH_NOTES: PatchNoteArticle[] = [
   {
+    id: "patch-0-6-0",
+    version: "0.6.0",
+    title: {
+      es: "Novedades Renovadas, Desafíos Semanales, Insignias y Marcos que Te Representan",
+      en: "Refreshed News Hub, Weekly Challenges, Badges & Frames That Represent You",
+    },
+    date: "2026-12-03",
+    summary: {
+      es: "Lanzamos una nueva pestaña de novedades con misiones, desafíos semanales con puntos y recompensas, retos para lucir tu lado chef con insignias y títulos, y perfiles y notificaciones listos para mostrar lo que desbloqueás.",
+      en: "We launched a refreshed news hub with missions, weekly challenges with points and rewards, chef milestones with badges and titles, and updated profiles and notifications to showcase everything you unlock.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "¿Por Qué Esta Actualización?",
+          en: "Why This Update?",
+        },
+        paragraphs: [
+          {
+            es: "Queremos darte motivos nuevos para animarte a probar recetas, experimentar en la cocina y descubrir sabores distintos, con retos divertidos y recompensas pensadas para que cada cocinero sienta que su perfil realmente lo representa.",
+            en: "We want to give you fresh ways to spark your curiosity in the kitchen, try new dishes, and enjoy challenges and rewards designed so your profile truly feels like you.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Novedades Rediseñadas y Nueva Sección de Misiones",
+          en: "Redesigned News Hub & New Missions Section",
+        },
+        paragraphs: [
+          {
+            es: "Renovamos la pestaña de novedades para que sea más clara y visual, sumando una sección de misiones donde podés seguir tus avances y reclamar recompensas sin vueltas.",
+            en: "We redesigned the news tab to make it cleaner and easier to browse, adding a dedicated missions section where you can track progress and claim rewards effortlessly.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Desafíos Semanales y Puntos para Recompensas",
+          en: "Weekly Challenges & Points Toward Rewards",
+        },
+        paragraphs: [
+          {
+            es: "Sumamos un sistema de desafíos semanales para que vayas acumulando puntos semana a semana y desbloquees recompensas increíbles para personalizar tu perfil.",
+            en: "We introduced weekly challenges so you can rack up points week after week and unlock awesome rewards for your profile.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Demostrá Tu Pasión por la Cocina: Insignias y Títulos",
+          en: "Show Your Love for Cooking: Badges & Titles",
+        },
+        paragraphs: [
+          {
+            es: "Agregamos nuevos retos pensados para celebrar tu habilidad como cocinero y tus ganas de seguir aprendiendo: cumplilos para sumar insignias y títulos que podés coleccionar y lucir en tu perfil.",
+            en: "We added new challenges celebrating your cooking skills and dedication to the craft—complete them to collect badges and titles that show off your style on your profile.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Notificaciones, Perfiles y Una App Más Fluida",
+          en: "Notifications, Profiles & Smoother Motion",
+        },
+        paragraphs: [
+          {
+            es: "Actualizamos las notificaciones para avisarte cuando desbloquees un nuevo marco o insignia, y preparamos tanto tu perfil como el de otros usuarios para lucir marcos e insignias de forma clara.",
+            en: "We updated notifications to alert you whenever you unlock a new frame or badge, and updated both your profile and other users' profiles so frames and badges shine.",
+          },
+          {
+            es: "También pulimos detalles visuales, mejoramos el rendimiento y suavizamos las animaciones en distintas pantallas para que moverte por la app se sienta súper cómodo.",
+            en: "We also polished the interface, boosted performance, and smoothed animations across views so navigating the app feels seamless.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "patch-0-5-2",
     version: "0.5.2",
     title: {
@@ -70,6 +149,22 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
           {
             es: "Ajustamos las transiciones y animaciones en modales y vistas para que abrir, cerrar y desplazarte por la app se sienta más ágil y natural.",
             en: "We tuned transitions and animations across modals and views so opening, closing, and scrolling feels more responsive and natural.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Notificaciones Más Cuidadas y Scroll Preciso",
+          en: "Polished Notifications & Tighter Scroll",
+        },
+        paragraphs: [
+          {
+            es: "Actualizamos el cierre de notificaciones con un botón más cómodo al estilo iOS 26, alineado con el resto de la interfaz de la app.",
+            en: "We updated the notifications close control with a cleaner iOS 26 button that matches the rest of the app's design language.",
+          },
+          {
+            es: "También ajustamos el desplazamiento táctil en celular para que al llegar al tope superior no se pase del límite ni arrastre de más.",
+            en: "We also refined mobile touch scrolling so pulling at the top edge stays right within the modal bounds without over-scrolling.",
           },
         ],
       },

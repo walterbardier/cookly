@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Trophy, Award, Flame, ChevronRight } from 'lucide-react';
 import RecipeCard from './RecipeCard';
 import RecipeModal from './RecipeModal';
 import NotificationsModal from './NotificationsModal';
@@ -19,6 +19,9 @@ import { supabase } from '../lib/supabase';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const INITIAL_SUGGESTED_LIMIT = 4;
+
+const topFadeMask =
+  'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 56%, rgba(0,0,0,0) 100%)';
 
 function getActiveCategoryPillStyle(
   cat: { color: string; bgColor: string },
@@ -380,109 +383,113 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         )}
       </AnimatePresence>
 
-      {/* 1. Header Fijo iOS 26 con degradé suave y glassmorphism */}
-      <header
-        style={{
-          backgroundColor:
-            mode === 'dark'
-              ? 'rgba(14, 14, 17, 0.85)'
-              : 'rgba(242, 242, 247, 0.85)',
-          WebkitMaskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
-          maskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
-        }}
-        className="sticky top-0 z-30 mt-2 flex select-none items-center justify-between px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+20px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300"
-      >
-        <motion.div
-          animate={{ scale: isScrolled ? 0.96 : 1 }}
-          transition={{ duration: 0.25, ease: iosEase }}
-          className="flex origin-left items-center"
-        >
-          <img
-            src="/cookly-txt-beta-logo.png"
-            alt="Cookly"
-            className="pointer-events-none h-[38px] select-none object-contain"
-            onContextMenu={(e) => e.preventDefault()}
-            draggable={false}
-          />
-        </motion.div>
+      {/* 1. Header Fijo iOS 26: degradé con blur por detrás, íconos siempre a full opacidad encima */}
+      <header className="sticky top-0 z-30 mt-2 select-none px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+20px)]">
+        <div
+          aria-hidden="true"
+          style={{
+            backgroundColor:
+              mode === 'dark'
+                ? 'rgba(14, 14, 17, 0.88)'
+                : 'rgba(242, 242, 247, 0.88)',
+            WebkitMaskImage: topFadeMask,
+            maskImage: topFadeMask,
+          }}
+          className="pointer-events-none absolute inset-0 -z-[1] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300"
+        />
 
-        <div className="flex items-center gap-2">
-          {/* Botón redondo de Novedades, Misiones y Eventos (reemplaza la lupa) */}
-          <motion.button
-            type="button"
-            aria-label="News and missions"
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 480, damping: 28 }}
-            onClick={() => {
-              setSelectedArticle(null);
-              setShowNewsAndMissions(true);
-            }}
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              borderColor: 'var(--border-subtle)',
-            }}
-            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
+        <div className="relative z-10 flex items-center justify-between opacity-100">
+          <motion.div
+            animate={{ scale: isScrolled ? 0.96 : 1 }}
+            transition={{ duration: 0.25, ease: iosEase }}
+            className="flex origin-left items-center opacity-100"
           >
-            <Sparkles size={18} strokeWidth={2.2} />
-
-            {/* Punto de notificación según el tema seleccionado */}
-            <span
-              aria-hidden="true"
-              style={{
-                background: 'var(--accent-gradient)',
-                borderColor: 'var(--bg-surface)',
-                boxShadow: '0 0 8px var(--accent-ring)',
-              }}
-              className="pointer-events-none absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2"
+            <img
+              src="/cookly-txt-beta-logo.png"
+              alt="Cookly"
+              className="pointer-events-none h-[38px] select-none object-contain opacity-100"
+              onContextMenu={(e) => e.preventDefault()}
+              draggable={false}
             />
-          </motion.button>
+          </motion.div>
 
-          <motion.button
-            type="button"
-            aria-label="Notifications"
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.92 }}
-            transition={{ type: 'spring', stiffness: 480, damping: 28 }}
-            onClick={() => setShowNotifications(true)}
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              borderColor: 'var(--border-subtle)',
-            }}
-            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
-          >
-            <svg
-              width="19"
-              height="19"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.1"
-              strokeLinecap="round"
+          <div className="flex items-center gap-2 opacity-100">
+            {/* Botón redondo de Novedades, Misiones y Eventos */}
+            <motion.button
+              type="button"
+              aria-label="News and missions"
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 480, damping: 28 }}
+              onClick={() => {
+                setSelectedArticle(null);
+                setShowNewsAndMissions(true);
+              }}
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border opacity-100 shadow-[0_2px_10px_rgba(0,0,0,0.06)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.09)]"
             >
-              <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 01-3.46 0" />
-            </svg>
+              <Sparkles size={18} strokeWidth={2.2} className="opacity-100" />
 
-            <AnimatePresence>
-              {unreadCount > 0 && (
-                <motion.span
-                  initial={{ scale: 0, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0, opacity: 0 }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 26 }}
-                  style={{ borderColor: 'var(--bg-surface)' }}
-                  className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 bg-[#FF3B30] px-1 text-[10px] font-black text-white shadow-xs"
-                >
-                  {unreadCount}
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </motion.button>
+              {/* Punto de notificación según el tema seleccionado */}
+              <span
+                aria-hidden="true"
+                style={{
+                  background: 'var(--accent-gradient)',
+                  borderColor: 'var(--bg-surface)',
+                  boxShadow: '0 0 8px var(--accent-ring)',
+                }}
+                className="pointer-events-none absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 opacity-100"
+              />
+            </motion.button>
+
+            <motion.button
+              type="button"
+              aria-label="Notifications"
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 480, damping: 28 }}
+              onClick={() => setShowNotifications(true)}
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border-subtle)',
+              }}
+              className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border opacity-100 shadow-[0_2px_10px_rgba(0,0,0,0.06)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.09)]"
+            >
+              <svg
+                width="19"
+                height="19"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                className="opacity-100"
+              >
+                <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 01-3.46 0" />
+              </svg>
+
+              <AnimatePresence>
+                {unreadCount > 0 && (
+                  <motion.span
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    transition={{ type: 'spring', stiffness: 520, damping: 26 }}
+                    style={{ borderColor: 'var(--bg-surface)' }}
+                    className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 bg-[#FF3B30] px-1 text-[10px] font-black text-white opacity-100 shadow-xs"
+                  >
+                    {unreadCount}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.button>
+          </div>
         </div>
       </header>
 
@@ -638,7 +645,6 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           </section>
         )}
 
-
         {/* SECCIÓN 2: Receta destacada del día (size="featured") */}
         {!loading && featuredRecipe && (
           <section className="mb-8 px-5">
@@ -701,6 +707,135 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
             </div>
           </section>
         )}
+
+        {/* SECCIÓN 3.5: Marcos, Insignias y Misiones estilo iOS 26 (aura discreta + más margen abajo) */}
+        <section className="mb-11 px-5">
+          <motion.div
+            whileHover={{ y: -1.5 }}
+            whileTap={{ scale: 0.988 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+            onClick={() => {
+              setSelectedArticle(null);
+              setShowNewsAndMissions(true);
+            }}
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: '0 6px 20px rgba(0,0,0,0.045)',
+            }}
+            className="relative cursor-pointer overflow-hidden rounded-[30px] border p-4.5 backdrop-blur-2xl"
+          >
+            {/* Halo muy sutil en esquina superior derecha */}
+            <div
+              aria-hidden="true"
+              style={{
+                background: 'var(--accent-gradient)',
+                opacity: mode === 'dark' ? 0.08 : 0.06,
+              }}
+              className="pointer-events-none absolute -right-10 -top-10 h-24 w-24 rounded-full blur-2xl"
+            />
+
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span
+                  style={{
+                    background: 'var(--accent-gradient)',
+                    color: 'var(--accent-on-primary)',
+                  }}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-2xl shadow-2xs"
+                >
+                  <Trophy size={16} strokeWidth={2.4} />
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      style={{ color: 'var(--accent-text)' }}
+                      className="text-[10px] font-black uppercase tracking-wider"
+                    >
+                      {language === 'en' ? "What's New" : 'Novedad'}
+                    </span>
+                    <span
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent-text)',
+                      }}
+                      className="rounded-full px-2 py-0.5 text-[10px] font-black"
+                    >
+                      {claimedMissionIds.size}{' '}
+                      {language === 'en' ? 'claimed' : 'reclamados'}
+                    </span>
+                  </div>
+                  <h3 className="m-0 text-[17px] font-black tracking-[-0.3px]">
+                    {language === 'en'
+                      ? 'Frames, Badges & Missions'
+                      : 'Marcos, Insignias y Misiones'}
+                  </h3>
+                </div>
+              </div>
+
+              <span
+                style={{
+                  backgroundColor: 'var(--bg-pill)',
+                  color: 'var(--text-primary)',
+                }}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+              >
+                <ChevronRight size={16} strokeWidth={2.5} />
+              </span>
+            </div>
+
+            <p
+              style={{ color: 'var(--text-secondary)' }}
+              className="relative z-10 m-0 mt-2.5 text-xs font-semibold leading-relaxed"
+            >
+              {language === 'en'
+                ? 'Complete missions, earn weekly points, and unlock glowing avatar frames & profile badges.'
+                : 'Completá misiones, sumá puntos semanales y desbloqueá marcos luminosos e insignias para tu perfil.'}
+            </p>
+
+            {/* Píldoras resumidas de las 3 novedades */}
+            <div className="relative z-10 mt-3.5 grid grid-cols-3 gap-2">
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="flex items-center justify-center gap-1.5 rounded-[18px] border px-2.5 py-2 text-[11px] font-extrabold"
+              >
+                <Sparkles size={13} style={{ color: 'var(--accent-text)' }} />
+                <span className="truncate">
+                  {language === 'en' ? 'Frames' : 'Marcos'}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="flex items-center justify-center gap-1.5 rounded-[18px] border px-2.5 py-2 text-[11px] font-extrabold"
+              >
+                <Award size={13} style={{ color: 'var(--accent-text)' }} />
+                <span className="truncate">
+                  {language === 'en' ? 'Badges' : 'Insignias'}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="flex items-center justify-center gap-1.5 rounded-[18px] border px-2.5 py-2 text-[11px] font-extrabold"
+              >
+                <Flame size={13} style={{ color: 'var(--accent-text)' }} />
+                <span className="truncate">
+                  {language === 'en' ? 'Missions' : 'Misiones'}
+                </span>
+              </div>
+            </div>
+          </motion.div>
+        </section>
 
         {/* SECCIÓN 4: Categorías + Selección filtrable (size="medium") */}
         <section className="mb-8">

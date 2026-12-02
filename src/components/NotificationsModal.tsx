@@ -1,25 +1,46 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Trophy } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { translations } from '../utils/translations';
+import { getFrameDefinition, getFrameName, FrameId } from '../data/profileFrames';
+import { getBadgeById } from '../data/profileBadges';
 import UserProfile from './UserProfile';
 import CommentsModal from './CommentsModal';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+
+const topFadeMask =
+  'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 52%, rgba(0,0,0,0) 100%)';
 
 type Props = {
   onClose: () => void;
   onOpenPatchNote?: (patchId?: string) => void;
 };
 
+function parseRewardPatchId(patchId?: string | null): {
+  kind: 'frame' | 'badge';
+  id: string;
+} | null {
+  if (!patchId || !patchId.startsWith('reward:')) return null;
+  const parts = patchId.split(':');
+  if (parts.length < 3) return null;
+  const kind = parts[1];
+  const id = parts.slice(2).join(':');
+  if (kind === 'frame' || kind === 'badge') {
+    return { kind, id };
+  }
+  return null;
+}
+
 export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) {
   const { user } = useAuth();
   const { language } = useLanguage();
   const { mode } = useTheme();
+  const lang: 'es' | 'en' = language === 'en' ? 'en' : 'es';
   const t = translations[language].notifications;
 
   const [notifications, setNotifications] = useState<any[]>([]);
@@ -158,20 +179,24 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
         }}
         className="max-h-[86vh] w-full max-w-[460px] touch-pan-y select-none overflow-y-auto overscroll-none rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px] [-webkit-overflow-scrolling:auto]"
       >
-        {/* Header Glassmorphism Sticky iOS 26 */}
-        <div
-          style={{
-            backgroundColor:
-              mode === 'dark'
-                ? 'rgba(24, 24, 30, 0.85)'
-                : 'rgba(247, 247, 250, 0.85)',
-            borderColor: 'var(--border-subtle)',
-          }}
-          className="sticky top-0 z-20 rounded-t-[34px] border-b px-5 pb-3.5 pt-3 backdrop-blur-2xl backdrop-saturate-[180%]"
-        >
-          <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15 sm:hidden" />
+        {/* Header Sticky iOS 26 con degradé y blur debajo del título y botón cerrar */}
+        <div className="sticky top-0 z-20 rounded-t-[34px] px-5 pb-6 pt-3">
+          <div
+            aria-hidden="true"
+            style={{
+              backgroundColor:
+                mode === 'dark'
+                  ? 'rgba(24, 24, 30, 0.92)'
+                  : 'rgba(247, 247, 250, 0.92)',
+              WebkitMaskImage: topFadeMask,
+              maskImage: topFadeMask,
+            }}
+            className="pointer-events-none absolute inset-0 -z-[1] rounded-t-[34px] backdrop-blur-2xl backdrop-saturate-[180%]"
+          />
 
-          <div className="flex items-center justify-between">
+          <div className="relative z-10 mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15 sm:hidden" />
+
+          <div className="relative z-10 flex items-center justify-between">
             <h2 className="m-0 text-[20px] font-black tracking-[-0.35px]">
               {t.title}
             </h2>
@@ -205,7 +230,7 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
           </div>
         </div>
 
-        <div className="px-5 pt-3.5 pb-8">
+        <div className="px-5 pt-1.5 pb-8">
           {loading ? (
             <div className="flex select-none flex-col items-center justify-center gap-3 py-14">
               <motion.div
@@ -248,7 +273,49 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
               {notifications.map((notif, index) => {
                 const isComment = notif.type === 'comment';
                 const isPatchNote = notif.type === 'patch_note';
+                const isRewardUnlocked = notif.type === 'reward_unlocked';
+                const isSystemCard = isPatchNote || isRewardUnlocked;
                 const isUnread = !notif.read;
+
+                const rewardParsed = isRewardUnlocked
+                  ? parseRewardPatchId(notif.patch_id)
+                  : null;
+
+                let rewardTitle =
+                  lang === 'en'
+                    ? 'Reward unlocked'
+                    : 'Recompensa desbloqueada';
+                let rewardSubtitle =
+                  lang === 'en'
+                    ? 'You claimed a new reward.'
+                    : 'Reclamaste una nueva recompensa.';
+                let rewardAccent = 'var(--accent-primary)';
+                let rewardBadgeEmoji: string | null = null;
+
+                if (rewardParsed?.kind === 'frame') {
+                  const frameDef = getFrameDefinition(rewardParsed.id as FrameId);
+                  const frameName = getFrameName(frameDef, lang);
+                  rewardAccent = frameDef?.color || 'var(--accent-primary)';
+                  rewardTitle =
+                    lang === 'en'
+                      ? `Unlocked frame: ${frameName}`
+                      : `Marco desbloqueado: ${frameName}`;
+                  rewardSubtitle =
+                    lang === 'en'
+                      ? `Profile frame "${frameName}" added to your collection.`
+                      : `Marco de perfil "${frameName}" disponible en tu colección.`;
+                } else if (rewardParsed?.kind === 'badge') {
+                  const badgeDef = getBadgeById(rewardParsed.id);
+                  if (badgeDef) {
+                    rewardAccent = badgeDef.accentColor;
+                    rewardBadgeEmoji = badgeDef.emoji;
+                    rewardTitle =
+                      lang === 'en'
+                        ? `Unlocked badge: ${badgeDef.badgeName.en}`
+                        : `Insignia desbloqueada: ${badgeDef.badgeName.es}`;
+                    rewardSubtitle = badgeDef.badgeDescription[lang];
+                  }
+                }
 
                 const followBadgeBg =
                   mode === 'dark' ? '#27272A' : 'var(--text-primary)';
@@ -268,6 +335,8 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
                     onClick={() => {
                       if (isPatchNote) {
                         onOpenPatchNote?.(notif.patch_id);
+                      } else if (isRewardUnlocked) {
+                        onOpenPatchNote?.();
                       } else if (isComment && notif.recipe) {
                         setOpenCommentsRecipe(notif.recipe);
                       } else if (notif.sender?.id) {
@@ -276,14 +345,33 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
                     }}
                     style={{
                       backgroundColor: 'var(--bg-surface)',
-                      borderColor: isUnread
+                      borderColor: isRewardUnlocked
+                        ? rewardAccent
+                        : isUnread
                         ? 'var(--accent-primary)'
                         : 'var(--border-subtle)',
+                      boxShadow: isRewardUnlocked
+                        ? `0 6px 20px ${rewardAccent}24`
+                        : '0 2px 10px rgba(0,0,0,0.025)',
                     }}
-                    className="flex cursor-pointer items-center gap-3 rounded-[22px] border p-3 shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-all duration-200"
+                    className="flex cursor-pointer items-center gap-3 rounded-[22px] border p-3 transition-all duration-200"
                   >
                     <div className="relative h-12 w-12 shrink-0">
-                      {isPatchNote ? (
+                      {isRewardUnlocked ? (
+                        <div
+                          style={{
+                            backgroundColor: `${rewardAccent}22`,
+                            color: rewardAccent,
+                          }}
+                          className="flex h-full w-full items-center justify-center rounded-full text-xl ring-2 ring-white/20"
+                        >
+                          {rewardBadgeEmoji ? (
+                            <span>{rewardBadgeEmoji}</span>
+                          ) : (
+                            <Trophy size={20} strokeWidth={2.4} />
+                          )}
+                        </div>
+                      ) : isPatchNote ? (
                         <div
                           style={{
                             backgroundColor:
@@ -310,7 +398,7 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
                         />
                       )}
 
-                      {!isPatchNote && (
+                      {!isSystemCard && (
                         <div
                           style={
                             isComment
@@ -346,7 +434,34 @@ export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) 
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      {isPatchNote ? (
+                      {isRewardUnlocked ? (
+                        <>
+                          <span
+                            style={{
+                              backgroundColor: `${rewardAccent}22`,
+                              color: rewardAccent,
+                            }}
+                            className="inline-block rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider"
+                          >
+                            {rewardParsed?.kind === 'frame'
+                              ? lang === 'en'
+                                ? 'New Frame'
+                                : 'Nuevo Marco'
+                              : lang === 'en'
+                              ? 'New Badge'
+                              : 'Nueva Insignia'}
+                          </span>
+                          <p className="m-0 mt-1 truncate text-[13.5px] font-extrabold leading-[1.35]">
+                            {rewardTitle}
+                          </p>
+                          <p
+                            style={{ color: 'var(--text-secondary)' }}
+                            className="m-0 mt-0.5 line-clamp-2 text-xs font-medium"
+                          >
+                            {rewardSubtitle}
+                          </p>
+                        </>
+                      ) : isPatchNote ? (
                         <>
                           <p className="m-0 truncate text-[13.5px] font-extrabold leading-[1.35]">
                             {notif.title || 'Nueva nota del parche'}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -6,6 +6,7 @@ import { CATEGORIES } from '../data/mockData';
 import type { Recipe } from '../data/mockData';
 import RecipeModal from './RecipeModal';
 import FramedAvatar from './FramedAvatar';
+import ProfileBadgesShowcase from './ProfileBadgesShowcase';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { useLikes } from '../context/LikesContext';
@@ -18,6 +19,23 @@ import {
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const smoothFadeTransition = { duration: 0.18, ease: iosEase } as const;
+const MAX_EQUIPPED_BADGES = 3;
+
+function parseEquippedBadges(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim() && !seen.has(item)) {
+      seen.add(item);
+      result.push(item);
+      if (result.length >= MAX_EQUIPPED_BADGES) break;
+    }
+  }
+
+  return result;
+}
 
 function isIosDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -161,6 +179,20 @@ function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
                 </div>
               ))}
             </div>
+
+            {/* Insignias Skeleton */}
+            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5">
+              {[24, 28, 22].map((w, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    backgroundColor: 'var(--bg-pill)',
+                    width: `${w * 4}px`,
+                  }}
+                  className="h-7 animate-pulse rounded-full"
+                />
+              ))}
+            </div>
           </div>
         </div>
 
@@ -250,6 +282,7 @@ export default function UserProfile({ userId, onClose }: Props) {
   const { language } = useLanguage();
   const { mode } = useTheme();
   const t = translations[language];
+  const lang: 'es' | 'en' = language === 'en' ? 'en' : 'es';
 
   const [profile, setProfile] = useState<any>(null);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -263,6 +296,38 @@ export default function UserProfile({ userId, onClose }: Props) {
 
   const { initializeLikes } = useLikes();
 
+  const equippedBadges = useMemo(
+    () => parseEquippedBadges(profile?.equipped_badges),
+    [profile?.equipped_badges]
+  );
+
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyPosition = body.style.position;
+    const prevBodyWidth = body.style.width;
+    const prevBodyTop = body.style.top;
+    const scrollYPos = window.scrollY;
+
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.width = '100%';
+    body.style.top = `-${scrollYPos}px`;
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.position = prevBodyPosition;
+      body.style.width = prevBodyWidth;
+      body.style.top = prevBodyTop;
+      window.scrollTo(0, scrollYPos);
+    };
+  }, []);
+
   useEffect(() => {
     if (!userId) return;
 
@@ -271,7 +336,9 @@ export default function UserProfile({ userId, onClose }: Props) {
       try {
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
-          .select('id, name, username, bio, avatar, banner, interests, equipped_frame_id')
+          .select(
+            'id, name, username, bio, avatar, banner, interests, equipped_frame_id, equipped_badges'
+          )
           .eq('id', userId)
           .single();
 
@@ -423,7 +490,7 @@ export default function UserProfile({ userId, onClose }: Props) {
         backgroundColor: 'var(--bg-app)',
         color: 'var(--text-primary)',
       }}
-      className="fixed inset-0 z-[100] flex h-screen w-screen select-none flex-col overflow-y-auto pb-12 transition-colors duration-300"
+      className="fixed inset-0 z-[100] flex h-dvh w-screen select-none flex-col overflow-y-auto overscroll-none pb-12 transition-colors duration-300"
     >
       <AnimatePresence>
         {toast && (
@@ -630,6 +697,14 @@ export default function UserProfile({ userId, onClose }: Props) {
                       </div>
                     ))}
                   </div>
+
+                  {/* Insignias equipadas del usuario */}
+                  <ProfileBadgesShowcase
+                    badgeIds={equippedBadges}
+                    lang={lang}
+                    maxBadges={MAX_EQUIPPED_BADGES}
+                    className="mt-3.5"
+                  />
                 </div>
               </div>
 

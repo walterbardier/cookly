@@ -106,6 +106,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   const { language } = useLanguage();
   const t = translations[language].recipeModal;
@@ -217,6 +218,31 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       window.scrollTo(0, scrollYPos);
     };
   }, []);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length > 0) {
+      touchStartYRef.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const el = scrollContainerRef.current;
+    if (!el || touchStartYRef.current === null || e.touches.length === 0) return;
+
+    const currentY = e.touches[0].clientY;
+    const deltaY = currentY - touchStartYRef.current;
+
+    if (el.scrollTop <= 0 && deltaY > 0) {
+      el.scrollTop = 0;
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchStartYRef.current = null;
+  };
 
   const handleCloseModal = () => {
     clearDeepLinkFromUrl();
@@ -409,6 +435,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       <motion.div
         ref={scrollContainerRef}
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         initial={{ y: '100%', scale: 0.985 }}
         animate={{ y: 0, scale: 1 }}
         exit={{ y: '100%', scale: 0.985 }}
@@ -417,7 +446,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
+        className="relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-none rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:auto]"
       >
         {/* Toast iOS 26 */}
         <AnimatePresence>

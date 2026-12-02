@@ -6,7 +6,9 @@ import { CATEGORIES, Recipe } from "../data/mockData";
 import RecipeModal from "./RecipeModal";
 import ConfigurationModal from "./ConfigurationModal";
 import FramedAvatar from "./FramedAvatar";
+import ProfileBadgesShowcase from "./ProfileBadgesShowcase";
 import { PROFILE_FRAMES } from "../data/profileFrames";
+import { BADGE_MILESTONES } from "../data/profileBadges";
 import { useLanguage } from "../context/LanguageContext";
 import { translations } from "../utils/translations";
 import { supabase } from "../lib/supabase";
@@ -17,6 +19,7 @@ import { useTheme, ThemeMode } from "../context/ThemeContext";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const BIO_MAX_LENGTH = 80;
+const MAX_EQUIPPED_BADGES = 3;
 
 function getCategoryTagStyle(
   cat: { color: string; bgColor: string },
@@ -65,6 +68,11 @@ export default function ProfileTab() {
     () => new Set()
   );
 
+  const [unlockedBadgeIds, setUnlockedBadgeIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [equippedBadges, setEquippedBadges] = useState<string[]>([]);
+
   const [interests, setInterests] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"recipes" | "saved">("recipes");
 
@@ -73,6 +81,7 @@ export default function ProfileTab() {
   const [isScrolled, setIsScrolled] = useState(false);
 
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [editData, setEditData] = useState({
     name: "",
@@ -80,11 +89,22 @@ export default function ProfileTab() {
     bio: "",
     interests: [] as string[],
     equipped_frame_id: null as string | null,
+    equipped_badges: [] as string[],
   });
 
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const badgesStorageKey = useMemo(() => {
+    const uid = user?.id || "guest";
+    return `cookly_unlocked_badges_${uid}`;
+  }, [user?.id]);
+
+  const equippedBadgesStorageKey = useMemo(() => {
+    const uid = user?.id || "guest";
+    return `cookly_equipped_badges_${uid}`;
+  }, [user?.id]);
 
   const avatarPreviewUrl = useMemo(() => {
     if (!avatarFile) return null;
@@ -141,6 +161,71 @@ export default function ProfileTab() {
     []
   );
 
+  const refreshUnlockedBadgesAndEquipped = useCallback(
+    async (userId: string, profileEquipped?: unknown) => {
+      const nextBadges = new Set<string>();
+
+      const { data: badgeClaimsData, error } = await supabase
+        .from("badge_claims")
+        .select("badge_id")
+        .eq("user_id", userId);
+
+      if (!error && Array.isArray(badgeClaimsData)) {
+        badgeClaimsData.forEach((row: any) => {
+          if (row.badge_id) nextBadges.add(row.badge_id);
+        });
+      }
+
+      if (nextBadges.size === 0) {
+        try {
+          const saved = localStorage.getItem(badgesStorageKey);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+              parsed.forEach((id) => {
+                if (typeof id === "string") nextBadges.add(id);
+              });
+            }
+          }
+        } catch {
+          // ignorar error de storage
+        }
+      }
+
+      let initialEquipped: string[] = [];
+      if (Array.isArray(profileEquipped)) {
+        initialEquipped = profileEquipped
+          .filter((id): id is string => typeof id === "string")
+          .slice(0, MAX_EQUIPPED_BADGES);
+      } else {
+        try {
+          const savedEq = localStorage.getItem(equippedBadgesStorageKey);
+          if (savedEq) {
+            const parsedEq = JSON.parse(savedEq);
+            if (Array.isArray(parsedEq)) {
+              initialEquipped = parsedEq
+                .filter((id): id is string => typeof id === "string")
+                .slice(0, MAX_EQUIPPED_BADGES);
+            }
+          }
+        } catch {
+          // ignorar error de storage
+        }
+      }
+
+      const filteredEquipped = initialEquipped.filter((id) =>
+        nextBadges.has(id)
+      );
+      filteredEquipped.forEach((id) => nextBadges.add(id));
+
+      setUnlockedBadgeIds(nextBadges);
+      setEquippedBadges(filteredEquipped);
+
+      return { nextBadges, filteredEquipped };
+    },
+    [badgesStorageKey, equippedBadgesStorageKey]
+  );
+
   useEffect(() => {
     if (!user) return;
 
@@ -177,6 +262,10 @@ export default function ProfileTab() {
       }
 
       await refreshClaimedFrames(user.id, profileData.equipped_frame_id);
+      const { filteredEquipped } = await refreshUnlockedBadgesAndEquipped(
+        user.id,
+        profileData.equipped_badges
+      );
 
       setEditData({
         name: profileData.name || "",
@@ -184,33 +273,41 @@ export default function ProfileTab() {
         bio: (profileData.bio || "").slice(0, BIO_MAX_LENGTH),
         interests: profileData.interests || [],
         equipped_frame_id: profileData.equipped_frame_id || null,
+        equipped_badges: filteredEquipped,
       });
 
       setInterests(profileData.interests || []);
     };
 
     loadData();
-  }, [user, refreshClaimedFrames]);
+  }, [user, refreshClaimedFrames, refreshUnlockedBadgesAndEquipped]);
 
   const myRecipes = recipes.filter((recipe) => recipe.author_id === user?.id);
   const savedList = recipes.filter((recipe) => savedRecipes.has(recipe.id));
 
   const startEditing = async () => {
+    let latestEquipped = equippedBadges;
+    if (user) {
+      const res = await refreshUnlockedBadgesAndEquipped(
+        user.id,
+        profile?.equipped_badges
+      );
+      latestEquipped = res.filteredEquipped;
+      await refreshClaimedFrames(user.id, profile?.equipped_frame_id);
+    }
+
     setEditData({
       name: profile?.name || "",
       username: profile?.username || "",
       bio: (profile?.bio || "").slice(0, BIO_MAX_LENGTH),
       interests: profile?.interests || [],
       equipped_frame_id: profile?.equipped_frame_id || null,
+      equipped_badges: latestEquipped,
     });
 
     setAvatarFile(null);
     setBannerFile(null);
     setIsEditing(true);
-
-    if (user) {
-      await refreshClaimedFrames(user.id, profile?.equipped_frame_id);
-    }
   };
 
   const cancelEditing = async () => {
@@ -228,12 +325,17 @@ export default function ProfileTab() {
       if (freshProfile) {
         setProfile(freshProfile);
         await refreshClaimedFrames(user.id, freshProfile.equipped_frame_id);
+        const { filteredEquipped } = await refreshUnlockedBadgesAndEquipped(
+          user.id,
+          freshProfile.equipped_badges
+        );
         setEditData({
           name: freshProfile.name || "",
           username: freshProfile.username || "",
           bio: (freshProfile.bio || "").slice(0, BIO_MAX_LENGTH),
           interests: freshProfile.interests || [],
           equipped_frame_id: freshProfile.equipped_frame_id || null,
+          equipped_badges: filteredEquipped,
         });
       }
     }
@@ -281,48 +383,72 @@ export default function ProfileTab() {
     }));
   };
 
+  const handleToggleBadgeInEdit = (badgeId: string) => {
+    if (!unlockedBadgeIds.has(badgeId)) return;
+    setEditData((prev) => {
+      const exists = prev.equipped_badges.includes(badgeId);
+      if (exists) {
+        return {
+          ...prev,
+          equipped_badges: prev.equipped_badges.filter((id) => id !== badgeId),
+        };
+      }
+      if (prev.equipped_badges.length >= MAX_EQUIPPED_BADGES) {
+        return prev;
+      }
+      return {
+        ...prev,
+        equipped_badges: [...prev.equipped_badges, badgeId],
+      };
+    });
+  };
+
   const saveProfile = async () => {
-    if (!user || !profile) return;
+    if (!user || !profile || isSaving) return;
 
-    const cleanedBio = editData.bio.slice(0, BIO_MAX_LENGTH);
-    let avatarUrl = profile.avatar;
-    let bannerUrl = profile.banner;
+    setIsSaving(true);
+    try {
+      const cleanedBio = editData.bio.slice(0, BIO_MAX_LENGTH);
+      const cleanedBadges = editData.equipped_badges
+        .filter((id) => unlockedBadgeIds.has(id))
+        .slice(0, MAX_EQUIPPED_BADGES);
 
-    if (avatarFile) {
-      const fileName = `${user.id}-avatar-${Date.now()}`;
-      const { error: uploadError } = await supabase.storage
-        .from("avatars")
-        .upload(fileName, avatarFile);
+      let avatarUrl = profile.avatar;
+      let bannerUrl = profile.banner;
 
-      if (!uploadError) {
-        const { data } = supabase.storage
+      if (avatarFile) {
+        const fileName = `${user.id}-avatar-${Date.now()}`;
+        const { error: uploadError } = await supabase.storage
           .from("avatars")
-          .getPublicUrl(fileName);
-        avatarUrl = data.publicUrl;
+          .upload(fileName, avatarFile);
+
+        if (!uploadError) {
+          const { data } = supabase.storage
+            .from("avatars")
+            .getPublicUrl(fileName);
+          avatarUrl = data.publicUrl;
+        }
+      } else if (profile.avatar === null) {
+        avatarUrl = null;
       }
-    } else if (profile.avatar === null) {
-      avatarUrl = null;
-    }
 
-    if (bannerFile) {
-      const fileName = `${user.id}-banner-${Date.now()}`;
-      const { error: uploadError } = await supabase.storage
-        .from("avatars")
-        .upload(fileName, bannerFile);
-
-      if (!uploadError) {
-        const { data } = supabase.storage
+      if (bannerFile) {
+        const fileName = `${user.id}-banner-${Date.now()}`;
+        const { error: uploadError } = await supabase.storage
           .from("avatars")
-          .getPublicUrl(fileName);
-        bannerUrl = data.publicUrl;
-      }
-    } else if (profile.banner === null) {
-      bannerUrl = null;
-    }
+          .upload(fileName, bannerFile);
 
-    const { error } = await supabase
-      .from("profiles")
-      .update({
+        if (!uploadError) {
+          const { data } = supabase.storage
+            .from("avatars")
+            .getPublicUrl(fileName);
+          bannerUrl = data.publicUrl;
+        }
+      } else if (profile.banner === null) {
+        bannerUrl = null;
+      }
+
+      const basePayload = {
         name: editData.name,
         username: editData.username,
         bio: cleanedBio,
@@ -330,32 +456,56 @@ export default function ProfileTab() {
         banner: bannerUrl,
         interests: editData.interests,
         equipped_frame_id: editData.equipped_frame_id,
-      })
-      .eq("id", user.id);
+      };
 
-    if (error) {
-      console.error(error);
-      return;
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          ...basePayload,
+          equipped_badges: cleanedBadges,
+        })
+        .eq("id", user.id);
+
+      if (error) {
+        console.error("Error actualizando perfil en Supabase:", error);
+        setToast(
+          language === "en"
+            ? "Could not save profile changes"
+            : "No se pudieron guardar los cambios"
+        );
+        setTimeout(() => setToast(null), 3000);
+        return;
+      }
+
+      try {
+        localStorage.setItem(
+          equippedBadgesStorageKey,
+          JSON.stringify(cleanedBadges)
+        );
+      } catch {
+        // ignorar error de storage
+      }
+
+      setProfile({
+        ...profile,
+        ...basePayload,
+        equipped_badges: cleanedBadges,
+      });
+
+      setEquippedBadges(cleanedBadges);
+      setInterests(editData.interests);
+      setAvatarFile(null);
+      setBannerFile(null);
+      setIsEditing(false);
+
+      setToast(t.profileSaved);
+
+      setTimeout(() => {
+        setToast(null);
+      }, 3000);
+    } finally {
+      setIsSaving(false);
     }
-
-    setProfile({
-      ...profile,
-      ...editData,
-      bio: cleanedBio,
-      avatar: avatarUrl,
-      banner: bannerUrl,
-    });
-
-    setInterests(editData.interests);
-    setAvatarFile(null);
-    setBannerFile(null);
-    setIsEditing(false);
-
-    setToast(t.profileSaved);
-
-    setTimeout(() => {
-      setToast(null);
-    }, 3000);
   };
 
   const displayRecipes = activeTab === "recipes" ? myRecipes : savedList;
@@ -429,6 +579,7 @@ export default function ProfileTab() {
                 <motion.button
                   type="button"
                   aria-label="Cancel editing"
+                  disabled={isSaving}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.92 }}
                   transition={{ type: "spring", stiffness: 480, damping: 28 }}
@@ -438,7 +589,7 @@ export default function ProfileTab() {
                     color: "var(--text-secondary)",
                     borderColor: "var(--border-subtle)",
                   }}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-colors hover:text-[#FF3B30]"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-colors hover:text-[#FF3B30] disabled:opacity-50"
                 >
                   <X size={18} strokeWidth={2.5} />
                 </motion.button>
@@ -446,11 +597,12 @@ export default function ProfileTab() {
                 <motion.button
                   type="button"
                   aria-label="Save profile"
+                  disabled={isSaving}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.92 }}
                   transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={saveProfile}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-none bg-[#34C759] text-white shadow-[0_6px_18px_rgba(52,199,89,0.35)] transition-shadow hover:shadow-[0_8px_22px_rgba(52,199,89,0.45)]"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-none bg-[#34C759] text-white shadow-[0_6px_18px_rgba(52,199,89,0.35)] transition-shadow hover:shadow-[0_8px_22px_rgba(52,199,89,0.45)] disabled:opacity-60"
                 >
                   <Check size={19} strokeWidth={3} />
                 </motion.button>
@@ -909,6 +1061,119 @@ export default function ProfileTab() {
                 </div>
               ))}
             </div>
+
+            {/* Selector de hasta 3 insignias en modo editar */}
+            <AnimatePresence initial={false}>
+              {isEditing && (
+                <motion.div
+                  key="profile-badges-picker"
+                  initial={{ opacity: 0, maxHeight: 0, y: -6 }}
+                  animate={{ opacity: 1, maxHeight: 320, y: 0 }}
+                  exit={{ opacity: 0, maxHeight: 0, y: -6 }}
+                  transition={{ duration: 0.3, ease: iosEase }}
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="mt-3.5 overflow-hidden rounded-[22px] border text-center"
+                >
+                  <div className="p-3">
+                    <div className="mb-2 flex items-center justify-between px-1">
+                      <span
+                        style={{ color: "var(--text-muted)" }}
+                        className="text-[11px] font-extrabold uppercase tracking-wider"
+                      >
+                        {lang === "en"
+                          ? "Showcase Badges (up to 3)"
+                          : "Insignias en perfil (hasta 3)"}
+                      </span>
+                      <span
+                        style={{ color: "var(--accent-text)" }}
+                        className="text-[11px] font-black"
+                      >
+                        {editData.equipped_badges.length}/{MAX_EQUIPPED_BADGES}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {BADGE_MILESTONES.map((badge) => {
+                        const isUnlocked = unlockedBadgeIds.has(badge.badgeId);
+                        const isSelected = editData.equipped_badges.includes(
+                          badge.badgeId
+                        );
+                        const isMaxReached =
+                          !isSelected &&
+                          editData.equipped_badges.length >=
+                            MAX_EQUIPPED_BADGES;
+
+                        if (!isUnlocked) {
+                          return (
+                            <button
+                              key={badge.badgeId}
+                              type="button"
+                              disabled
+                              aria-disabled="true"
+                              style={{
+                                backgroundColor: "var(--bg-pill)",
+                                color: "var(--text-muted)",
+                                borderColor: "var(--border-subtle)",
+                              }}
+                              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold opacity-55"
+                            >
+                              <Lock size={11} />
+                              <span>{badge.badgeName[lang]}</span>
+                            </button>
+                          );
+                        }
+
+                        return (
+                          <motion.button
+                            key={badge.badgeId}
+                            type="button"
+                            whileTap={{ scale: 0.95 }}
+                            disabled={isMaxReached}
+                            onClick={() => handleToggleBadgeInEdit(badge.badgeId)}
+                            style={
+                              isSelected
+                                ? {
+                                    backgroundColor: `${badge.accentColor}24`,
+                                    color: "var(--text-primary)",
+                                    borderColor: badge.accentColor,
+                                  }
+                                : {
+                                    backgroundColor: "var(--bg-surface)",
+                                    color: "var(--text-primary)",
+                                    borderColor: "var(--border-subtle)",
+                                  }
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            <span>{badge.emoji}</span>
+                            <span>{badge.badgeName[lang]}</span>
+                            {isSelected && (
+                              <Check
+                                size={12}
+                                style={{ color: badge.accentColor }}
+                              />
+                            )}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Insignias seleccionadas debajo de los contadores (reutilizable en otro perfil) */}
+            {!isEditing && (
+              <ProfileBadgesShowcase
+                badgeIds={equippedBadges}
+                lang={lang}
+                maxBadges={MAX_EQUIPPED_BADGES}
+                className="mt-3.5"
+              />
+            )}
           </div>
         </motion.div>
 
