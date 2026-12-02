@@ -1,0 +1,295 @@
+export type LocalizedText = {
+  es: string;
+  en: string;
+};
+
+export type PatchNoteArticle = {
+  id: string;
+  version: string;
+  title: LocalizedText;
+  date: string;
+  summary: LocalizedText;
+  sections: {
+    heading: LocalizedText;
+    paragraphs: LocalizedText[];
+  }[];
+};
+
+export const PATCH_NOTES: PatchNoteArticle[] = [
+  {
+    id: "patch-0-5-1",
+    version: "0.5.1",
+    title: {
+      es: "Nuevos Marcos y Misiones, Rendimiento y Pulido de UI",
+      en: "New Frames & Missions, Performance & UI Polish",
+    },
+    date: "2026-12-02",
+    summary: {
+      es: "Sumamos más misiones y marcos con estilo propio, sincronización en tiempo real al abrir novedades y misiones, y mejoras de rendimiento y transiciones en perfiles.",
+      en: "We added more missions and distinctive frames, live sync when opening News & Missions, and performance and transition upgrades across profiles.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Nuevas Misiones y Marcos",
+          en: "New Missions & Frames",
+        },
+        paragraphs: [
+          {
+            es: "Ampliamos las misiones activas con nuevos objetivos de comunidad y colección, acompañados de marcos con brillos y detalles ornamentales como coronas y hojas.",
+            en: "We expanded active missions with fresh community and collection goals, paired with frames featuring glows and ornaments like crowns and leaves.",
+          },
+          {
+            es: "Ahora el componente de avatar con marco se comparte entre tu perfil y el perfil de otros usuarios, evitando repeticiones y manteniendo la misma calidad visual en todas partes.",
+            en: "The framed avatar component is now shared across your profile and other users' profiles, keeping visuals consistent while cutting duplication.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Sincronización al Abrir y Mejoras de Rendimiento",
+          en: "Open-Time Sync & Performance Gains",
+        },
+        paragraphs: [
+          {
+            es: "Cada vez que abrís el modal de Novedades y Misiones se consultan nuevamente tus métricas y el estado real de tus recompensas reclamadas.",
+            en: "Every time you open the News & Missions modal, your metrics and actual claimed reward status are refreshed.",
+          },
+          {
+            es: "Optimizamos las cargas y consultas para que revisar misiones, editar tu perfil o visitar el perfil de otro usuario sea más ágil.",
+            en: "We streamlined data fetching so checking missions, editing your profile, or viewing another user's profile feels snappier.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Mejoras de UI y Transiciones",
+          en: "UI & Transition Polish",
+        },
+        paragraphs: [
+          {
+            es: "Incorporamos un estado de carga tipo skeleton en los perfiles de otros usuarios con un fade-in suave, evitando parpadeos con la vista anterior.",
+            en: "We added a skeleton loading view for other users' profiles with a smooth fade-in, preventing brief flashes of the underlying screen.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "patch-0-5-0",
+    version: "0.5.0",
+    title: {
+      es: "Eventos, Misiones, Marcos Coleccionables y Mejoras de UI",
+      en: "Events, Missions, Collectible Frames & UI Polish",
+    },
+    date: "2026-12-02",
+    summary: {
+      es: "Sumamos eventos y misiones por metas, marcos desbloqueables en el perfil, novedades más claras y ajustes de interfaz para que cada interacción se sienta más fluida.",
+      en: "We added goal-based events and missions, unlockable profile frames, clearer patch notes, and UI refinements for a smoother everyday experience.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Eventos y Misiones",
+          en: "Events & Missions",
+        },
+        paragraphs: [
+          {
+            es: "Completá objetivos en distintas áreas de la app —como publicar recetas públicas, dar me gusta y seguir a otras personas— para avanzar en tus misiones.",
+            en: "Complete goals across different areas of the app—such as publishing public recipes, giving likes, and following others—to progress through your missions.",
+          },
+          {
+            es: "Cada vez que abrís el modal de Novedades y Misiones se actualiza tu progreso y se verifica qué recompensas ya tenés reclamadas.",
+            en: "Whenever you open News & Missions, your progress refreshes and checks which rewards you have already claimed.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Marcos Desbloqueables y Coleccionables",
+          en: "Unlockable & Collectible Frames",
+        },
+        paragraphs: [
+          {
+            es: "Reclamá marcos exclusivos al cumplir misiones y equipalos desde el modo de edición de tu perfil para darle estilo a tu avatar.",
+            en: "Claim exclusive frames by completing missions and equip them in profile edit mode to give your avatar a signature look.",
+          },
+          {
+            es: "En la edición de perfil podés ver todos los marcos: los desbloqueados aparecen listos para elegir y los que aún te faltan se muestran bloqueados.",
+            en: "In profile edit mode, you can see all frames: unlocked ones are ready to select while remaining ones stay locked until earned.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Sección de Novedades y Perfil Más Personalizable",
+          en: "News Hub & Deeper Profile Customization",
+        },
+        paragraphs: [
+          {
+            es: "Organizamos las notas del parche con artículos detallados y soporte bilingüe para que siempre leas las novedades en tu idioma.",
+            en: "We organized patch notes into clear articles with bilingual support so you can always read updates in your chosen language.",
+          },
+          {
+            es: "Tu perfil sigue sumando opciones para reflejar tu estilo culinario de forma clara y rápida.",
+            en: "Your profile continues expanding with options to showcase your culinary identity clearly and effortlessly.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Ajustes de UI para Mejor Experiencia",
+          en: "UI Refinements for a Smoother Experience",
+        },
+        paragraphs: [
+          {
+            es: "Perfeccionamos las transiciones, los encabezados con degradé y blur, y las alturas del modal para que navegar entre novedades, misiones y artículos sea más cómodo.",
+            en: "We refined transitions, blur-fade headers, and modal sizing so moving between news, missions, and articles feels seamless.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "patch-0-4-0",
+    version: "0.4.0",
+    title: {
+      es: "Modo Oscuro, Temas Cítricos y Lista de Compras",
+      en: "Dark Mode, Citrus Themes & Shopping Basket",
+    },
+    date: "2026-12-02",
+    summary: {
+      es: "Cuidá tu vista con el nuevo modo oscuro, personalizá la app con temas cítricos y organizá tus ingredientes con la nueva lista de compras inteligente.",
+      en: "Ease eye strain with dark mode, customize the app with citrus themes, and organize ingredients with the smart shopping basket.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Modo Oscuro",
+          en: "Dark Mode",
+        },
+        paragraphs: [
+          {
+            es: "Ya podés cambiar entre apariencia clara y oscura en cualquier momento desde Configuración.",
+            en: "Switch between light and dark appearance anytime from Settings.",
+          },
+          {
+            es: "Es ideal para cocinar o revisar recetas con poca luz sin encandilarte y manteniendo todo legible.",
+            en: "Great for cooking or checking recipes in low light without glare while keeping everything easy to read.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Temas Cítricos",
+          en: "Citrus Themes",
+        },
+        paragraphs: [
+          {
+            es: "Al clásico Naranja original se suman dos nuevos estilos cítricos (Lima y Limón) que podés elegir en Configuración.",
+            en: "Alongside the classic Original Orange, two new citrus styles (Lime and Lemon) are now available in Settings.",
+          },
+          {
+            es: "Cada tema adapta los acentos visuales de la interfaz para que la app se sienta fresca y a tu gusto.",
+            en: "Each theme adapts interface accents so the app feels fresh and tailored to your style.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Lista de Compras Inteligente",
+          en: "Smart Shopping Basket",
+        },
+        paragraphs: [
+          {
+            es: "Pensamos la lista de compras para que ir al supermercado sea mucho más rápido y ordenado.",
+            en: "We designed the shopping basket to make grocery runs faster and better organized.",
+          },
+          {
+            es: "Podés sumar ingredientes de tus recetas o agregar ítems manuales, tildar lo que ya cargaste al carrito y tener siempre claro qué te falta sin anotar en papeles sueltos.",
+            en: "Add ingredients from your recipes or type custom items, check off what you put in your cart, and keep track of what is left without loose notes.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "patch-0-3-0",
+    version: "0.3.0",
+    title: {
+      es: "Rediseño de Interfaz, Banner, Intereses y Recetas Privadas",
+      en: "UI Redesign, Banner, Interests & Private Recipes",
+    },
+    date: "2026-11-20",
+    summary: {
+      es: "Renovamos toda la experiencia visual de la app y sumamos más control sobre tu perfil y tus recetas: banner, intereses culinarios y visibilidad pública o privada.",
+      en: "We refreshed the app's visual experience and added more control over your profile and recipes: banner, food interests, and public or private visibility.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Rediseño de Interfaz y Home Más Dinámico",
+          en: "UI Redesign & More Dynamic Home",
+        },
+        paragraphs: [
+          {
+            es: "Actualizamos el aspecto general de toda la app con transiciones más suaves, tarjetas más limpias y una navegación más intuitiva.",
+            en: "We updated the overall look of the app with smoother transitions, cleaner cards, and more intuitive navigation.",
+          },
+          {
+            es: "También renovamos el Home para que sea más intuitivo y muestre distintas propuestas más variadas y dinámicas al entrar.",
+            en: "We also refreshed the Home screen to make it more intuitive and show varied, dynamic content as you browse.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Banner en el Perfil",
+          en: "Profile Banner",
+        },
+        paragraphs: [
+          {
+            es: "Ahora podés subir una imagen de portada en tu perfil para darle tu propia identidad visual.",
+            en: "You can now upload a cover banner to your profile to give it your own visual identity.",
+          },
+          {
+            es: "Entrá a editar tu perfil, elegí una foto para el banner y guardá los cambios al instante.",
+            en: "Open profile edit mode, pick an image for your banner, and save changes right away.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Intereses Culinarios",
+          en: "Food Interests",
+        },
+        paragraphs: [
+          {
+            es: "Seleccioná tus categorías o comidas favoritas en tu perfil para contarle a la comunidad qué te gusta cocinar y comer.",
+            en: "Pick your favorite categories or dishes on your profile to show the community what you love cooking and eating.",
+          },
+          {
+            es: "Así tus amigos y seguidores pueden conocer tus gustos de un vistazo cuando visitan tu perfil.",
+            en: "That way friends and followers can see your tastes at a glance when visiting your profile.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Recetas Públicas y Privadas",
+          en: "Public & Private Recipes",
+        },
+        paragraphs: [
+          {
+            es: "Al crear una receta ahora podés decidir si querés compartirla de forma pública o guardarla como privada para vos.",
+            en: "When creating a recipe, you can now choose whether to share it publicly or keep it private for yourself.",
+          },
+          {
+            es: "¿Cambiaste de opinión más adelante? Podés modificar su visibilidad en cualquier momento incluso después de haberla publicado.",
+            en: "Changed your mind later? You can update its visibility anytime even after publishing.",
+          },
+        ],
+      },
+    ],
+  },
+];

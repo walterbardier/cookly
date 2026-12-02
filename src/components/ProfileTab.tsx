@@ -1,16 +1,19 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Pencil, Check, Trash2, X } from "lucide-react";
+import { Pencil, Check, Trash2, X, Lock } from "lucide-react";
 
 import { CATEGORIES, Recipe } from "../data/mockData";
 import RecipeModal from "./RecipeModal";
+import ConfigurationModal from "./ConfigurationModal";
+import FramedAvatar from "./FramedAvatar";
+import { PROFILE_FRAMES } from "../data/profileFrames";
 import { useLanguage } from "../context/LanguageContext";
 import { translations } from "../utils/translations";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { useRecipes } from "../context/RecipesContext";
 import { useSaves } from "../context/SavesContext";
-import { useTheme, ThemeMode, CitrusAccent } from "../context/ThemeContext";
+import { useTheme, ThemeMode } from "../context/ThemeContext";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const BIO_MAX_LENGTH = 80;
@@ -44,10 +47,12 @@ function getCategoryTagStyle(
 }
 
 export default function ProfileTab() {
-  const { language, setLanguage } = useLanguage();
-  const { mode, setMode, accent, setAccent } = useTheme();
+  const { language } = useLanguage();
+  const { mode } = useTheme();
   const t = translations[language].profile as Record<string, any>;
   const { user } = useAuth();
+
+  const lang: "es" | "en" = language === "en" ? "en" : "es";
 
   const { recipes } = useRecipes();
   const { savedRecipes } = useSaves();
@@ -55,6 +60,10 @@ export default function ProfileTab() {
   const [profile, setProfile] = useState<any>(null);
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
+
+  const [claimedFrameIds, setClaimedFrameIds] = useState<Set<string>>(
+    () => new Set()
+  );
 
   const [interests, setInterests] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"recipes" | "saved">("recipes");
@@ -70,6 +79,7 @@ export default function ProfileTab() {
     username: "",
     bio: "",
     interests: [] as string[],
+    equipped_frame_id: null as string | null,
   });
 
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -107,6 +117,30 @@ export default function ProfileTab() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const refreshClaimedFrames = useCallback(
+    async (userId: string, fallbackEquippedFrameId?: string | null) => {
+      const { data: claimsData, error } = await supabase
+        .from("mission_claims")
+        .select("reward_frame_id")
+        .eq("user_id", userId);
+
+      if (error) {
+        console.error("Error cargando marcos reclamados:", error);
+        return;
+      }
+
+      const frames = new Set<string>();
+      (claimsData || []).forEach((row: any) => {
+        if (row.reward_frame_id) frames.add(row.reward_frame_id);
+      });
+      if (fallbackEquippedFrameId) {
+        frames.add(fallbackEquippedFrameId);
+      }
+      setClaimedFrameIds(frames);
+    },
+    []
+  );
+
   useEffect(() => {
     if (!user) return;
 
@@ -142,33 +176,41 @@ export default function ProfileTab() {
         setFollowingCount(followingTotal || 0);
       }
 
+      await refreshClaimedFrames(user.id, profileData.equipped_frame_id);
+
       setEditData({
         name: profileData.name || "",
         username: profileData.username || "",
         bio: (profileData.bio || "").slice(0, BIO_MAX_LENGTH),
         interests: profileData.interests || [],
+        equipped_frame_id: profileData.equipped_frame_id || null,
       });
 
       setInterests(profileData.interests || []);
     };
 
     loadData();
-  }, [user]);
+  }, [user, refreshClaimedFrames]);
 
   const myRecipes = recipes.filter((recipe) => recipe.author_id === user?.id);
   const savedList = recipes.filter((recipe) => savedRecipes.has(recipe.id));
 
-  const startEditing = () => {
+  const startEditing = async () => {
     setEditData({
       name: profile?.name || "",
       username: profile?.username || "",
       bio: (profile?.bio || "").slice(0, BIO_MAX_LENGTH),
       interests: profile?.interests || [],
+      equipped_frame_id: profile?.equipped_frame_id || null,
     });
 
     setAvatarFile(null);
     setBannerFile(null);
     setIsEditing(true);
+
+    if (user) {
+      await refreshClaimedFrames(user.id, profile?.equipped_frame_id);
+    }
   };
 
   const cancelEditing = async () => {
@@ -185,11 +227,13 @@ export default function ProfileTab() {
 
       if (freshProfile) {
         setProfile(freshProfile);
+        await refreshClaimedFrames(user.id, freshProfile.equipped_frame_id);
         setEditData({
           name: freshProfile.name || "",
           username: freshProfile.username || "",
           bio: (freshProfile.bio || "").slice(0, BIO_MAX_LENGTH),
           interests: freshProfile.interests || [],
+          equipped_frame_id: freshProfile.equipped_frame_id || null,
         });
       }
     }
@@ -227,6 +271,14 @@ export default function ProfileTab() {
           : [...prev.interests, catId],
       };
     });
+  };
+
+  const handleSelectFrameInEdit = (frameId: string | null) => {
+    if (frameId !== null && !claimedFrameIds.has(frameId)) return;
+    setEditData((prev) => ({
+      ...prev,
+      equipped_frame_id: frameId,
+    }));
   };
 
   const saveProfile = async () => {
@@ -277,6 +329,7 @@ export default function ProfileTab() {
         avatar: avatarUrl,
         banner: bannerUrl,
         interests: editData.interests,
+        equipped_frame_id: editData.equipped_frame_id,
       })
       .eq("id", user.id);
 
@@ -305,60 +358,14 @@ export default function ProfileTab() {
     }, 3000);
   };
 
-  const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      console.error(error);
-    }
-  };
-
   const displayRecipes = activeTab === "recipes" ? myRecipes : savedList;
   const activeAvatarSrc = avatarPreviewUrl || profile?.avatar || null;
   const activeBannerSrc = bannerPreviewUrl || profile?.banner || null;
   const isBioAtLimit = editData.bio.length >= BIO_MAX_LENGTH;
 
-  const modeOptions: { id: ThemeMode; label: string; icon: string }[] = [
-    {
-      id: "light",
-      label: language === "en" ? "Light" : "Claro",
-      icon: "☀️",
-    },
-    {
-      id: "dark",
-      label: language === "en" ? "Dark" : "Oscuro",
-      icon: "🌙",
-    },
-  ];
-
-  const accentOptions: {
-    id: CitrusAccent;
-    label: string;
-    tag: string;
-    color: string;
-    swatchBg: string;
-  }[] = [
-    {
-      id: "orange",
-      label: language === "en" ? "Orange" : "Naranja",
-      tag: language === "en" ? "Original" : "Original",
-      color: "#FF6B35",
-      swatchBg: "linear-gradient(135deg, #FF6B35 0%, #FF9A5C 100%)",
-    },
-    {
-      id: "lime",
-      label: language === "en" ? "Lime" : "Lima",
-      tag: language === "en" ? "Citrus" : "Cítrico",
-      color: "#84CC16",
-      swatchBg: "linear-gradient(135deg, #84CC16 0%, #A3E635 100%)",
-    },
-    {
-      id: "lemon",
-      label: language === "en" ? "Lemon" : "Limón",
-      tag: language === "en" ? "Lime-Lemon" : "Limón-Verde",
-      color: "#A3E635",
-      swatchBg: "linear-gradient(135deg, #BEF264 0%, #D9F99D 100%)",
-    },
-  ];
+  const previewFrameId = isEditing
+    ? editData.equipped_frame_id
+    : profile?.equipped_frame_id;
 
   return (
     <div
@@ -551,42 +558,15 @@ export default function ProfileTab() {
           </div>
 
           <div className="px-5 pb-6">
-            {/* Avatar */}
+            {/* Avatar compartido con marco luminoso y ornamentos (corona / hojas) */}
             <div className="relative z-[2] -mt-[46px] mb-3.5 flex justify-center">
-              <div className="group relative inline-block">
-                {activeAvatarSrc ? (
-                  <img
-                    src={activeAvatarSrc}
-                    alt={profile?.name}
-                    draggable={false}
-                    onContextMenu={(e) => e.preventDefault()}
-                    style={{ borderColor: "var(--bg-surface)" }}
-                    className="pointer-events-none h-[88px] w-[88px] select-none rounded-full border-4 object-cover shadow-[0_8px_22px_rgba(0,0,0,0.14)]"
-                  />
-                ) : (
-                  <div
-                    style={{
-                      backgroundColor: "var(--bg-pill)",
-                      borderColor: "var(--bg-surface)",
-                    }}
-                    className="flex h-[88px] w-[88px] items-center justify-center rounded-full border-4 shadow-[0_8px_22px_rgba(0,0,0,0.1)]"
-                  >
-                    <svg
-                      width="34"
-                      height="34"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="var(--text-muted)"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
-                  </div>
-                )}
-
+              <FramedAvatar
+                frameId={previewFrameId}
+                src={activeAvatarSrc}
+                alt={profile?.name || "Avatar"}
+                size={88}
+                className="group"
+              >
                 {isEditing && activeAvatarSrc && (
                   <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                     <button
@@ -599,29 +579,188 @@ export default function ProfileTab() {
                     </button>
                   </div>
                 )}
+              </FramedAvatar>
 
-                {isEditing && (
-                  <label
-                    style={{
-                      borderColor: "var(--bg-surface)",
-                      background: "var(--accent-gradient)",
-                      color: "var(--accent-on-primary)",
-                    }}
-                    className="absolute bottom-0 right-0 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm transition-transform duration-200 hover:scale-105 active:scale-95"
-                  >
-                    <Pencil size={12} strokeWidth={2.5} />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      hidden
-                      onChange={(e) =>
-                        setAvatarFile(e.target.files?.[0] ?? null)
-                      }
-                    />
-                  </label>
-                )}
-              </div>
+              {isEditing && (
+                <label
+                  style={{
+                    borderColor: "var(--bg-surface)",
+                    background: "var(--accent-gradient)",
+                    color: "var(--accent-on-primary)",
+                  }}
+                  className="absolute bottom-0 right-[calc(50%-44px)] z-[5] flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 shadow-sm transition-transform duration-200 hover:scale-105 active:scale-95"
+                >
+                  <Pencil size={12} strokeWidth={2.5} />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) =>
+                      setAvatarFile(e.target.files?.[0] ?? null)
+                    }
+                  />
+                </label>
+              )}
             </div>
+
+            {/* Selector de Marcos con animación fluida estilo iOS al entrar/salir de editar */}
+            <AnimatePresence initial={false}>
+              {isEditing && (
+                <motion.div
+                  key="avatar-frame-picker"
+                  initial={{ opacity: 0, maxHeight: 0, y: -8, scale: 0.98 }}
+                  animate={{ opacity: 1, maxHeight: 260, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, maxHeight: 0, y: -6, scale: 0.98 }}
+                  transition={{
+                    duration: 0.34,
+                    ease: iosEase,
+                    opacity: { duration: 0.24, ease: iosEase },
+                  }}
+                  style={{
+                    backgroundColor: "var(--bg-subtle)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="mb-3.5 overflow-hidden rounded-[22px] border text-center"
+                >
+                  <div className="p-3">
+                    <p
+                      style={{ color: "var(--text-muted)" }}
+                      className="m-0 mb-2 text-[11px] font-extrabold uppercase tracking-wider"
+                    >
+                      {language === "en"
+                        ? "Avatar Frame"
+                        : "Marco de foto de perfil"}
+                    </p>
+
+                    <motion.div
+                      initial="hidden"
+                      animate="visible"
+                      variants={{
+                        hidden: {},
+                        visible: {
+                          transition: {
+                            staggerChildren: 0.03,
+                            delayChildren: 0.05,
+                          },
+                        },
+                      }}
+                      className="flex flex-wrap items-center justify-center gap-2"
+                    >
+                      <motion.button
+                        type="button"
+                        variants={{
+                          hidden: { opacity: 0, y: 6, scale: 0.95 },
+                          visible: {
+                            opacity: 1,
+                            y: 0,
+                            scale: 1,
+                            transition: { duration: 0.24, ease: iosEase },
+                          },
+                        }}
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => handleSelectFrameInEdit(null)}
+                        style={
+                          editData.equipped_frame_id === null
+                            ? {
+                                background: "var(--accent-gradient)",
+                                color: "var(--accent-on-primary)",
+                              }
+                            : {
+                                backgroundColor: "var(--bg-surface)",
+                                color: "var(--text-secondary)",
+                                borderColor: "var(--border-subtle)",
+                              }
+                        }
+                        className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors"
+                      >
+                        {language === "en" ? "No frame" : "Sin marco"}
+                      </motion.button>
+
+                      {PROFILE_FRAMES.map((frame) => {
+                        const isUnlocked = claimedFrameIds.has(frame.id);
+                        const isSelected =
+                          isUnlocked && editData.equipped_frame_id === frame.id;
+                        const isLightLime =
+                          frame.lightTextOnBadge ||
+                          frame.color === "#D9F99D" ||
+                          frame.color === "#A3E635";
+
+                        if (!isUnlocked) {
+                          return (
+                            <motion.button
+                              key={frame.id}
+                              type="button"
+                              disabled
+                              aria-disabled="true"
+                              variants={{
+                                hidden: { opacity: 0, y: 6, scale: 0.95 },
+                                visible: {
+                                  opacity: 0.6,
+                                  y: 0,
+                                  scale: 1,
+                                  transition: { duration: 0.24, ease: iosEase },
+                                },
+                              }}
+                              style={{
+                                backgroundColor: "var(--bg-pill)",
+                                color: "var(--text-muted)",
+                                borderColor: "var(--border-subtle)",
+                              }}
+                              className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold"
+                            >
+                              <Lock size={12} />
+                              <span>{frame.name[lang]}</span>
+                            </motion.button>
+                          );
+                        }
+
+                        return (
+                          <motion.button
+                            key={frame.id}
+                            type="button"
+                            variants={{
+                              hidden: { opacity: 0, y: 6, scale: 0.95 },
+                              visible: {
+                                opacity: 1,
+                                y: 0,
+                                scale: 1,
+                                transition: { duration: 0.24, ease: iosEase },
+                              },
+                            }}
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() => handleSelectFrameInEdit(frame.id)}
+                            style={
+                              isSelected
+                                ? {
+                                    background:
+                                      frame.badgeGradient || frame.color,
+                                    color: isLightLime ? "#18181B" : "#FFFFFF",
+                                    borderColor: frame.color,
+                                    boxShadow: frame.ringCss,
+                                  }
+                                : {
+                                    backgroundColor: "var(--bg-surface)",
+                                    color: "var(--text-primary)",
+                                    borderColor: frame.color,
+                                  }
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors"
+                          >
+                            <span
+                              style={{
+                                background: frame.badgeGradient || frame.color,
+                              }}
+                              className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                            />
+                            <span>{frame.name[lang]}</span>
+                          </motion.button>
+                        );
+                      })}
+                    </motion.div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Datos del usuario */}
             <div className="text-center">
@@ -997,271 +1136,11 @@ export default function ProfileTab() {
         </AnimatePresence>
       </div>
 
-      {/* Modal de Ajustes estilo iOS 26 */}
-      <AnimatePresence>
-        {showSettings && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.24, ease: iosEase }}
-            onClick={() => setShowSettings(false)}
-            className="fixed inset-0 z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
-          >
-            <motion.div
-              onClick={(e) => e.stopPropagation()}
-              initial={{ y: "100%", scale: 0.98 }}
-              animate={{ y: 0, scale: 1 }}
-              exit={{ y: "100%", scale: 0.98 }}
-              transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              style={{
-                backgroundColor: "var(--bg-subtle)",
-                color: "var(--text-primary)",
-              }}
-              className="w-full max-w-[460px] rounded-t-[34px] p-5 shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
-            >
-              <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15 sm:hidden" />
-
-              <div className="mb-5 flex items-center justify-between">
-                <h3 className="m-0 text-[20px] font-black tracking-[-0.35px]">
-                  {t.settings}
-                </h3>
-
-                <motion.button
-                  type="button"
-                  aria-label="Close settings"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.9 }}
-                  onClick={() => setShowSettings(false)}
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    color: "var(--text-secondary)",
-                    borderColor: "var(--border-subtle)",
-                  }}
-                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border text-xs font-extrabold shadow-2xs transition-colors"
-                >
-                  ✕
-                </motion.button>
-              </div>
-
-              <div className="flex flex-col gap-3 pb-2">
-                {/* 1. Modo Claro / Oscuro + 2. Colores Cítricos (Naranja / Lima / Limón) */}
-                <div
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
-                  }}
-                  className="rounded-[22px] border p-4 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
-                >
-                  {/* Fila superior: Modo Claro / Oscuro */}
-                  <div className="mb-4 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <span
-                        style={{ backgroundColor: "var(--bg-pill)" }}
-                        className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                      >
-                        🎨
-                      </span>
-                      <div>
-                        <span className="block text-sm font-extrabold">
-                          {t.theme || (language === "en" ? "Theme" : "Tema")}
-                        </span>
-                        <span
-                          style={{ color: "var(--text-muted)" }}
-                          className="block text-[11px] font-semibold"
-                        >
-                          {language === "en"
-                            ? "Light or dark appearance"
-                            : "Apariencia clara u oscura"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        backgroundColor: "var(--bg-pill)",
-                        borderColor: "var(--border-subtle)",
-                      }}
-                      className="relative flex rounded-full border p-1"
-                    >
-                      {modeOptions.map((m) => {
-                        const isSelected = mode === m.id;
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => setMode(m.id)}
-                            style={{
-                              color: isSelected
-                                ? "var(--text-primary)"
-                                : "var(--text-muted)",
-                            }}
-                            className="relative z-[1] flex cursor-pointer items-center gap-1 rounded-full border-none bg-transparent px-3 py-1.5 text-xs font-extrabold transition-colors duration-200"
-                          >
-                            {isSelected && (
-                              <motion.div
-                                layoutId="ios26-theme-mode-thumb"
-                                transition={{
-                                  type: "spring",
-                                  stiffness: 520,
-                                  damping: 32,
-                                }}
-                                style={{ backgroundColor: "var(--bg-surface)" }}
-                                className="absolute inset-0 -z-[1] rounded-full shadow-[0_3px_8px_rgba(0,0,0,0.1)]"
-                              />
-                            )}
-                            <span>{m.icon}</span>
-                            <span>{m.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Fila inferior: 3 Opciones Cítricas (Naranja / Lima / Limón) */}
-                  <div
-                    style={{ borderColor: "var(--border-subtle)" }}
-                    className="border-t pt-3.5"
-                  >
-                    <span
-                      style={{ color: "var(--text-muted)" }}
-                      className="mb-2.5 block text-[11px] font-extrabold uppercase tracking-[0.05em]"
-                    >
-                      {language === "en" ? "Citrus color" : "Color cítrico"}
-                    </span>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      {accentOptions.map((opt) => {
-                        const active = accent === opt.id;
-                        return (
-                          <motion.button
-                            key={opt.id}
-                            type="button"
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => setAccent(opt.id)}
-                            style={{
-                              backgroundColor: active
-                                ? "var(--accent-soft)"
-                                : "var(--bg-subtle)",
-                              borderColor: active
-                                ? opt.color
-                                : "var(--border-subtle)",
-                            }}
-                            className="flex cursor-pointer flex-col items-start gap-1.5 rounded-[18px] border p-2.5 text-left transition-all"
-                          >
-                            <div className="flex w-full items-center justify-between">
-                              <span
-                                style={{ background: opt.swatchBg }}
-                                className="h-4 w-4 rounded-full shadow-2xs"
-                              />
-                              {active && (
-                                <span
-                                  style={{ color: "var(--accent-text)" }}
-                                  className="text-[11px] font-black"
-                                >
-                                  ✓
-                                </span>
-                              )}
-                            </div>
-
-                            <span className="text-xs font-extrabold">
-                              {opt.label}
-                            </span>
-                            <span
-                              style={{ color: "var(--text-muted)" }}
-                              className="text-[10px] font-bold"
-                            >
-                              {opt.tag}
-                            </span>
-                          </motion.button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Switch de Idioma */}
-                <div
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
-                  }}
-                  className="flex items-center justify-between rounded-[22px] border p-4 shadow-[0_2px_10px_rgba(0,0,0,0.025)]"
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      style={{ backgroundColor: "var(--bg-pill)" }}
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                    >
-                      🌐
-                    </span>
-                    <span className="text-sm font-extrabold">{t.language}</span>
-                  </div>
-
-                  <div
-                    style={{
-                      backgroundColor: "var(--bg-pill)",
-                      borderColor: "var(--border-subtle)",
-                    }}
-                    className="relative flex rounded-full border p-1"
-                  >
-                    {(["es", "en"] as const).map((langOption) => {
-                      const isSelected = language === langOption;
-                      return (
-                        <button
-                          key={langOption}
-                          type="button"
-                          onClick={() => setLanguage(langOption)}
-                          style={{
-                            color: isSelected
-                              ? "var(--text-primary)"
-                              : "var(--text-muted)",
-                          }}
-                          className="relative z-[1] cursor-pointer rounded-full border-none bg-transparent px-3.5 py-1.5 text-xs font-extrabold uppercase transition-colors duration-200"
-                        >
-                          {isSelected && (
-                            <motion.div
-                              layoutId="ios26-language-switch-thumb"
-                              transition={{
-                                type: "spring",
-                                stiffness: 520,
-                                damping: 32,
-                              }}
-                              style={{ backgroundColor: "var(--bg-surface)" }}
-                              className="absolute inset-0 -z-[1] rounded-full shadow-[0_3px_8px_rgba(0,0,0,0.1)]"
-                            />
-                          )}
-                          {langOption.toUpperCase()}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Cerrar sesión */}
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.985 }}
-                  onClick={handleLogout}
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
-                  }}
-                  className="flex w-full cursor-pointer items-center justify-between rounded-[22px] border px-4 py-4 text-sm font-extrabold text-[#FF3B30] shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-colors"
-                >
-                  <span className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF3B30]/10 text-base">
-                      🚪
-                    </span>
-                    <span>{t.logout}</span>
-                  </span>
-                  <span style={{ color: "var(--text-muted)" }}>→</span>
-                </motion.button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Modal de Ajustes separado */}
+      <ConfigurationModal
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+      />
 
       <AnimatePresence>
         {openRecipe && (

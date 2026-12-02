@@ -87,7 +87,7 @@ export const translations = {
       language: "Idioma",
       logout: "Cerrar sesión",
 
-      profileSaved: "Perfil actualizado correctamente",
+      profileSaved: "Perfil actualizado",
 
       publicRecipes: "Recetas públicas",
     },
@@ -256,7 +256,7 @@ export const translations = {
       language: "Language",
       logout: "Log out",
 
-      profileSaved: "Profile updated successfully",
+      profileSaved: "Profile updated",
 
       publicRecipes: "Public recipes",
     },

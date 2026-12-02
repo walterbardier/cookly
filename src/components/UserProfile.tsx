@@ -5,12 +5,14 @@ import { useAuth } from '../context/AuthContext';
 import { CATEGORIES } from '../data/mockData';
 import type { Recipe } from '../data/mockData';
 import RecipeModal from './RecipeModal';
+import FramedAvatar from './FramedAvatar';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { useLikes } from '../context/LikesContext';
 import { translations } from '../utils/translations';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+const smoothFadeTransition = { duration: 0.18, ease: iosEase } as const;
 
 function getCategoryTagStyle(
   cat: { color: string; bgColor: string },
@@ -29,6 +31,194 @@ function getCategoryTagStyle(
     borderColor: `${cat.color}33`,
     color: cat.color,
   };
+}
+
+function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
+  return (
+    <motion.div
+      key="user-profile-skeleton"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={smoothFadeTransition}
+      className="flex flex-1 flex-col"
+    >
+      {/* Header Sticky Skeleton */}
+      <header
+        style={{
+          backgroundColor:
+            mode === 'dark'
+              ? 'rgba(14, 14, 17, 0.9)'
+              : 'rgba(242, 242, 247, 0.9)',
+          WebkitMaskImage:
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
+          maskImage:
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
+        }}
+        className="sticky top-0 z-30 flex select-none items-center justify-between px-5 pb-7 pt-[calc(env(safe-area-inset-top,44px)+12px)] backdrop-blur-[20px] backdrop-saturate-[180%]"
+      >
+        <div
+          style={{ backgroundColor: 'var(--bg-pill)' }}
+          className="h-6 w-36 animate-pulse rounded-full"
+        />
+        <div
+          style={{ backgroundColor: 'var(--bg-pill)' }}
+          className="h-10 w-10 animate-pulse rounded-full"
+        />
+      </header>
+
+      <div className="mx-auto w-full max-w-[520px] px-4 pt-1">
+        {/* Tarjeta de Perfil Skeleton */}
+        <div
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+          }}
+          className="mb-4 overflow-hidden rounded-[32px] border shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+        >
+          {/* Banner Skeleton */}
+          <div
+            style={{ backgroundColor: 'var(--bg-pill)' }}
+            className="h-[135px] w-full animate-pulse"
+          />
+
+          <div className="px-5 pb-6 text-center">
+            {/* Avatar Skeleton superpuesto */}
+            <div className="relative z-[2] -mt-[46px] mb-3 flex justify-center">
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-pill)',
+                  borderColor: 'var(--bg-surface)',
+                }}
+                className="h-[84px] w-[84px] animate-pulse rounded-full border-4 shadow-[0_8px_20px_rgba(0,0,0,0.12)]"
+              />
+            </div>
+
+            {/* Nombre, usuario y bio Skeleton */}
+            <div className="flex flex-col items-center">
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="mb-2 h-6 w-40 animate-pulse rounded-full"
+              />
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="mb-3 h-4 w-24 animate-pulse rounded-full"
+              />
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="mb-1.5 h-3.5 w-60 animate-pulse rounded-full"
+              />
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="mb-4 h-3.5 w-44 animate-pulse rounded-full"
+              />
+            </div>
+
+            {/* Botón Seguir Skeleton */}
+            <div
+              style={{ backgroundColor: 'var(--bg-pill)' }}
+              className="mb-4 h-11 w-full animate-pulse rounded-[20px]"
+            />
+
+            {/* 3 Contadores Skeleton */}
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="flex flex-col items-center rounded-[18px] border px-1 py-2.5"
+                >
+                  <div
+                    style={{ backgroundColor: 'var(--bg-pill)' }}
+                    className="h-5 w-8 animate-pulse rounded-full"
+                  />
+                  <div
+                    style={{ backgroundColor: 'var(--bg-pill)' }}
+                    className="mt-1.5 h-3 w-14 animate-pulse rounded-full"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Intereses Skeleton */}
+        <div
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+          }}
+          className="mb-4 rounded-[32px] border p-5 shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+        >
+          <div
+            style={{ backgroundColor: 'var(--bg-pill)' }}
+            className="mb-3 h-3 w-20 animate-pulse rounded-full"
+          />
+          <div className="flex flex-wrap gap-2">
+            {[24, 28, 20, 24].map((w, idx) => (
+              <div
+                key={idx}
+                style={{
+                  backgroundColor: 'var(--bg-pill)',
+                  width: `${w * 4}px`,
+                }}
+                className="h-8 animate-pulse rounded-[20px]"
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Recetas Públicas Skeleton */}
+        <div className="mb-5">
+          <div
+            style={{ backgroundColor: 'var(--bg-pill)' }}
+            className="mb-3 ml-1 h-5 w-36 animate-pulse rounded-full"
+          />
+
+          <div
+            style={{ backgroundColor: 'var(--border-subtle)' }}
+            className="flex flex-col gap-[2px] overflow-hidden rounded-[24px] shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+          >
+            {[0, 1, 2].map((index) => {
+              const isFirst = index === 0;
+              const isLast = index === 2;
+              const itemRadiusClass = isFirst
+                ? 'rounded-t-[24px] rounded-b-[6px]'
+                : isLast
+                  ? 'rounded-t-[6px] rounded-b-[24px]'
+                  : 'rounded-[6px]';
+
+              return (
+                <div
+                  key={index}
+                  style={{ backgroundColor: 'var(--bg-surface)' }}
+                  className={`flex items-center gap-3.5 p-3 ${itemRadiusClass}`}
+                >
+                  <div
+                    style={{ backgroundColor: 'var(--bg-pill)' }}
+                    className="h-16 w-16 shrink-0 animate-pulse rounded-[14px]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div
+                      style={{ backgroundColor: 'var(--bg-pill)' }}
+                      className="h-4 w-3/4 animate-pulse rounded-full"
+                    />
+                    <div
+                      style={{ backgroundColor: 'var(--bg-pill)' }}
+                      className="mt-2 h-3 w-1/2 animate-pulse rounded-full"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
 }
 
 type Props = {
@@ -142,368 +332,320 @@ export default function UserProfile({ userId, onClose }: Props) {
     }
   };
 
-  if (loading) {
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.25, ease: iosEase }}
-        style={{ backgroundColor: 'var(--bg-app)' }}
-        className="fixed inset-0 z-[110] flex select-none items-center justify-center"
-      >
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ repeat: Infinity, duration: 0.85, ease: 'linear' }}
-          style={{
-            borderColor: 'var(--accent-soft)',
-            borderTopColor: 'var(--accent-primary)',
-          }}
-          className="h-10 w-10 rounded-full border-[3.5px] shadow-[0_4px_14px_rgba(255,107,53,0.25)]"
-        />
-      </motion.div>
-    );
-  }
-
-  if (!profile) return null;
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.34, ease: iosEase }}
+      transition={smoothFadeTransition}
       style={{
         backgroundColor: 'var(--bg-app)',
         color: 'var(--text-primary)',
       }}
       className="fixed inset-0 z-[100] flex h-screen w-screen select-none flex-col overflow-y-auto pb-12 transition-colors duration-300"
     >
-      {/* Header Sticky con degradé de desvanecimiento */}
-      <motion.header
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.32, ease: iosEase }}
-        style={{
-          backgroundColor:
-            mode === 'dark'
-              ? 'rgba(14, 14, 17, 0.9)'
-              : 'rgba(242, 242, 247, 0.9)',
-          WebkitMaskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
-          maskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
-        }}
-        className="sticky top-0 z-30 flex select-none items-center justify-between px-5 pb-7 pt-[calc(env(safe-area-inset-top,44px)+12px)] backdrop-blur-[20px] backdrop-saturate-[180%]"
-      >
-        <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.4px]">
-          {profile.name}
-        </h2>
-
-        <motion.button
-          type="button"
-          aria-label="Cerrar"
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.92 }}
-          onClick={onClose}
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            color: 'var(--text-primary)',
-            borderColor: 'var(--border-subtle)',
-          }}
-          className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border text-sm font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
-        >
-          ✕
-        </motion.button>
-      </motion.header>
-
-      <div className="mx-auto w-full max-w-[520px] px-4 pt-1">
-        {/* Tarjeta de Perfil principal con Banner limpio */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.38, ease: iosEase, delay: 0.04 }}
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-          }}
-          className="mb-4 overflow-hidden rounded-[32px] border shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
-        >
-          <div
-            style={{
-              background: profile.banner
-                ? `url(${profile.banner}) center/cover no-repeat`
-                : 'var(--accent-gradient)',
-            }}
-            className="relative h-[135px] w-full"
+      <AnimatePresence mode="wait" initial={false}>
+        {loading ? (
+          <UserProfileSkeletonContent mode={mode} />
+        ) : !profile ? (
+          <motion.div
+            key="user-profile-empty"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={smoothFadeTransition}
+            className="flex-1"
+          />
+        ) : (
+          <motion.div
+            key={`user-profile-${profile.id}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={smoothFadeTransition}
+            className="flex flex-1 flex-col"
           >
-            <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-black/15 to-transparent" />
-          </div>
-
-          <div className="px-5 pb-6 text-center">
-            <div className="relative z-[2] -mt-[46px] mb-3 flex justify-center">
-              {profile.avatar ? (
-                <img
-                  src={profile.avatar}
-                  alt={profile.name}
-                  draggable={false}
-                  onContextMenu={(e) => e.preventDefault()}
-                  style={{ borderColor: 'var(--bg-surface)' }}
-                  className="pointer-events-none h-[84px] w-[84px] select-none rounded-full border-4 object-cover shadow-[0_8px_20px_rgba(0,0,0,0.15)]"
-                />
-              ) : (
-                <div
-                  style={{
-                    backgroundColor: 'var(--bg-pill)',
-                    borderColor: 'var(--bg-surface)',
-                  }}
-                  className="flex h-[84px] w-[84px] items-center justify-center rounded-full border-4 shadow-[0_8px_20px_rgba(0,0,0,0.15)]"
-                >
-                  <svg
-                    width="34"
-                    height="34"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="var(--text-muted)"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
-                </div>
-              )}
-            </div>
-
-            <h1 className="m-0 mb-0.5 text-[22px] font-extrabold tracking-[-0.4px]">
-              {profile.name}
-            </h1>
-            <p
-              style={{ color: 'var(--text-muted)' }}
-              className="m-0 mb-2 text-[13px] font-semibold"
+            {/* Header Sticky con degradé de desvanecimiento */}
+            <header
+              style={{
+                backgroundColor:
+                  mode === 'dark'
+                    ? 'rgba(14, 14, 17, 0.9)'
+                    : 'rgba(242, 242, 247, 0.9)',
+                WebkitMaskImage:
+                  'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
+                maskImage:
+                  'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
+              }}
+              className="sticky top-0 z-30 flex select-none items-center justify-between px-5 pb-7 pt-[calc(env(safe-area-inset-top,44px)+12px)] backdrop-blur-[20px] backdrop-saturate-[180%]"
             >
-              @{profile.username}
-            </p>
-            {profile.bio && (
-              <p
-                style={{ color: 'var(--text-secondary)' }}
-                className="mx-auto mb-4 max-w-[300px] text-[13px] leading-[1.5]"
-              >
-                {profile.bio}
-              </p>
-            )}
+              <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.4px]">
+                {profile.name}
+              </h2>
 
-            {currentUser && currentUser.id !== userId && (
               <motion.button
                 type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={toggleFollow}
-                style={
-                  isFollowing
-                    ? {
-                        backgroundColor: 'var(--bg-pill)',
-                        color: 'var(--text-primary)',
-                      }
-                    : {
-                        background: 'var(--accent-gradient)',
-                        color: 'var(--accent-on-primary)',
-                        boxShadow: '0 4px 14px var(--accent-ring)',
-                      }
-                }
-                className="mb-4 w-full cursor-pointer select-none rounded-[20px] border-none py-3 text-[14px] font-extrabold transition-all duration-200 hover:brightness-105"
+                aria-label="Cerrar"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.92 }}
+                onClick={onClose}
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border text-sm font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
               >
-                {isFollowing ? t.friends.following : t.friends.follow}
+                ✕
               </motion.button>
-            )}
+            </header>
 
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { value: recipes.length, label: t.profile.recipesCount },
-                { value: followersCount, label: t.profile.followers },
-                { value: followingCount, label: t.profile.following },
-              ].map((stat) => (
+            <div className="mx-auto w-full max-w-[520px] px-4 pt-1">
+              {/* Tarjeta de Perfil principal con Banner limpio */}
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="mb-4 overflow-hidden rounded-[32px] border shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+              >
                 <div
-                  key={stat.label}
                   style={{
-                    backgroundColor: 'var(--bg-subtle)',
-                    borderColor: 'var(--border-subtle)',
+                    background: profile.banner
+                      ? `url(${profile.banner}) center/cover no-repeat`
+                      : 'var(--accent-gradient)',
                   }}
-                  className="rounded-[18px] border px-1 py-2.5 text-center shadow-[0_2px_8px_rgba(0,0,0,0.03)] transition-transform duration-200 hover:-translate-y-0.5"
+                  className="relative h-[135px] w-full"
                 >
-                  <div className="text-[18px] font-extrabold">{stat.value}</div>
-                  <div
+                  <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-black/15 to-transparent" />
+                </div>
+
+                <div className="px-5 pb-6 text-center">
+                  <div className="relative z-[2] -mt-[46px] mb-3 flex justify-center">
+                    <FramedAvatar
+                      frameId={profile.equipped_frame_id}
+                      src={profile.avatar}
+                      alt={profile.name || 'Usuario'}
+                      size={84}
+                    />
+                  </div>
+
+                  <h1 className="m-0 mb-0.5 text-[22px] font-extrabold tracking-[-0.4px]">
+                    {profile.name}
+                  </h1>
+                  <p
                     style={{ color: 'var(--text-muted)' }}
-                    className="mt-0.5 text-[11px] font-semibold"
+                    className="m-0 mb-2 text-[13px] font-semibold"
                   >
-                    {stat.label}
+                    @{profile.username}
+                  </p>
+                  {profile.bio && (
+                    <p
+                      style={{ color: 'var(--text-secondary)' }}
+                      className="mx-auto mb-4 max-w-[300px] text-[13px] leading-[1.5]"
+                    >
+                      {profile.bio}
+                    </p>
+                  )}
+
+                  {currentUser && currentUser.id !== userId && (
+                    <motion.button
+                      type="button"
+                      whileHover={{ y: -1 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={toggleFollow}
+                      style={
+                        isFollowing
+                          ? {
+                              backgroundColor: 'var(--bg-pill)',
+                              color: 'var(--text-primary)',
+                            }
+                          : {
+                              background: 'var(--accent-gradient)',
+                              color: 'var(--accent-on-primary)',
+                              boxShadow: '0 4px 14px var(--accent-ring)',
+                            }
+                      }
+                      className="mb-4 w-full cursor-pointer select-none rounded-[20px] border-none py-3 text-[14px] font-extrabold transition-all duration-200 hover:brightness-105"
+                    >
+                      {isFollowing ? t.friends.following : t.friends.follow}
+                    </motion.button>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { value: recipes.length, label: t.profile.recipesCount },
+                      { value: followersCount, label: t.profile.followers },
+                      { value: followingCount, label: t.profile.following },
+                    ].map((stat) => (
+                      <div
+                        key={stat.label}
+                        style={{
+                          backgroundColor: 'var(--bg-subtle)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                        className="rounded-[18px] border px-1 py-2.5 text-center shadow-[0_2px_8px_rgba(0,0,0,0.03)] transition-transform duration-200 hover:-translate-y-0.5"
+                      >
+                        <div className="text-[18px] font-extrabold">{stat.value}</div>
+                        <div
+                          style={{ color: 'var(--text-muted)' }}
+                          className="mt-0.5 text-[11px] font-semibold"
+                        >
+                          {stat.label}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </motion.div>
+              </div>
 
-        {/* Intereses */}
-        {profile.interests && profile.interests.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.38, ease: iosEase, delay: 0.1 }}
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-            }}
-            className="mb-4 rounded-[32px] border p-5 shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
-          >
-            <p
-              style={{ color: 'var(--text-muted)' }}
-              className="mb-3 mt-0 text-xs font-extrabold uppercase tracking-[0.5px]"
-            >
-              {t.profile.interests}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {profile.interests.map((catId: string) => {
-                const cat = CATEGORIES.find((c) => c.id === catId);
-                if (!cat) return null;
-                const tagStyle = getCategoryTagStyle(cat, mode);
-                return (
-                  <div
-                    key={cat.id}
-                    style={{
-                      backgroundColor: tagStyle.backgroundColor,
-                      borderColor: tagStyle.borderColor,
-                    }}
-                    className="flex items-center gap-1.5 rounded-[20px] border-[1.5px] px-3 py-1.5 transition-all duration-200 hover:-translate-y-0.5"
+              {/* Intereses */}
+              {profile.interests && profile.interests.length > 0 && (
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="mb-4 rounded-[32px] border p-5 shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+                >
+                  <p
+                    style={{ color: 'var(--text-muted)' }}
+                    className="mb-3 mt-0 text-xs font-extrabold uppercase tracking-[0.5px]"
                   >
-                    <span>{cat.emoji}</span>
-                    <span
-                      style={{ color: tagStyle.color }}
-                      className="text-xs font-bold"
-                    >
-                      {cat.name[language]}
-                    </span>
+                    {t.profile.interests}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {profile.interests.map((catId: string) => {
+                      const cat = CATEGORIES.find((c) => c.id === catId);
+                      if (!cat) return null;
+                      const tagStyle = getCategoryTagStyle(cat, mode);
+                      return (
+                        <div
+                          key={cat.id}
+                          style={{
+                            backgroundColor: tagStyle.backgroundColor,
+                            borderColor: tagStyle.borderColor,
+                          }}
+                          className="flex items-center gap-1.5 rounded-[20px] border-[1.5px] px-3 py-1.5 transition-all duration-200 hover:-translate-y-0.5"
+                        >
+                          <span>{cat.emoji}</span>
+                          <span
+                            style={{ color: tagStyle.color }}
+                            className="text-xs font-bold"
+                          >
+                            {cat.name[language]}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
+                </div>
+              )}
+
+              {/* Recetas Públicas Listado / Grupo iOS */}
+              <div className="mb-5">
+                <h3 className="mb-3 mt-0 pl-1 text-[18px] font-extrabold tracking-[-0.3px]">
+                  {t.profile.publicRecipes}
+                </h3>
+
+                {recipes.length === 0 ? (
+                  <div
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="rounded-[32px] border py-10 text-center"
+                  >
+                    <div className="mb-2 text-[36px]">🍳</div>
+                    <p className="m-0 text-sm font-bold">Sin recetas públicas</p>
+                    <p
+                      style={{ color: 'var(--text-muted)' }}
+                      className="mt-0.5 text-xs"
+                    >
+                      Este usuario aún no ha compartido recetas.
+                    </p>
+                  </div>
+                ) : (
+                  <div
+                    style={{ backgroundColor: 'var(--border-subtle)' }}
+                    className="flex flex-col gap-[2px] overflow-hidden rounded-[24px] shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+                  >
+                    {recipes.map((recipe, index) => {
+                      const isFirst = index === 0;
+                      const isLast = index === recipes.length - 1;
+                      const isSingle = recipes.length === 1;
+
+                      const itemRadiusClass = isSingle
+                        ? 'rounded-[24px]'
+                        : isFirst
+                          ? 'rounded-t-[24px] rounded-b-[6px]'
+                          : isLast
+                            ? 'rounded-t-[6px] rounded-b-[24px]'
+                            : 'rounded-[6px]';
+
+                      return (
+                        <motion.button
+                          key={recipe.id}
+                          type="button"
+                          whileHover={{ x: 2 }}
+                          whileTap={{ scale: 0.985 }}
+                          onClick={() => setOpenRecipe(recipe)}
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                          }}
+                          className={`group flex w-full cursor-pointer select-none items-center gap-3.5 border-none p-3 text-left transition-colors duration-200 ${itemRadiusClass}`}
+                        >
+                          <div
+                            style={{ backgroundColor: 'var(--bg-pill)' }}
+                            className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[14px]"
+                          >
+                            <img
+                              src={recipe.image}
+                              alt={recipe.title}
+                              draggable={false}
+                              onContextMenu={(e) => e.preventDefault()}
+                              className="pointer-events-none h-full w-full select-none object-cover transition-transform duration-200 ease-out group-hover:scale-105"
+                            />
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="m-0 truncate text-[15px] font-extrabold">
+                              {recipe.title}
+                            </p>
+                            {recipe.description && (
+                              <p
+                                style={{ color: 'var(--text-muted)' }}
+                                className="m-0 mt-0.5 line-clamp-1 text-xs font-medium"
+                              >
+                                {recipe.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="var(--text-muted)"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                          >
+                            <polyline points="9 18 15 12 9 6" />
+                          </svg>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </motion.div>
         )}
-
-        {/* Recetas Públicas Listado / Grupo iOS */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: iosEase, delay: 0.16 }}
-          className="mb-5"
-        >
-          <h3 className="mb-3 mt-0 pl-1 text-[18px] font-extrabold tracking-[-0.3px]">
-            {t.profile.publicRecipes}
-          </h3>
-
-          {recipes.length === 0 ? (
-            <div
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-              }}
-              className="rounded-[32px] border py-10 text-center"
-            >
-              <div className="mb-2 text-[36px]">🍳</div>
-              <p className="m-0 text-sm font-bold">Sin recetas públicas</p>
-              <p
-                style={{ color: 'var(--text-muted)' }}
-                className="mt-0.5 text-xs"
-              >
-                Este usuario aún no ha compartido recetas.
-              </p>
-            </div>
-          ) : (
-            <div
-              style={{ backgroundColor: 'var(--border-subtle)' }}
-              className="flex flex-col gap-[2px] overflow-hidden rounded-[24px] shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
-            >
-              {recipes.map((recipe, index) => {
-                const isFirst = index === 0;
-                const isLast = index === recipes.length - 1;
-                const isSingle = recipes.length === 1;
-
-                const itemRadiusClass = isSingle
-                  ? 'rounded-[24px]'
-                  : isFirst
-                    ? 'rounded-t-[24px] rounded-b-[6px]'
-                    : isLast
-                      ? 'rounded-t-[6px] rounded-b-[24px]'
-                      : 'rounded-[6px]';
-
-                return (
-                  <motion.button
-                    key={recipe.id}
-                    type="button"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: 0.32,
-                      ease: iosEase,
-                      delay: Math.min(0.18 + index * 0.04, 0.42),
-                    }}
-                    whileHover={{ x: 2 }}
-                    whileTap={{ scale: 0.985 }}
-                    onClick={() => setOpenRecipe(recipe)}
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                    }}
-                    className={`group flex w-full cursor-pointer select-none items-center gap-3.5 border-none p-3 text-left transition-colors duration-200 ${itemRadiusClass}`}
-                  >
-                    <div
-                      style={{ backgroundColor: 'var(--bg-pill)' }}
-                      className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[14px]"
-                    >
-                      <img
-                        src={recipe.image}
-                        alt={recipe.title}
-                        draggable={false}
-                        onContextMenu={(e) => e.preventDefault()}
-                        className="pointer-events-none h-full w-full select-none object-cover transition-transform duration-200 ease-out group-hover:scale-105"
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="m-0 truncate text-[15px] font-extrabold">
-                        {recipe.title}
-                      </p>
-                      {recipe.description && (
-                        <p
-                          style={{ color: 'var(--text-muted)' }}
-                          className="m-0 mt-0.5 line-clamp-1 text-xs font-medium"
-                        >
-                          {recipe.description}
-                        </p>
-                      )}
-                    </div>
-
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="var(--text-muted)"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-                    >
-                      <polyline points="9 18 15 12 9 6" />
-                    </svg>
-                  </motion.button>
-                );
-              })}
-            </div>
-          )}
-        </motion.div>
-      </div>
+      </AnimatePresence>
 
       <AnimatePresence>
         {openRecipe && (

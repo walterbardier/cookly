@@ -1,3 +1,5 @@
+// En desarrollo de software, un archivo de seed sirve para cargar datos iniciales
+// o de prueba en la base de datos o en el estado de la aplicación de forma rápida y repetible.
 import { supabase } from "../lib/supabase";
 import { RECIPES } from "../data/mockData";
 

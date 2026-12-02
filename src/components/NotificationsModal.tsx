@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Sparkles } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -12,9 +13,10 @@ const iosEase = [0.22, 1, 0.36, 1] as const;
 
 type Props = {
   onClose: () => void;
+  onOpenPatchNote?: (patchId?: string) => void;
 };
 
-export default function NotificationsModal({ onClose }: Props) {
+export default function NotificationsModal({ onClose, onOpenPatchNote }: Props) {
   const { user } = useAuth();
   const { language } = useLanguage();
   const { mode } = useTheme();
@@ -24,6 +26,31 @@ export default function NotificationsModal({ onClose }: Props) {
   const [loading, setLoading] = useState(true);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [openCommentsRecipe, setOpenCommentsRecipe] = useState<any | null>(null);
+
+  // Bloquear scroll del Home atrás mientras está abierto el modal
+  useEffect(() => {
+    const scrollY = window.scrollY;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyPosition = document.body.style.position;
+    const prevBodyTop = document.body.style.top;
+    const prevBodyWidth = document.body.style.width;
+
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = '100%';
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.position = prevBodyPosition;
+      document.body.style.top = prevBodyTop;
+      document.body.style.width = prevBodyWidth;
+      window.scrollTo(0, scrollY);
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -84,7 +111,7 @@ export default function NotificationsModal({ onClose }: Props) {
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25, ease: iosEase }}
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-4"
     >
       <motion.div
         onClick={(e) => e.stopPropagation()}
@@ -96,7 +123,7 @@ export default function NotificationsModal({ onClose }: Props) {
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="max-h-[86vh] w-full max-w-[460px] select-none overflow-y-auto rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
+        className="max-h-[86vh] w-full max-w-[460px] touch-pan-y select-none overflow-y-auto overscroll-contain rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.22)] sm:rounded-[34px]"
       >
         {/* Header Glassmorphism Sticky iOS 26 */}
         <div
@@ -176,7 +203,11 @@ export default function NotificationsModal({ onClose }: Props) {
             <div className="flex flex-col gap-2.5">
               {notifications.map((notif, index) => {
                 const isComment = notif.type === 'comment';
+                const isPatchNote = notif.type === 'patch_note';
                 const isUnread = !notif.read;
+
+                const followBadgeBg =
+                  mode === 'dark' ? '#27272A' : 'var(--text-primary)';
 
                 return (
                   <motion.div
@@ -191,7 +222,9 @@ export default function NotificationsModal({ onClose }: Props) {
                     whileHover={{ y: -1.5 }}
                     whileTap={{ scale: 0.985 }}
                     onClick={() => {
-                      if (isComment && notif.recipe) {
+                      if (isPatchNote) {
+                        onOpenPatchNote?.(notif.patch_id);
+                      } else if (isComment && notif.recipe) {
                         setOpenCommentsRecipe(notif.recipe);
                       } else if (notif.sender?.id) {
                         setSelectedUserId(notif.sender.id);
@@ -206,64 +239,105 @@ export default function NotificationsModal({ onClose }: Props) {
                     className="flex cursor-pointer items-center gap-3 rounded-[22px] border p-3 shadow-[0_2px_10px_rgba(0,0,0,0.025)] transition-all duration-200"
                   >
                     <div className="relative h-12 w-12 shrink-0">
-                      <img
-                        src={
-                          notif.sender?.avatar ||
-                          'https://via.placeholder.com/150'
-                        }
-                        alt={notif.sender?.name}
-                        draggable={false}
-                        onContextMenu={(e) => e.preventDefault()}
-                        className="pointer-events-none h-full w-full select-none rounded-full object-cover ring-2 ring-white"
-                      />
+                      {isPatchNote ? (
+                        <div
+                          style={{
+                            backgroundColor:
+                              mode === 'dark' ? '#27272A' : 'var(--accent-soft)',
+                            color:
+                              mode === 'dark'
+                                ? '#FFFFFF'
+                                : 'var(--accent-text)',
+                          }}
+                          className="flex h-full w-full items-center justify-center rounded-full ring-2 ring-white/20"
+                        >
+                          <Sparkles size={20} />
+                        </div>
+                      ) : (
+                        <img
+                          src={
+                            notif.sender?.avatar ||
+                            'https://via.placeholder.com/150'
+                          }
+                          alt={notif.sender?.name}
+                          draggable={false}
+                          onContextMenu={(e) => e.preventDefault()}
+                          className="pointer-events-none h-full w-full select-none rounded-full object-cover ring-2 ring-white"
+                        />
+                      )}
 
-                      <div
-                        style={
-                          isComment
-                            ? { background: 'var(--accent-gradient)' }
-                            : { backgroundColor: 'var(--text-primary)' }
-                        }
-                        className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full text-white shadow-xs ring-2 ring-white"
-                      >
-                        {isComment ? (
-                          <svg
-                            width="10"
-                            height="10"
-                            viewBox="0 0 24 24"
-                            fill="currentColor"
-                          >
-                            <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" />
-                          </svg>
-                        ) : (
-                          <svg
-                            width="10"
-                            height="10"
-                            viewBox="0 0 24 24"
-                            fill="currentColor"
-                          >
-                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                          </svg>
-                        )}
-                      </div>
+                      {!isPatchNote && (
+                        <div
+                          style={
+                            isComment
+                              ? { background: 'var(--accent-gradient)' }
+                              : {
+                                  backgroundColor: followBadgeBg,
+                                  color: '#FFFFFF',
+                                }
+                          }
+                          className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full text-white shadow-xs ring-2 ring-white/20"
+                        >
+                          {isComment ? (
+                            <svg
+                              width="10"
+                              height="10"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                            >
+                              <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z" />
+                            </svg>
+                          ) : (
+                            <svg
+                              width="10"
+                              height="10"
+                              viewBox="0 0 24 24"
+                              fill="#FFFFFF"
+                            >
+                              <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                            </svg>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="m-0 text-[13.5px] leading-[1.35]">
-                        <strong className="font-extrabold">
-                          {notif.sender?.name}
-                        </strong>{' '}
-                        <span
-                          style={{ color: 'var(--text-secondary)' }}
-                          className="font-medium"
-                        >
-                          {isComment ? t.commentedOnRecipe : t.startedFollowing}
-                        </span>
-                      </p>
+                      {isPatchNote ? (
+                        <>
+                          <p className="m-0 truncate text-[13.5px] font-extrabold leading-[1.35]">
+                            {notif.title || 'Nueva nota del parche'}
+                          </p>
+                          {notif.body && (
+                            <p
+                              style={{ color: 'var(--text-secondary)' }}
+                              className="m-0 mt-0.5 line-clamp-2 text-xs font-medium"
+                            >
+                              {notif.body}
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <p className="m-0 text-[13.5px] leading-[1.35]">
+                            <strong className="font-extrabold">
+                              {notif.sender?.name}
+                            </strong>{' '}
+                            <span
+                              style={{ color: 'var(--text-secondary)' }}
+                              className="font-medium"
+                            >
+                              {isComment
+                                ? t.commentedOnRecipe
+                                : t.startedFollowing}
+                            </span>
+                          </p>
 
-                      {isComment && notif.recipe?.title && (
-                        <p className="m-0 mt-0.5 truncate text-xs font-bold opacity-85">
-                          {notif.recipe.title}
-                        </p>
+                          {isComment && notif.recipe?.title && (
+                            <p className="m-0 mt-0.5 truncate text-xs font-bold opacity-85">
+                              {notif.recipe.title}
+                            </p>
+                          )}
+                        </>
                       )}
 
                       <span

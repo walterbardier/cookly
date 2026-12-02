@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Sparkles } from 'lucide-react';
 import RecipeCard from './RecipeCard';
 import RecipeModal from './RecipeModal';
 import NotificationsModal from './NotificationsModal';
+import PatchNotesAndMissionsModal, {
+  FrameId,
+} from './PatchNotesAndMissionsModal';
+import { PATCH_NOTES, PatchNoteArticle } from '../data/patchnotes';
 import { Recipe, CATEGORIES } from '../data/mockData';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme, ThemeMode } from '../context/ThemeContext';
@@ -174,9 +179,16 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
 
-  // Estados para notificaciones
+  // Notificaciones, Novedades/Misiones y Misiones reclamadas
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showNewsAndMissions, setShowNewsAndMissions] = useState(false);
+  const [selectedArticle, setSelectedArticle] =
+    useState<PatchNoteArticle | null>(null);
+  const [claimedMissionIds, setClaimedMissionIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [iosBanner, setIosBanner] = useState<string | null>(null);
 
   // Referencias y estados para las flechas del carrusel Popular
   const popularScrollRef = useRef<HTMLDivElement>(null);
@@ -186,7 +198,13 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
   const { initializeLikes } = useLikes();
   const { recipes, loading } = useRecipes();
 
-  // Sincronizar hora actual para el saludo dinámico
+  const showTopIosNotice = (msg: string) => {
+    setIosBanner(msg);
+    window.setTimeout(() => {
+      setIosBanner((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  };
+
   useEffect(() => {
     const syncHour = () => setCurrentHour(new Date().getHours());
     syncHour();
@@ -198,8 +216,10 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
     setShowAllSuggested(false);
   }, [activeCategory]);
 
-  // Filtrar exclusivamente las recetas públicas para todo el Home
   const publicRecipes = recipes.filter((recipe) => recipe.is_public !== false);
+  const myPublicRecipesCount = user
+    ? publicRecipes.filter((r) => r.author_id === user.id).length
+    : 0;
 
   useEffect(() => {
     if (publicRecipes.length > 0) {
@@ -215,22 +235,40 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Cargar contador de notificaciones no leídas
   useEffect(() => {
     if (!user) return;
+    const userId = user.id;
 
-    async function fetchUnreadCount() {
+    async function fetchInitial() {
       const { count } = await supabase
         .from('notifications')
         .select('*', { count: 'exact', head: true })
-        .eq('recipient_id', user!.id)
+        .eq('recipient_id', userId)
         .eq('read', false);
 
       setUnreadCount(count || 0);
+
+      const { data: claims } = await supabase
+        .from('mission_claims')
+        .select('mission_id')
+        .eq('user_id', userId);
+
+      if (claims) {
+        setClaimedMissionIds(new Set(claims.map((c: any) => c.mission_id)));
+      }
     }
 
-    fetchUnreadCount();
+    fetchInitial();
   }, [user]);
+
+  const handleMissionClaimed = async (missionId: string, _frameId: FrameId) => {
+    setClaimedMissionIds((prev) => new Set(prev).add(missionId));
+    showTopIosNotice(
+      language === 'en'
+        ? 'Mission claimed! Frame unlocked for your profile.'
+        : '¡Misión reclamada! Ya podés equipar el marco en tu perfil.'
+    );
+  };
 
   const popular = publicRecipes.slice(0, 4);
 
@@ -316,6 +354,32 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
       }}
       className="min-h-screen select-none pb-[112px] transition-colors duration-300"
     >
+      {/* Banner superior estilo iOS */}
+      <AnimatePresence>
+        {iosBanner && (
+          <motion.div
+            initial={{ opacity: 0, y: -16, x: '-50%' }}
+            animate={{ opacity: 1, y: 0, x: '-50%' }}
+            exit={{ opacity: 0, y: -16, x: '-50%' }}
+            transition={{ duration: 0.24, ease: iosEase }}
+            style={{
+              backgroundColor:
+                mode === 'dark'
+                  ? 'rgba(28, 28, 34, 0.94)'
+                  : 'rgba(255, 255, 255, 0.95)',
+              color: 'var(--text-primary)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            className="fixed left-1/2 top-5 z-[9999] flex max-w-[92vw] items-center gap-2.5 rounded-full border px-4 py-2.5 text-xs font-extrabold shadow-[0_14px_34px_rgba(0,0,0,0.18)] backdrop-blur-2xl"
+          >
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#34C759] text-xs text-white">
+              ✓
+            </span>
+            <span className="truncate">{iosBanner}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* 1. Header Fijo iOS 26 con degradé suave y glassmorphism */}
       <header
         style={{
@@ -345,33 +409,36 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         </motion.div>
 
         <div className="flex items-center gap-2">
+          {/* Botón redondo de Novedades, Misiones y Eventos (reemplaza la lupa) */}
           <motion.button
             type="button"
-            aria-label="Search"
+            aria-label="News and missions"
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.92 }}
             transition={{ type: 'spring', stiffness: 480, damping: 28 }}
-            onClick={() => handleNavigate('search')}
+            onClick={() => {
+              setSelectedArticle(null);
+              setShowNewsAndMissions(true);
+            }}
             style={{
               backgroundColor: 'var(--bg-surface)',
               color: 'var(--text-primary)',
               borderColor: 'var(--border-subtle)',
             }}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
           >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
+            <Sparkles size={18} strokeWidth={2.2} />
+
+            {/* Punto de notificación según el tema seleccionado */}
+            <span
+              aria-hidden="true"
+              style={{
+                background: 'var(--accent-gradient)',
+                borderColor: 'var(--bg-surface)',
+                boxShadow: '0 0 8px var(--accent-ring)',
+              }}
+              className="pointer-events-none absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2"
+            />
           </motion.button>
 
           <motion.button
@@ -571,7 +638,71 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           </section>
         )}
 
-        {/* SECCIÓN 2: Categorías + Selección filtrable (size="medium") */}
+
+        {/* SECCIÓN 2: Receta destacada del día (size="featured") */}
+        {!loading && featuredRecipe && (
+          <section className="mb-8 px-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
+                {language === 'en' ? 'Today’s inspiration' : 'Inspiración del día'}
+              </h2>
+            </div>
+            <RecipeCard
+              recipe={featuredRecipe}
+              size="featured"
+              badgeText={language === 'en' ? 'Daily Pick' : 'Elegida de hoy'}
+              onOpen={setOpenRecipe}
+            />
+          </section>
+        )}
+
+        {/* SECCIÓN 3: Recién salidas del horno — Carrusel inmersivo (size="editorial") */}
+        {!loading && freshFromCommunity.length > 0 && (
+          <section className="mb-8">
+            <div className="mb-3 flex items-center justify-between px-5">
+              <div>
+                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
+                  {language === 'en'
+                    ? 'Fresh from the kitchen'
+                    : 'Recién salidas del horno'}
+                </h2>
+                <p
+                  style={{ color: 'var(--text-muted)' }}
+                  className="m-0 mt-0.5 text-[12px] font-semibold"
+                >
+                  {language === 'en'
+                    ? 'Latest dishes shared by home cooks'
+                    : 'Lo último que subió la comunidad'}
+                </p>
+              </div>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                onClick={() => handleNavigate('friends')}
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                }}
+                className="cursor-pointer rounded-full border-none px-3.5 py-1.5 text-[12px] font-extrabold shadow-2xs"
+              >
+                {language === 'en' ? 'Community' : 'Comunidad'}
+              </motion.button>
+            </div>
+
+            <div className="flex gap-3 overflow-x-auto px-5 pt-1 pb-4 [scrollbar-width:none]">
+              {freshFromCommunity.map((recipe) => (
+                <RecipeCard
+                  key={`editorial-${recipe.id}`}
+                  recipe={recipe}
+                  size="editorial"
+                  onOpen={setOpenRecipe}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* SECCIÓN 4: Categorías + Selección filtrable (size="medium") */}
         <section className="mb-8">
           <div className="mb-3.5 flex items-center justify-between px-5">
             <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
@@ -765,69 +896,6 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           </div>
         </section>
 
-        {/* SECCIÓN 3: Receta destacada del día (size="featured") */}
-        {!loading && featuredRecipe && (
-          <section className="mb-8 px-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
-                {language === 'en' ? 'Today’s inspiration' : 'Inspiración del día'}
-              </h2>
-            </div>
-            <RecipeCard
-              recipe={featuredRecipe}
-              size="featured"
-              badgeText={language === 'en' ? 'Daily Pick' : 'Elegida de hoy'}
-              onOpen={setOpenRecipe}
-            />
-          </section>
-        )}
-
-        {/* SECCIÓN 4: Recién salidas del horno — Carrusel inmersivo (size="editorial") */}
-        {!loading && freshFromCommunity.length > 0 && (
-          <section className="mb-8">
-            <div className="mb-3 flex items-center justify-between px-5">
-              <div>
-                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
-                  {language === 'en'
-                    ? 'Fresh from the kitchen'
-                    : 'Recién salidas del horno'}
-                </h2>
-                <p
-                  style={{ color: 'var(--text-muted)' }}
-                  className="m-0 mt-0.5 text-[12px] font-semibold"
-                >
-                  {language === 'en'
-                    ? 'Latest dishes shared by home cooks'
-                    : 'Lo último que subió la comunidad'}
-                </p>
-              </div>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.95 }}
-                onClick={() => handleNavigate('friends')}
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                }}
-                className="cursor-pointer rounded-full border-none px-3.5 py-1.5 text-[12px] font-extrabold shadow-2xs"
-              >
-                {language === 'en' ? 'Community' : 'Comunidad'}
-              </motion.button>
-            </div>
-
-            <div className="flex gap-3 overflow-x-auto px-5 pt-1 pb-4 [scrollbar-width:none]">
-              {freshFromCommunity.map((recipe) => (
-                <RecipeCard
-                  key={`editorial-${recipe.id}`}
-                  recipe={recipe}
-                  size="editorial"
-                  onOpen={setOpenRecipe}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
         {/* SECCIÓN 5: Rápidas y sin vueltas — Lista horizontal compacta (size="compact") */}
         {!loading && quickRecipes.length > 0 && (
           <section className="mb-8">
@@ -982,9 +1050,27 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
               setShowNotifications(false);
               setUnreadCount(0);
             }}
+            onOpenPatchNote={(patchId) => {
+              setShowNotifications(false);
+              const found =
+                PATCH_NOTES.find((p) => p.id === patchId) ||
+                PATCH_NOTES[0] ||
+                null;
+              setSelectedArticle(found);
+              setShowNewsAndMissions(true);
+            }}
           />
         )}
       </AnimatePresence>
+
+      <PatchNotesAndMissionsModal
+        open={showNewsAndMissions}
+        onClose={() => setShowNewsAndMissions(false)}
+        publicRecipesCount={myPublicRecipesCount}
+        claimedMissionIds={claimedMissionIds}
+        onMissionClaimed={handleMissionClaimed}
+        initialArticle={selectedArticle}
+      />
     </div>
   );
 }
