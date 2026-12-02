@@ -291,21 +291,21 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.28, ease: iosEase }}
+      transition={{ duration: 0.24, ease: iosEase }}
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/50 backdrop-blur-md sm:items-center sm:p-4"
     >
       <motion.div
         onClick={(e) => e.stopPropagation()}
-        initial={{ y: '100%', scale: 0.98 }}
-        animate={{ y: 0, scale: 1 }}
-        exit={{ y: '100%', scale: 0.98 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 32, mass: 0.9 }}
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        exit={{ y: '100%' }}
+        transition={{ type: 'spring', stiffness: 340, damping: 34, mass: 0.9 }}
         style={{
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="relative max-h-[92dvh] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
+        className="relative max-h-[calc(100dvh-56px)] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.28)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
       >
         {/* Toast iOS 26 */}
         <AnimatePresence>
@@ -731,7 +731,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
               <div className="pointer-events-none absolute left-1/2 top-2.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/60 sm:hidden" />
 
-              <div className="absolute inset-x-4 top-5 z-20 flex items-center justify-between">
+              <div className="absolute inset-x-4 top-4 z-20 flex items-center justify-between">
                 {currentCategory && categoryBadgeStyle ? (
                   <div
                     style={{
