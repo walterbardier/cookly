@@ -10,9 +10,22 @@ import { useLanguage } from '../context/LanguageContext';
 import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { useLikes } from '../context/LikesContext';
 import { translations } from '../utils/translations';
+import {
+  getProfileShareUrl,
+  setProfileUrl,
+  clearDeepLinkFromUrl,
+} from '../utils/shareLinks';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const smoothFadeTransition = { duration: 0.18, ease: iosEase } as const;
+
+function isIosDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
 
 function getCategoryTagStyle(
   cat: { color: string; bgColor: string },
@@ -61,10 +74,16 @@ function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
           style={{ backgroundColor: 'var(--bg-pill)' }}
           className="h-6 w-36 animate-pulse rounded-full"
         />
-        <div
-          style={{ backgroundColor: 'var(--bg-pill)' }}
-          className="h-10 w-10 animate-pulse rounded-full"
-        />
+        <div className="flex items-center gap-2">
+          <div
+            style={{ backgroundColor: 'var(--bg-pill)' }}
+            className="h-10 w-24 animate-pulse rounded-full"
+          />
+          <div
+            style={{ backgroundColor: 'var(--bg-pill)' }}
+            className="h-10 w-10 animate-pulse rounded-full"
+          />
+        </div>
       </header>
 
       <div className="mx-auto w-full max-w-[520px] px-4 pt-1">
@@ -239,6 +258,8 @@ export default function UserProfile({ userId, onClose }: Props) {
   const [isFollowing, setIsFollowing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [openRecipe, setOpenRecipe] = useState<Recipe | null>(null);
+  const [toast, setToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
 
   const { initializeLikes } = useLikes();
 
@@ -250,12 +271,16 @@ export default function UserProfile({ userId, onClose }: Props) {
       try {
         const { data: profileData, error: profileError } = await supabase
           .from('profiles')
-          .select('*')
+          .select('id, name, username, bio, avatar, banner, interests, equipped_frame_id')
           .eq('id', userId)
           .single();
 
         if (profileError) throw profileError;
         setProfile(profileData);
+
+        if (profileData?.username) {
+          setProfileUrl(profileData.username);
+        }
 
         const { data: recipeData, error: recipeError } = await supabase
           .from('recipes')
@@ -307,7 +332,60 @@ export default function UserProfile({ userId, onClose }: Props) {
     }
 
     loadUserProfile();
+
+    return () => {
+      clearDeepLinkFromUrl();
+    };
   }, [userId, currentUser]);
+
+  const handleCloseProfile = () => {
+    clearDeepLinkFromUrl();
+    onClose();
+  };
+
+  const showTemporaryToast = (message: string) => {
+    setToastMessage(message);
+    setToast(true);
+    window.setTimeout(() => setToast(false), 1600);
+  };
+
+  const handleShareProfile = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (!profile?.username) return;
+
+    const shareUrl = getProfileShareUrl(profile.username);
+    const cleanHandle = `@${String(profile.username).replace(/^@/, '')}`;
+    const shareText =
+      language === 'en'
+        ? `Check out ${cleanHandle}'s recipes on Cookly`
+        : `Mirá las recetas de ${cleanHandle} en Cookly`;
+
+    try {
+      if (isIosDevice() && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: profile.name || cleanHandle,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        showTemporaryToast(
+          language === 'en' ? 'Profile link copied' : 'Enlace del perfil copiado'
+        );
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        showTemporaryToast(
+          language === 'en' ? 'Profile link copied' : 'Enlace del perfil copiado'
+        );
+      }
+    }
+  };
 
   const toggleFollow = async () => {
     if (!currentUser || currentUser.id === userId) return;
@@ -332,6 +410,9 @@ export default function UserProfile({ userId, onClose }: Props) {
     }
   };
 
+  const shareLabel =
+    (t.profile as any)?.share || (language === 'en' ? 'Share' : 'Compartir');
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -344,6 +425,25 @@ export default function UserProfile({ userId, onClose }: Props) {
       }}
       className="fixed inset-0 z-[100] flex h-screen w-screen select-none flex-col overflow-y-auto pb-12 transition-colors duration-300"
     >
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -16, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -12, scale: 0.95 }}
+            transition={{ duration: 0.25, ease: iosEase }}
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              color: 'var(--text-primary)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            className="fixed left-1/2 top-12 z-[99999] -translate-x-1/2 rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
+          >
+            ✨ {toastMessage}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence mode="wait" initial={false}>
         {loading ? (
           <UserProfileSkeletonContent mode={mode} />
@@ -383,21 +483,55 @@ export default function UserProfile({ userId, onClose }: Props) {
                 {profile.name}
               </h2>
 
-              <motion.button
-                type="button"
-                aria-label="Cerrar"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.92 }}
-                onClick={onClose}
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-                className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border text-sm font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
-              >
-                ✕
-              </motion.button>
+              <div className="flex items-center gap-2">
+                {profile.username && (
+                  <motion.button
+                    type="button"
+                    aria-label={shareLabel}
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={handleShareProfile}
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="flex h-10 cursor-pointer select-none items-center gap-1.5 rounded-full border px-3.5 text-xs font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                      <polyline points="16 6 12 2 8 6" />
+                      <line x1="12" y1="2" x2="12" y2="15" />
+                    </svg>
+                    <span>{shareLabel}</span>
+                  </motion.button>
+                )}
+
+                <motion.button
+                  type="button"
+                  aria-label="Cerrar"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.92 }}
+                  onClick={handleCloseProfile}
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border text-sm font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
+                >
+                  ✕
+                </motion.button>
+              </div>
             </header>
 
             <div className="mx-auto w-full max-w-[520px] px-4 pt-1">
@@ -651,7 +785,12 @@ export default function UserProfile({ userId, onClose }: Props) {
         {openRecipe && (
           <RecipeModal
             recipe={openRecipe}
-            onClose={() => setOpenRecipe(null)}
+            onClose={() => {
+              setOpenRecipe(null);
+              if (profile?.username) {
+                setProfileUrl(profile.username);
+              }
+            }}
           />
         )}
       </AnimatePresence>

@@ -78,11 +78,16 @@ function AppContent() {
     restoreScrollForTab(nextTab);
   };
 
-  // Resolver enlaces directos (/recipes/<id> y /profile/<username>)
-  useEffect(() => {
-    let cancelled = false;
-    const parsed = parseDeepLink(window.location.pathname);
-    if (!parsed) return;
+  const resolvePathnameDeepLink = (
+    pathname: string,
+    isCancelled?: () => boolean
+  ) => {
+    const parsed = parseDeepLink(pathname);
+    if (!parsed) {
+      setDeepLinkedRecipe(null);
+      setDeepLinkedUserId(null);
+      return;
+    }
 
     if (parsed.type === "recipe") {
       supabase
@@ -95,11 +100,13 @@ function AppContent() {
         .neq("is_public", false)
         .maybeSingle()
         .then(({ data, error }) => {
-          if (cancelled) return;
+          if (isCancelled?.()) return;
           if (!error && data) {
+            setDeepLinkedUserId(null);
             setDeepLinkedRecipe(data as Recipe);
           } else {
             clearDeepLinkFromUrl();
+            setDeepLinkedRecipe(null);
           }
         });
     }
@@ -111,17 +118,32 @@ function AppContent() {
         .ilike("username", parsed.username)
         .maybeSingle()
         .then(({ data, error }) => {
-          if (cancelled) return;
+          if (isCancelled?.()) return;
           if (!error && data?.id) {
+            setDeepLinkedRecipe(null);
             setDeepLinkedUserId(data.id);
           } else {
             clearDeepLinkFromUrl();
+            setDeepLinkedUserId(null);
           }
         });
     }
+  };
 
+  // Resolver enlaces directos (/recipes/<id> y /profile/<username>) al montar y al navegar con historial
+  useEffect(() => {
+    let cancelled = false;
+    resolvePathnameDeepLink(window.location.pathname, () => cancelled);
+
+    const handlePopState = () => {
+      if (cancelled) return;
+      resolvePathnameDeepLink(window.location.pathname, () => cancelled);
+    };
+
+    window.addEventListener("popstate", handlePopState);
     return () => {
       cancelled = true;
+      window.removeEventListener("popstate", handlePopState);
     };
   }, []);
 

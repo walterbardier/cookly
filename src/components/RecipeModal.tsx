@@ -18,7 +18,11 @@ import { useRecipes } from '../context/RecipesContext';
 import { useShoppingList } from '../context/ShoppingListContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { getRecipeShareUrl, clearDeepLinkFromUrl } from '../utils/shareLinks';
+import {
+  getRecipeShareUrl,
+  setRecipeUrl,
+  clearDeepLinkFromUrl,
+} from '../utils/shareLinks';
 import UserProfile from './UserProfile';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
@@ -178,6 +182,14 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
   const shareLabel =
     (t as any).share || (language === 'en' ? 'Share' : 'Compartir');
+
+  // Actualiza la URL en vivo al abrir la receta y limpia al cerrar si no se abre un perfil hijo
+  useEffect(() => {
+    setRecipeUrl(recipe.id);
+    return () => {
+      clearDeepLinkFromUrl();
+    };
+  }, [recipe.id]);
 
   useEffect(() => {
     const html = document.documentElement;
@@ -1379,8 +1391,8 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         <UserProfile
           userId={viewingUserId}
           onClose={() => {
-            clearDeepLinkFromUrl();
             setViewingUserId(null);
+            setRecipeUrl(recipe.id);
           }}
         />
       )}

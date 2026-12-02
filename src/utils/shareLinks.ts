@@ -33,6 +33,26 @@ export function getProfileShareUrl(username: string): string {
   return `${getAppOrigin()}/profile/${encodeURIComponent(cleanUsername)}`;
 }
 
+export function setRecipeUrl(recipeId: string | number): void {
+  if (typeof window === "undefined") return;
+  const safeId = encodeURIComponent(String(recipeId).trim());
+  if (!isValidIdentifier(String(recipeId).trim())) return;
+  const targetPath = `/recipes/${safeId}`;
+  if (window.location.pathname !== targetPath) {
+    window.history.pushState({ type: "recipe", recipeId: String(recipeId) }, "", targetPath);
+  }
+}
+
+export function setProfileUrl(username: string): void {
+  if (typeof window === "undefined") return;
+  const cleanUsername = normalizeUsername(username);
+  if (!isValidIdentifier(cleanUsername)) return;
+  const targetPath = `/profile/${encodeURIComponent(cleanUsername)}`;
+  if (window.location.pathname !== targetPath) {
+    window.history.pushState({ type: "profile", username: cleanUsername }, "", targetPath);
+  }
+}
+
 export function parseDeepLink(pathname: string): ParsedDeepLink | null {
   if (!pathname) return null;
 
