@@ -304,7 +304,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       exit={{ opacity: 0 }}
       transition={{ duration: 0.28, ease: iosEase }}
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 pt-11 backdrop-blur-md sm:items-center sm:p-4"
     >
       <motion.div
         onClick={(e) => e.stopPropagation()}
@@ -316,7 +316,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="relative max-h-[92vh] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
+        className="relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-contain rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:touch]"
       >
         {/* Toast iOS 26 */}
         <AnimatePresence>
@@ -331,7 +331,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 color: 'var(--text-primary)',
                 borderColor: 'var(--border-subtle)',
               }}
-              className="fixed left-1/2 top-7 z-[99999] -translate-x-1/2 rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
+              className="fixed left-1/2 top-12 z-[99999] -translate-x-1/2 rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
             >
               ✨ {toastMessage}
             </motion.div>
@@ -738,11 +738,11 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 draggable={false}
                 className="h-full w-full object-cover"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/75" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75" />
 
               <div className="pointer-events-none absolute left-1/2 top-2.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/60 sm:hidden" />
 
-              <div className="absolute inset-x-4 top-4 flex items-center justify-between">
+              <div className="absolute inset-x-4 top-4 z-20 flex items-center justify-between">
                 {currentCategory && categoryBadgeStyle ? (
                   <div
                     style={{
@@ -765,11 +765,11 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   whileHover={{ scale: 1.06 }}
                   whileTap={{ scale: 0.9 }}
                   onClick={onClose}
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur-xl transition-colors hover:bg-black/55"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/55 text-white shadow-md backdrop-blur-xl transition-colors hover:bg-black/70"
                 >
                   <svg
-                    width="16"
-                    height="16"
+                    width="17"
+                    height="17"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
