@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { AnimatePresence } from "framer-motion";
 
 import { LanguageProvider } from "./context/LanguageContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
@@ -16,6 +17,10 @@ import FriendsTab from "./components/FriendsTab";
 import ProfileTab from "./components/ProfileTab";
 import LoginPage from "./components/LoginPage";
 import FloatingShoppingBasket from "./components/FloatingShoppingBasket";
+import RecipeModal from "./components/RecipeModal";
+import UserProfile from "./components/UserProfile";
+import type { Recipe } from "./data/mockData";
+import { parseDeepLink, clearDeepLinkFromUrl } from "./utils/shareLinks";
 import { supabase } from "./lib/supabase";
 
 type Tab = "home" | "discover" | "add" | "friends" | "profile";
@@ -27,6 +32,8 @@ function AppContent() {
   const { mode, accent } = useTheme();
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [homeRefreshKey, setHomeRefreshKey] = useState(0);
+  const [deepLinkedRecipe, setDeepLinkedRecipe] = useState<Recipe | null>(null);
+  const [deepLinkedUserId, setDeepLinkedUserId] = useState<string | null>(null);
 
   const scrollPositions = useRef<Record<Tab, number>>({
     home: 0,
@@ -70,6 +77,53 @@ function AppContent() {
     setActiveTab(nextTab);
     restoreScrollForTab(nextTab);
   };
+
+  // Resolver enlaces directos (/recipes/<id> y /profile/<username>)
+  useEffect(() => {
+    let cancelled = false;
+    const parsed = parseDeepLink(window.location.pathname);
+    if (!parsed) return;
+
+    if (parsed.type === "recipe") {
+      supabase
+        .from("recipes")
+        .select(`
+          *,
+          author:profiles!recipes_author_id_fkey(id, username, name, avatar)
+        `)
+        .eq("id", parsed.recipeId)
+        .neq("is_public", false)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (cancelled) return;
+          if (!error && data) {
+            setDeepLinkedRecipe(data as Recipe);
+          } else {
+            clearDeepLinkFromUrl();
+          }
+        });
+    }
+
+    if (parsed.type === "profile") {
+      supabase
+        .from("profiles")
+        .select("id")
+        .ilike("username", parsed.username)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (cancelled) return;
+          if (!error && data?.id) {
+            setDeepLinkedUserId(data.id);
+          } else {
+            clearDeepLinkFromUrl();
+          }
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Escuchar si el evento de recuperación ocurre mientras la app está abierta
   useEffect(() => {
@@ -148,6 +202,35 @@ function AppContent() {
     }
   };
 
+  const renderDeepLinkModals = () => (
+    <>
+      <AnimatePresence>
+        {deepLinkedRecipe && (
+          <RecipeModal
+            recipe={deepLinkedRecipe}
+            onClose={() => {
+              clearDeepLinkFromUrl();
+              setDeepLinkedRecipe(null);
+            }}
+            onNavigateToProfile={() => handleTabChange("profile")}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {deepLinkedUserId && (
+          <UserProfile
+            userId={deepLinkedUserId}
+            onClose={() => {
+              clearDeepLinkFromUrl();
+              setDeepLinkedUserId(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
+
   if (loading) {
     return (
       <div
@@ -219,7 +302,12 @@ function AppContent() {
   }
 
   if (!user) {
-    return <LoginPage />;
+    return (
+      <>
+        <LoginPage />
+        {renderDeepLinkModals()}
+      </>
+    );
   }
 
   return (
@@ -257,6 +345,7 @@ function AppContent() {
 
       <FloatingShoppingBasket />
       <Navbar activeTab={activeTab} onTabChange={handleTabChange} />
+      {renderDeepLinkModals()}
     </div>
   );
 }

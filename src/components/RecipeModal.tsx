@@ -18,6 +18,7 @@ import { useRecipes } from '../context/RecipesContext';
 import { useShoppingList } from '../context/ShoppingListContext';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { getRecipeShareUrl, clearDeepLinkFromUrl } from '../utils/shareLinks';
 import UserProfile from './UserProfile';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
@@ -39,6 +40,14 @@ function getCategoryBadgeStyle(
     borderColor: `${cat.color}33`,
     color: cat.color,
   };
+}
+
+function isIosDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
 }
 
 type Props = {
@@ -197,6 +206,11 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     };
   }, []);
 
+  const handleCloseModal = () => {
+    clearDeepLinkFromUrl();
+    onClose();
+  };
+
   const showTemporaryToast = (message: string) => {
     setToastMessage(message);
     setToast(true);
@@ -213,7 +227,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       } else {
         window.dispatchEvent(new CustomEvent('navigate-to-profile'));
       }
-      onClose();
+      handleCloseModal();
     } else {
       setViewingUserId(authorId);
     }
@@ -231,36 +245,32 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
   const handleShare = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
-    const shareUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}${window.location.pathname}?recipe=${recipe.id}`
-        : '';
-
-    const shareData = {
-      title: recipe.title,
-      text:
-        recipe.description ||
-        (language === 'en'
-          ? `Check out this recipe: ${recipe.title}`
-          : `Mirá esta receta: ${recipe.title}`),
-      url: shareUrl,
-    };
+    const shareUrl = getRecipeShareUrl(recipe);
+    const shareText =
+      recipe.description ||
+      (language === 'en'
+        ? `Check out this recipe: ${recipe.title}`
+        : `Mirá esta receta: ${recipe.title}`);
 
     try {
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        await navigator.share(shareData);
+      if (isIosDevice() && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: recipe.title,
+          text: shareText,
+          url: shareUrl,
+        });
         return;
       }
 
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl || recipe.title);
+        await navigator.clipboard.writeText(shareUrl);
         showTemporaryToast(
           language === 'en' ? 'Link copied to clipboard' : 'Enlace copiado'
         );
       }
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && shareUrl) {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
         showTemporaryToast(
           language === 'en' ? 'Link copied to clipboard' : 'Enlace copiado'
@@ -311,7 +321,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       setToast(true);
       setTimeout(() => {
         setToast(false);
-        onClose();
+        handleCloseModal();
       }, 1200);
     } catch (err) {
       console.error(err);
@@ -362,7 +372,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
       setTimeout(() => {
         setToast(false);
-        onClose();
+        handleCloseModal();
         window.location.reload();
       }, 1400);
     } catch (error) {
@@ -381,7 +391,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.34, ease: iosEase }}
-      onClick={onClose}
+      onClick={handleCloseModal}
       className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 pt-11 backdrop-blur-md sm:items-center sm:p-4"
     >
       <motion.div
@@ -854,7 +864,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   aria-label="Cerrar"
                   whileHover={{ scale: 1.06 }}
                   whileTap={{ scale: 0.9 }}
-                  onClick={onClose}
+                  onClick={handleCloseModal}
                   className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/55 text-white shadow-md backdrop-blur-xl transition-colors hover:bg-black/70"
                 >
                   <svg
@@ -1366,7 +1376,13 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       </motion.div>
 
       {viewingUserId && (
-        <UserProfile userId={viewingUserId} onClose={() => setViewingUserId(null)} />
+        <UserProfile
+          userId={viewingUserId}
+          onClose={() => {
+            clearDeepLinkFromUrl();
+            setViewingUserId(null);
+          }}
+        />
       )}
     </motion.div>
   );
