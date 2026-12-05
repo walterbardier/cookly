@@ -18,6 +18,12 @@ import { useSaves } from "../context/SavesContext";
 import { useTheme, ThemeMode } from "../context/ThemeContext";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+const iosSoftSpring = {
+  type: "spring",
+  stiffness: 340,
+  damping: 32,
+  mass: 0.9,
+} as const;
 const BIO_MAX_LENGTH = 80;
 const MAX_EQUIPPED_BADGES = 3;
 
@@ -905,18 +911,18 @@ export default function ProfileTab() {
                 )}
               </div>
 
-              {/* Selector de Marcos con animación fluida estilo iOS al entrar/salir de editar */}
+              {/* Selector de Marcos con despliegue smooth estilo iOS */}
               <AnimatePresence initial={false}>
                 {isEditing && (
                   <motion.div
                     key="avatar-frame-picker"
-                    initial={{ opacity: 0, maxHeight: 0, y: -8, scale: 0.98 }}
-                    animate={{ opacity: 1, maxHeight: 260, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, maxHeight: 0, y: -6, scale: 0.98 }}
+                    initial={{ opacity: 0, maxHeight: 0, y: -6, scale: 0.985 }}
+                    animate={{ opacity: 1, maxHeight: 280, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, maxHeight: 0, y: -4, scale: 0.985 }}
                     transition={{
-                      duration: 0.34,
+                      duration: 0.32,
                       ease: iosEase,
-                      opacity: { duration: 0.24, ease: iosEase },
+                      opacity: { duration: 0.22, ease: iosEase },
                     }}
                     style={{
                       backgroundColor: "var(--bg-subtle)",
@@ -941,8 +947,8 @@ export default function ProfileTab() {
                           hidden: {},
                           visible: {
                             transition: {
-                              staggerChildren: 0.03,
-                              delayChildren: 0.05,
+                              staggerChildren: 0.025,
+                              delayChildren: 0.04,
                             },
                           },
                         }}
@@ -951,15 +957,15 @@ export default function ProfileTab() {
                         <motion.button
                           type="button"
                           variants={{
-                            hidden: { opacity: 0, y: 6, scale: 0.95 },
+                            hidden: { opacity: 0, y: 5, scale: 0.96 },
                             visible: {
                               opacity: 1,
                               y: 0,
                               scale: 1,
-                              transition: { duration: 0.24, ease: iosEase },
+                              transition: { duration: 0.22, ease: iosEase },
                             },
                           }}
-                          whileTap={{ scale: 0.95 }}
+                          whileTap={{ scale: 0.96 }}
                           onClick={() => handleSelectFrameInEdit(null)}
                           style={
                             editData.equipped_frame_id === null
@@ -995,12 +1001,12 @@ export default function ProfileTab() {
                                 disabled
                                 aria-disabled="true"
                                 variants={{
-                                  hidden: { opacity: 0, y: 6, scale: 0.95 },
+                                  hidden: { opacity: 0, y: 5, scale: 0.96 },
                                   visible: {
                                     opacity: 0.6,
                                     y: 0,
                                     scale: 1,
-                                    transition: { duration: 0.24, ease: iosEase },
+                                    transition: { duration: 0.22, ease: iosEase },
                                   },
                                 }}
                                 style={{
@@ -1021,15 +1027,15 @@ export default function ProfileTab() {
                               key={frame.id}
                               type="button"
                               variants={{
-                                hidden: { opacity: 0, y: 6, scale: 0.95 },
+                                hidden: { opacity: 0, y: 5, scale: 0.96 },
                                 visible: {
                                   opacity: 1,
                                   y: 0,
                                   scale: 1,
-                                  transition: { duration: 0.24, ease: iosEase },
+                                  transition: { duration: 0.22, ease: iosEase },
                                 },
                               }}
-                              whileTap={{ scale: 0.95 }}
+                              whileTap={{ scale: 0.96 }}
                               onClick={() => handleSelectFrameInEdit(frame.id)}
                               style={
                                 isSelected
@@ -1212,15 +1218,19 @@ export default function ProfileTab() {
                 ))}
               </div>
 
-              {/* Selector de hasta 3 insignias en modo editar */}
+              {/* Selector de hasta 3 insignias en modo editar con despliegue smooth */}
               <AnimatePresence initial={false}>
                 {isEditing && (
                   <motion.div
                     key="profile-badges-picker"
-                    initial={{ opacity: 0, maxHeight: 0, y: -6 }}
-                    animate={{ opacity: 1, maxHeight: 320, y: 0 }}
-                    exit={{ opacity: 0, maxHeight: 0, y: -6 }}
-                    transition={{ duration: 0.3, ease: iosEase }}
+                    initial={{ opacity: 0, maxHeight: 0, y: -6, scale: 0.985 }}
+                    animate={{ opacity: 1, maxHeight: 340, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, maxHeight: 0, y: -4, scale: 0.985 }}
+                    transition={{
+                      duration: 0.32,
+                      ease: iosEase,
+                      opacity: { duration: 0.22, ease: iosEase },
+                    }}
                     style={{
                       backgroundColor: "var(--bg-subtle)",
                       borderColor: "var(--border-subtle)",
@@ -1245,7 +1255,20 @@ export default function ProfileTab() {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-center gap-2">
+                      <motion.div
+                        initial="hidden"
+                        animate="visible"
+                        variants={{
+                          hidden: {},
+                          visible: {
+                            transition: {
+                              staggerChildren: 0.025,
+                              delayChildren: 0.05,
+                            },
+                          },
+                        }}
+                        className="flex flex-wrap items-center justify-center gap-2"
+                      >
                         {BADGE_MILESTONES.map((badge) => {
                           const isUnlocked = unlockedBadgeIds.has(badge.badgeId);
                           const isSelected = editData.equipped_badges.includes(
@@ -1258,21 +1281,30 @@ export default function ProfileTab() {
 
                           if (!isUnlocked) {
                             return (
-                              <button
+                              <motion.button
                                 key={badge.badgeId}
                                 type="button"
                                 disabled
                                 aria-disabled="true"
+                                variants={{
+                                  hidden: { opacity: 0, y: 5, scale: 0.96 },
+                                  visible: {
+                                    opacity: 0.55,
+                                    y: 0,
+                                    scale: 1,
+                                    transition: { duration: 0.22, ease: iosEase },
+                                  },
+                                }}
                                 style={{
                                   backgroundColor: "var(--bg-pill)",
                                   color: "var(--text-muted)",
                                   borderColor: "var(--border-subtle)",
                                 }}
-                                className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold opacity-55"
+                                className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold"
                               >
                                 <Lock size={11} />
                                 <span>{badge.badgeName[lang]}</span>
-                              </button>
+                              </motion.button>
                             );
                           }
 
@@ -1280,7 +1312,16 @@ export default function ProfileTab() {
                             <motion.button
                               key={badge.badgeId}
                               type="button"
-                              whileTap={{ scale: 0.95 }}
+                              variants={{
+                                hidden: { opacity: 0, y: 5, scale: 0.96 },
+                                visible: {
+                                  opacity: 1,
+                                  y: 0,
+                                  scale: 1,
+                                  transition: { duration: 0.22, ease: iosEase },
+                                },
+                              }}
+                              whileTap={{ scale: 0.96 }}
                               disabled={isMaxReached}
                               onClick={() => handleToggleBadgeInEdit(badge.badgeId)}
                               style={
@@ -1309,7 +1350,7 @@ export default function ProfileTab() {
                             </motion.button>
                           );
                         })}
-                      </div>
+                      </motion.div>
                     </div>
                   </motion.div>
                 )}
@@ -1450,7 +1491,11 @@ export default function ProfileTab() {
                         {isActive && (
                           <motion.div
                             layoutId="profile-active-tab-pill"
-                            transition={{ type: "spring", stiffness: 460, damping: 32 }}
+                            transition={{
+                              type: "spring",
+                              stiffness: 460,
+                              damping: 32,
+                            }}
                             style={{
                               background: "var(--accent-gradient)",
                               boxShadow: "0 4px 12px var(--accent-ring)",
@@ -1467,96 +1512,127 @@ export default function ProfileTab() {
                   })}
                 </div>
 
-                {/* Grilla de Recetas */}
-                {displayRecipes.length === 0 ? (
+                {/* Grilla de Recetas con transición smooth al cambiar entre Mis Recetas y Guardadas */}
+                <AnimatePresence mode="wait" initial={false}>
                   <motion.div
+                    key={`grid-${activeTab}`}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.26, ease: iosEase }}
-                    style={{
-                      backgroundColor: "var(--bg-surface)",
-                      borderColor: "var(--border-subtle)",
-                    }}
-                    className="flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_4px_18px_rgba(0,0,0,0.03)]"
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22, ease: iosEase }}
                   >
-                    <div
-                      style={{ backgroundColor: "var(--bg-pill)" }}
-                      className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
-                    >
-                      {activeTab === "recipes" ? "🍳" : "🔖"}
-                    </div>
-
-                    <p className="m-0 text-[15px] font-extrabold">
-                      {activeTab === "recipes"
-                        ? t.emptyRecipesTitle ||
-                          (language === "en" ? "No recipes yet" : "Aún no hay recetas")
-                        : t.emptySavedTitle ||
-                          (language === "en" ? "No saved recipes" : "Sin guardadas")}
-                    </p>
-
-                    <p
-                      style={{ color: "var(--text-muted)" }}
-                      className="m-0 mt-1 text-xs font-medium"
-                    >
-                      {activeTab === "recipes"
-                        ? t.emptyRecipesSubtitle ||
-                          (language === "en"
-                            ? "Share your first recipe"
-                            : "Comparte tu primera receta")
-                        : t.emptySavedSubtitle ||
-                          (language === "en"
-                            ? "Save recipes you like"
-                            : "Guarda recetas que te gusten")}
-                    </p>
-                  </motion.div>
-                ) : (
-                  <div className="grid grid-cols-3 gap-2">
-                    {displayRecipes.map((recipe, index) => (
-                      <motion.button
-                        key={recipe.id}
-                        type="button"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: 0.25,
-                          ease: iosEase,
-                          delay: Math.min(index * 0.03, 0.16),
-                        }}
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => setOpenRecipe(recipe)}
+                    {displayRecipes.length === 0 ? (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.985 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ duration: 0.24, ease: iosEase }}
                         style={{
                           backgroundColor: "var(--bg-surface)",
                           borderColor: "var(--border-subtle)",
                         }}
-                        className="group relative aspect-square cursor-pointer overflow-hidden rounded-[20px] border p-0 shadow-[0_3px_12px_rgba(0,0,0,0.04)]"
+                        className="flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_4px_18px_rgba(0,0,0,0.03)]"
                       >
-                        <img
-                          src={recipe.image}
-                          alt={recipe.title}
-                          draggable={false}
-                          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                        />
+                        <div
+                          style={{ backgroundColor: "var(--bg-pill)" }}
+                          className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
+                        >
+                          {activeTab === "recipes" ? "🍳" : "🔖"}
+                        </div>
 
-                        {recipe.is_public === false && (
-                          <span
-                            aria-label={
-                              language === "en" ? "Private recipe" : "Receta privada"
-                            }
-                            className="pointer-events-none absolute right-2 top-2 z-[2] flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xs backdrop-blur-md"
-                          >
-                            <Lock size={12} strokeWidth={2.5} />
-                          </span>
-                        )}
-
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-
-                        <p className="pointer-events-none absolute inset-x-2.5 bottom-2.5 m-0 line-clamp-2 text-left text-[11px] font-extrabold leading-[1.25] text-white">
-                          {recipe.title}
+                        <p className="m-0 text-[15px] font-extrabold">
+                          {activeTab === "recipes"
+                            ? t.emptyRecipesTitle ||
+                              (language === "en"
+                                ? "No recipes yet"
+                                : "Aún no hay recetas")
+                            : t.emptySavedTitle ||
+                              (language === "en"
+                                ? "No saved recipes"
+                                : "Sin guardadas")}
                         </p>
-                      </motion.button>
-                    ))}
-                  </div>
-                )}
+
+                        <p
+                          style={{ color: "var(--text-muted)" }}
+                          className="m-0 mt-1 text-xs font-medium"
+                        >
+                          {activeTab === "recipes"
+                            ? t.emptyRecipesSubtitle ||
+                              (language === "en"
+                                ? "Share your first recipe"
+                                : "Comparte tu primera receta")
+                            : t.emptySavedSubtitle ||
+                              (language === "en"
+                                ? "Save recipes you like"
+                                : "Guarda recetas que te gusten")}
+                        </p>
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        initial="hidden"
+                        animate="visible"
+                        variants={{
+                          hidden: {},
+                          visible: {
+                            transition: {
+                              staggerChildren: 0.03,
+                              delayChildren: 0.02,
+                            },
+                          },
+                        }}
+                        className="grid grid-cols-3 gap-2"
+                      >
+                        {displayRecipes.map((recipe) => (
+                          <motion.button
+                            key={recipe.id}
+                            type="button"
+                            variants={{
+                              hidden: { opacity: 0, y: 10, scale: 0.96 },
+                              visible: {
+                                opacity: 1,
+                                y: 0,
+                                scale: 1,
+                                transition: iosSoftSpring,
+                              },
+                            }}
+                            whileTap={{ scale: 0.96 }}
+                            onClick={() => setOpenRecipe(recipe)}
+                            style={{
+                              backgroundColor: "var(--bg-surface)",
+                              borderColor: "var(--border-subtle)",
+                            }}
+                            className="group relative aspect-square cursor-pointer overflow-hidden rounded-[20px] border p-0 shadow-[0_3px_12px_rgba(0,0,0,0.04)]"
+                          >
+                            <img
+                              src={recipe.image}
+                              alt={recipe.title}
+                              draggable={false}
+                              className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+                            />
+
+                            {recipe.is_public === false && (
+                              <span
+                                aria-label={
+                                  language === "en"
+                                    ? "Private recipe"
+                                    : "Receta privada"
+                                }
+                                className="pointer-events-none absolute right-2 top-2 z-[2] flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xs backdrop-blur-md"
+                              >
+                                <Lock size={12} strokeWidth={2.5} />
+                              </span>
+                            )}
+
+                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+
+                            <p className="pointer-events-none absolute inset-x-2.5 bottom-2.5 m-0 line-clamp-2 text-left text-[11px] font-extrabold leading-[1.25] text-white">
+                              {recipe.title}
+                            </p>
+                          </motion.button>
+                        ))}
+                      </motion.div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
               </motion.div>
             )}
           </AnimatePresence>

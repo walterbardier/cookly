@@ -20,13 +20,13 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
     id: "patch-0-6-1",
     version: "0.6.1",
     title: {
-      es: "Publicación Instantánea, Actualización al Tocar Home y Perfil, y Pantallas de Carga",
-      en: "Instant Recipe Publishing, Tap-to-Refresh on Home & Profile, and Loading Screens",
+      es: "Publicación Instantánea, Actualización al Tocar Home y Perfil, Pantallas de Carga y Bug Fixes",
+      en: "Instant Recipe Publishing, Tap-to-Refresh on Home & Profile, Loading Screens & Bug Fixes",
     },
     date: "2026-12-04",
     summary: {
-      es: "Corregimos la actualización de recetas al publicar para que aparezcan al instante en tu perfil y en el feed, sumamos refresco al tocar Home o Perfil, agregamos un skeleton de carga en el perfil y mejoramos el desplazamiento en novedades y misiones.",
-      en: "Fixed recipe updates on publish so new recipes appear right away on your profile and feed, added refresh when tapping Home or Profile, introduced a loading skeleton on Profile, and smoothed scrolling in news and missions.",
+      es: "Corregimos la actualización de recetas al publicar para que aparezcan al instante en tu perfil y en el feed, sumamos refresco al tocar Home o Perfil, agregamos un skeleton de carga en el perfil, mejoramos el desplazamiento en novedades y misiones y resolvimos fallos visuales en el modal de receta.",
+      en: "Fixed recipe updates on publish so new recipes appear right away on your profile and feed, added refresh when tapping Home or Profile, introduced a loading skeleton on Profile, smoothed scrolling in news and missions, and resolved visual glitches in the recipe modal.",
     },
     sections: [
       {
@@ -86,6 +86,18 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
           {
             es: "En la pestaña de misiones semanales podés ver de un vistazo cuántos puntos llevás, cuándo se reinicia la semana y abrir la ventana de metas e insignias para reclamar las que ya alcanzaste.",
             en: "In the weekly missions tab, you can see your points at a glance, check when the week resets, and open the milestones & badges window to claim the ones you've reached.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Bug fixes",
+          en: "Bug fixes",
+        },
+        paragraphs: [
+          {
+            es: "Corregimos un error en el modal de receta donde se veía una franja negra o la pantalla inferior recortada al abrirlo o cerrarlo, además de evitar que la página de atrás saltara o volviera al inicio de forma brusca.",
+            en: "Fixed a bug in the recipe modal where a black area or clipped background screen appeared when opening or closing it, and stopped the underlying page from jumping or snapping back to the top.",
           },
         ],
       },

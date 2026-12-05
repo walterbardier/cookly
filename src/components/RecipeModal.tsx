@@ -4,7 +4,6 @@ import {
   AnimatePresence,
   useScroll,
   useTransform,
-  useSpring,
   useMotionTemplate,
 } from 'framer-motion';
 import type { Recipe } from '../data/mockData';
@@ -121,24 +120,17 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     container: scrollContainerRef,
   });
 
-  // Scroll suavizado estilo Apple para transiciones fluidas
-  const smoothScrollY = useSpring(scrollY, {
-    stiffness: 260,
-    damping: 34,
-    mass: 0.65,
-  });
-
   // Blur progresivo en la imagen al scrollear + zoom sutil
-  const heroBlurPx = useTransform(smoothScrollY, [0, 190], [0, 16]);
+  const heroBlurPx = useTransform(scrollY, [0, 190], [0, 16]);
   const heroFilter = useMotionTemplate`blur(${heroBlurPx}px)`;
-  const heroImageScale = useTransform(smoothScrollY, [-80, 0, 190], [1.08, 1, 1.05]);
-  const heroOverlayOpacity = useTransform(smoothScrollY, [0, 190], [0.55, 0.72]);
+  const heroImageScale = useTransform(scrollY, [-80, 0, 190], [1.08, 1, 1.05]);
+  const heroOverlayOpacity = useTransform(scrollY, [0, 190], [0.55, 0.72]);
 
   // Fade-out suave de título, usuario y categoría mientras scrolleás
-  const heroInfoOpacity = useTransform(smoothScrollY, [0, 130], [1, 0]);
-  const heroInfoY = useTransform(smoothScrollY, [0, 130], [0, -16]);
-  const categoryBadgeOpacity = useTransform(smoothScrollY, [0, 95], [1, 0]);
-  const categoryBadgeY = useTransform(smoothScrollY, [0, 95], [0, -10]);
+  const heroInfoOpacity = useTransform(scrollY, [0, 130], [1, 0]);
+  const heroInfoY = useTransform(scrollY, [0, 130], [0, -16]);
+  const categoryBadgeOpacity = useTransform(scrollY, [0, 95], [1, 0]);
+  const categoryBadgeY = useTransform(scrollY, [0, 95], [0, -10]);
 
   const liked = isLiked(recipe.id);
   const saved = isSaved(recipe.id);
@@ -196,30 +188,24 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     };
   }, [recipe.id]);
 
+  // Bloquea el scroll de fondo sin resetear window.scrollY ni pegar saltos al abrir/cerrar
   useEffect(() => {
-    const html = document.documentElement;
-    const body = document.body;
+    const preventBackgroundScroll = (e: Event) => {
+      const target = e.target as Node | null;
+      if (scrollContainerRef.current && target && scrollContainerRef.current.contains(target)) {
+        return;
+      }
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    };
 
-    const prevHtmlOverflow = html.style.overflow;
-    const prevBodyOverflow = body.style.overflow;
-    const prevBodyPosition = body.style.position;
-    const prevBodyWidth = body.style.width;
-    const prevBodyTop = body.style.top;
-    const scrollYPos = window.scrollY;
-
-    html.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
-    body.style.position = 'fixed';
-    body.style.width = '100%';
-    body.style.top = `-${scrollYPos}px`;
+    window.addEventListener('wheel', preventBackgroundScroll, { passive: false });
+    window.addEventListener('touchmove', preventBackgroundScroll, { passive: false });
 
     return () => {
-      html.style.overflow = prevHtmlOverflow;
-      body.style.overflow = prevBodyOverflow;
-      body.style.position = prevBodyPosition;
-      body.style.width = prevBodyWidth;
-      body.style.top = prevBodyTop;
-      window.scrollTo(0, scrollYPos);
+      window.removeEventListener('wheel', preventBackgroundScroll);
+      window.removeEventListener('touchmove', preventBackgroundScroll);
     };
   }, []);
 
@@ -432,7 +418,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.34, ease: iosEase }}
+      transition={{ duration: 0.25, ease: iosEase }}
       onClick={handleCloseModal}
       className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 pt-11 backdrop-blur-md sm:items-center sm:p-4"
     >
@@ -445,12 +431,12 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         initial={{ y: '100%', scale: 0.985 }}
         animate={{ y: 0, scale: 1 }}
         exit={{ y: '100%', scale: 0.985 }}
-        transition={{ type: 'spring', stiffness: 290, damping: 32, mass: 0.85 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 34, mass: 0.85 }}
         style={{
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-none rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px] [-webkit-overflow-scrolling:auto]"
+        className="relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-none rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px]"
       >
         {/* Toast iOS 26 */}
         <AnimatePresence>
@@ -459,7 +445,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               initial={{ opacity: 0, y: -16, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.95 }}
-              transition={{ duration: 0.25, ease: iosEase }}
+              transition={{ duration: 0.22, ease: iosEase }}
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-primary)',
