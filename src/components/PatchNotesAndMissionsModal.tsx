@@ -129,12 +129,17 @@ export const WEEKLY_MISSIONS: WeeklyMissionItem[] = [
   },
 ];
 
-function getCurrentMondayWeekKey(date = new Date()): string {
+function getCurrentMondayDate(date = new Date()): Date {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
   const day = d.getDay(); // 0 = domingo, 1 = lunes
   const diffToMonday = day === 0 ? -6 : 1 - day;
   d.setDate(d.getDate() + diffToMonday);
+  return d;
+}
+
+function getCurrentMondayWeekKey(date = new Date()): string {
+  const d = getCurrentMondayDate(date);
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const dayOfMonth = String(d.getDate()).padStart(2, "0");
@@ -286,12 +291,25 @@ export default function PatchNotesAndMissionsModal({
   const [badgesModalOpen, setBadgesModalOpen] = useState(false);
 
   const modalScrollRef = useRef<HTMLDivElement | null>(null);
+  const badgesScrollRef = useRef<HTMLDivElement | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
+  const badgesTouchStartYRef = useRef<number | null>(null);
   const activeScrollKeyRef = useRef<ScrollViewKey>("news");
   const scrollPositionsRef = useRef<Record<ScrollViewKey, number>>({
     news: 0,
     frames: 0,
     weekly: 0,
   });
+
+  const clampScrollBounds = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+    if (el.scrollTop < 0) {
+      el.scrollTop = 0;
+    } else if (el.scrollTop > maxScrollTop) {
+      el.scrollTop = maxScrollTop;
+    }
+  }, []);
 
   const currentScrollKey: ScrollViewKey = useMemo(() => {
     if (tab === "news") return "news";
@@ -302,6 +320,7 @@ export default function PatchNotesAndMissionsModal({
     (nextKey: ScrollViewKey) => {
       const container = modalScrollRef.current;
       if (container) {
+        clampScrollBounds(container);
         scrollPositionsRef.current[activeScrollKeyRef.current] =
           container.scrollTop;
       }
@@ -316,13 +335,17 @@ export default function PatchNotesAndMissionsModal({
       activeScrollKeyRef.current = nextKey;
 
       requestAnimationFrame(() => {
-        if (modalScrollRef.current) {
-          modalScrollRef.current.scrollTop =
-            scrollPositionsRef.current[nextKey] ?? 0;
-        }
+        const el = modalScrollRef.current;
+        if (!el) return;
+        const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+        const targetTop = Math.min(
+          maxScrollTop,
+          Math.max(0, scrollPositionsRef.current[nextKey] ?? 0)
+        );
+        el.scrollTop = targetTop;
       });
     },
-    []
+    [clampScrollBounds]
   );
 
   const [selectedArticle, setSelectedArticle] =
@@ -347,8 +370,20 @@ export default function PatchNotesAndMissionsModal({
     () => new Set()
   );
 
+  // Métricas totales (para misiones permanentes de marcos)
   const [metrics, setMetrics] = useState<Record<MissionMetricKey, number>>({
     publicRecipes: publicRecipesCount,
+    likesGiven: 0,
+    followingCount: 0,
+    followersCount: 0,
+    savedCount: 0,
+  });
+
+  // Métricas estrictamente desde el lunes 00:00:00 de la semana actual
+  const [weeklyMetrics, setWeeklyMetrics] = useState<
+    Record<MissionMetricKey, number>
+  >({
+    publicRecipes: 0,
     likesGiven: 0,
     followingCount: 0,
     followersCount: 0,
@@ -387,6 +422,13 @@ export default function PatchNotesAndMissionsModal({
       setWeekKey((prev) => {
         if (prev !== currentKey) {
           setWeeklyClaimedIds(new Set());
+          setWeeklyMetrics({
+            publicRecipes: 0,
+            likesGiven: 0,
+            followingCount: 0,
+            followersCount: 0,
+            savedCount: 0,
+          });
           return currentKey;
         }
         return prev;
@@ -448,6 +490,7 @@ export default function PatchNotesAndMissionsModal({
   const syncModalState = useCallback(async () => {
     if (!user) return;
     const userId = user.id;
+    const mondayStartIso = getCurrentMondayDate(new Date()).toISOString();
     setIsSyncing(true);
 
     try {
@@ -456,10 +499,13 @@ export default function PatchNotesAndMissionsModal({
         { data: weeklyClaimsData, error: weeklyClaimsError },
         { data: badgeClaimsData, error: badgeClaimsError },
         { count: publicRecipesDbCount, error: publicRecipesError },
+        { count: weeklyPublicRecipesCount, error: weeklyPublicRecipesError },
         { count: likesCount, error: likesError },
+        { count: weeklyLikesCount, error: weeklyLikesError },
         { count: followsCount, error: followsError },
         { count: followersCount, error: followersError },
         { count: savedCount, error: savedError },
+        { count: weeklySavedCount, error: weeklySavedError },
       ] = await Promise.all([
         supabase
           .from("mission_claims")
@@ -479,9 +525,20 @@ export default function PatchNotesAndMissionsModal({
           .eq("author_id", userId)
           .eq("is_public", true),
         supabase
+          .from("recipes")
+          .select("*", { count: "exact", head: true })
+          .eq("author_id", userId)
+          .eq("is_public", true)
+          .gte("created_at", mondayStartIso),
+        supabase
           .from("liked_recipes")
           .select("recipe_id", { count: "exact", head: true })
           .eq("user_id", userId),
+        supabase
+          .from("liked_recipes")
+          .select("recipe_id", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .gte("created_at", mondayStartIso),
         supabase
           .from("follows")
           .select("*", { count: "exact", head: true })
@@ -494,6 +551,11 @@ export default function PatchNotesAndMissionsModal({
           .from("saved_recipes")
           .select("recipe_id", { count: "exact", head: true })
           .eq("user_id", userId),
+        supabase
+          .from("saved_recipes")
+          .select("recipe_id", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .gte("created_at", mondayStartIso),
       ]);
 
       if (claimsError) {
@@ -551,8 +613,20 @@ export default function PatchNotesAndMissionsModal({
       if (publicRecipesError) {
         console.error("Error consultando recetas públicas:", publicRecipesError);
       }
+      if (weeklyPublicRecipesError) {
+        console.error(
+          "Error consultando recetas públicas de la semana:",
+          weeklyPublicRecipesError
+        );
+      }
       if (likesError) {
         console.error("Error consultando liked_recipes:", likesError);
+      }
+      if (weeklyLikesError) {
+        console.error(
+          "Error consultando liked_recipes de la semana:",
+          weeklyLikesError
+        );
       }
       if (followsError) {
         console.error("Error consultando follows:", followsError);
@@ -562,6 +636,12 @@ export default function PatchNotesAndMissionsModal({
       }
       if (savedError) {
         console.error("Error consultando saved_recipes:", savedError);
+      }
+      if (weeklySavedError) {
+        console.error(
+          "Error consultando saved_recipes de la semana:",
+          weeklySavedError
+        );
       }
 
       const resolvedPublicRecipes =
@@ -575,6 +655,14 @@ export default function PatchNotesAndMissionsModal({
         followingCount: followsCount || 0,
         followersCount: followersCount || 0,
         savedCount: savedCount || 0,
+      });
+
+      setWeeklyMetrics({
+        publicRecipes: weeklyPublicRecipesCount || 0,
+        likesGiven: weeklyLikesCount || 0,
+        followingCount: 0,
+        followersCount: 0,
+        savedCount: weeklySavedCount || 0,
       });
     } finally {
       setIsSyncing(false);
@@ -614,12 +702,16 @@ export default function PatchNotesAndMissionsModal({
   useEffect(() => {
     if (!open) return;
     const scrollY = window.scrollY;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     const prevBodyOverflow = document.body.style.overflow;
     const prevBodyPosition = document.body.style.position;
     const prevBodyTop = document.body.style.top;
     const prevBodyWidth = document.body.style.width;
 
+    document.documentElement.style.overscrollBehavior = "none";
+    document.body.style.overscrollBehavior = "none";
     document.documentElement.style.overflow = "hidden";
     document.body.style.overflow = "hidden";
     document.body.style.position = "fixed";
@@ -627,6 +719,8 @@ export default function PatchNotesAndMissionsModal({
     document.body.style.width = "100%";
 
     return () => {
+      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
       document.documentElement.style.overflow = prevHtmlOverflow;
       document.body.style.overflow = prevBodyOverflow;
       document.body.style.position = prevBodyPosition;
@@ -635,6 +729,66 @@ export default function PatchNotesAndMissionsModal({
       window.scrollTo(0, scrollY);
     };
   }, [open]);
+
+  // Listeners nativos { passive: false } para evitar overscroll / rebote más allá de los límites en mobile
+  useEffect(() => {
+    if (!open) return;
+
+    const attachStrictScrollGuard = (
+      el: HTMLElement | null,
+      startYRef: { current: number | null }
+    ) => {
+      if (!el) return () => {};
+
+      const handleTouchStart = (e: TouchEvent) => {
+        startYRef.current = e.touches[0]?.clientY ?? null;
+      };
+
+      const handleTouchMove = (e: TouchEvent) => {
+        const startY = startYRef.current;
+        const currentY = e.touches[0]?.clientY;
+        if (startY === null || currentY === undefined) return;
+
+        const deltaY = currentY - startY;
+        const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+
+        if (maxScrollTop <= 0) {
+          el.scrollTop = 0;
+          if (e.cancelable) e.preventDefault();
+          return;
+        }
+
+        if (deltaY > 0 && el.scrollTop <= 0) {
+          el.scrollTop = 0;
+          if (e.cancelable) e.preventDefault();
+        } else if (deltaY < 0 && el.scrollTop >= maxScrollTop) {
+          el.scrollTop = maxScrollTop;
+          if (e.cancelable) e.preventDefault();
+        }
+      };
+
+      el.addEventListener("touchstart", handleTouchStart, { passive: true });
+      el.addEventListener("touchmove", handleTouchMove, { passive: false });
+
+      return () => {
+        el.removeEventListener("touchstart", handleTouchStart);
+        el.removeEventListener("touchmove", handleTouchMove);
+      };
+    };
+
+    const cleanupModal = attachStrictScrollGuard(
+      modalScrollRef.current,
+      touchStartYRef
+    );
+    const cleanupBadges = badgesModalOpen
+      ? attachStrictScrollGuard(badgesScrollRef.current, badgesTouchStartYRef)
+      : () => {};
+
+    return () => {
+      cleanupModal();
+      cleanupBadges();
+    };
+  }, [open, badgesModalOpen, tab, missionCategory, selectedArticle]);
 
   // Inserta una única notificación al reclamar el marco o la insignia
   const insertRewardNotification = useCallback(
@@ -693,7 +847,7 @@ export default function PatchNotesAndMissionsModal({
   const handleClaimWeeklyMission = async (mission: WeeklyMissionItem) => {
     if (!user) return;
     if (weeklyClaimedIds.has(mission.id)) return;
-    const currentValue = metrics[mission.metricKey] || 0;
+    const currentValue = weeklyMetrics[mission.metricKey] || 0;
     if (currentValue < mission.goal) return;
 
     setClaimingWeeklyId(mission.id);
@@ -781,7 +935,6 @@ export default function PatchNotesAndMissionsModal({
 
   const closeAriaLabel = lang === "en" ? "Close" : "Cerrar";
   const maxMilestone = BADGE_MILESTONES[BADGE_MILESTONES.length - 1].points; // 1000
-  // Progreso proporcional real para que 30 pts no parezcan 100 pts en la barra
   const milestoneBarPct =
     totalPoints <= 0
       ? 0
@@ -798,7 +951,7 @@ export default function PatchNotesAndMissionsModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.24, ease: iosEase }}
           onClick={onClose}
-          className="fixed inset-0 z-[120] flex touch-none items-end justify-center bg-black/50 backdrop-blur-md sm:items-center sm:p-4"
+          className="fixed inset-0 z-[120] flex touch-none items-end justify-center overscroll-none bg-black/50 backdrop-blur-md sm:items-center sm:p-4"
         >
           {/* Mensaje emergente arriba estilo iOS al desbloquear insignia */}
           <AnimatePresence>
@@ -826,8 +979,40 @@ export default function PatchNotesAndMissionsModal({
           <motion.div
             ref={modalScrollRef}
             onScroll={(e) => {
-              scrollPositionsRef.current[currentScrollKey] =
-                e.currentTarget.scrollTop;
+              const el = e.currentTarget;
+              clampScrollBounds(el);
+              scrollPositionsRef.current[currentScrollKey] = el.scrollTop;
+            }}
+            onWheel={(e) => {
+              const el = e.currentTarget;
+              const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+              if (e.deltaY < 0 && el.scrollTop <= 0) {
+                el.scrollTop = 0;
+                e.preventDefault();
+              } else if (e.deltaY > 0 && el.scrollTop >= maxScrollTop) {
+                el.scrollTop = maxScrollTop;
+                e.preventDefault();
+              }
+            }}
+            onTouchStart={(e) => {
+              touchStartYRef.current = e.touches[0]?.clientY ?? null;
+            }}
+            onTouchMove={(e) => {
+              const el = e.currentTarget;
+              const currentY = e.touches[0]?.clientY;
+              const startY = touchStartYRef.current;
+              if (currentY === undefined || startY === null) return;
+
+              const deltaY = currentY - startY;
+              const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+
+              if (deltaY > 0 && el.scrollTop <= 0) {
+                el.scrollTop = 0;
+                if (e.cancelable) e.preventDefault();
+              } else if (deltaY < 0 && el.scrollTop >= maxScrollTop) {
+                el.scrollTop = maxScrollTop;
+                if (e.cancelable) e.preventDefault();
+              }
             }}
             onClick={(e) => e.stopPropagation()}
             initial={{ y: "100%", scale: 0.98 }}
@@ -840,7 +1025,7 @@ export default function PatchNotesAndMissionsModal({
               height: MODAL_HEIGHT,
               maxHeight: MODAL_HEIGHT,
             }}
-            className="flex w-full max-w-[480px] touch-pan-y flex-col overflow-y-auto overscroll-contain rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.28)] sm:rounded-[34px]"
+            className="flex w-full max-w-[480px] touch-pan-y flex-col overflow-y-auto overscroll-none rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.28)] sm:rounded-[34px]"
           >
             {/* Header sticky: fondo con blur y máscara 100% -> 0% atrás, controles al 100% delante */}
             <div className="sticky top-0 z-20 shrink-0 rounded-t-[34px] px-5 pb-6 pt-3">
@@ -1562,7 +1747,7 @@ export default function PatchNotesAndMissionsModal({
 
                     {WEEKLY_MISSIONS.map((mission, idx) => {
                       const isClaimed = weeklyClaimedIds.has(mission.id);
-                      const rawCount = metrics[mission.metricKey] || 0;
+                      const rawCount = weeklyMetrics[mission.metricKey] || 0;
                       const progress = Math.min(rawCount, mission.goal);
                       const canClaim = !isClaimed && rawCount >= mission.goal;
                       const pct = Math.round((progress / mission.goal) * 100);
@@ -1689,9 +1874,54 @@ export default function PatchNotesAndMissionsModal({
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.2, ease: iosEase }}
                   onClick={() => setBadgesModalOpen(false)}
-                  className="fixed inset-0 z-[140] flex items-end justify-center bg-black/55 p-3 backdrop-blur-md sm:items-center sm:p-5"
+                  onWheel={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
+                  className="fixed inset-0 z-[140] flex touch-none items-end justify-center overscroll-none bg-black/55 p-3 backdrop-blur-md sm:items-center sm:p-5"
                 >
                   <motion.div
+                    ref={badgesScrollRef}
+                    onScroll={(e) => clampScrollBounds(e.currentTarget)}
+                    onWheel={(e) => {
+                      e.stopPropagation();
+                      const el = e.currentTarget;
+                      const maxScrollTop = Math.max(
+                        0,
+                        el.scrollHeight - el.clientHeight
+                      );
+                      if (e.deltaY < 0 && el.scrollTop <= 0) {
+                        el.scrollTop = 0;
+                        e.preventDefault();
+                      } else if (e.deltaY > 0 && el.scrollTop >= maxScrollTop) {
+                        el.scrollTop = maxScrollTop;
+                        e.preventDefault();
+                      }
+                    }}
+                    onTouchStart={(e) => {
+                      e.stopPropagation();
+                      badgesTouchStartYRef.current =
+                        e.touches[0]?.clientY ?? null;
+                    }}
+                    onTouchMove={(e) => {
+                      e.stopPropagation();
+                      const el = e.currentTarget;
+                      const currentY = e.touches[0]?.clientY;
+                      const startY = badgesTouchStartYRef.current;
+                      if (currentY === undefined || startY === null) return;
+
+                      const deltaY = currentY - startY;
+                      const maxScrollTop = Math.max(
+                        0,
+                        el.scrollHeight - el.clientHeight
+                      );
+
+                      if (deltaY > 0 && el.scrollTop <= 0) {
+                        el.scrollTop = 0;
+                        if (e.cancelable) e.preventDefault();
+                      } else if (deltaY < 0 && el.scrollTop >= maxScrollTop) {
+                        el.scrollTop = maxScrollTop;
+                        if (e.cancelable) e.preventDefault();
+                      }
+                    }}
                     onClick={(e) => e.stopPropagation()}
                     initial={{ y: 24, opacity: 0, scale: 0.97 }}
                     animate={{ y: 0, opacity: 1, scale: 1 }}
@@ -1702,7 +1932,7 @@ export default function PatchNotesAndMissionsModal({
                       color: "var(--text-primary)",
                       borderColor: "var(--border-subtle)",
                     }}
-                    className="relative max-h-[82dvh] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-[30px] border shadow-[0_24px_60px_rgba(0,0,0,0.35)]"
+                    className="relative max-h-[82dvh] w-full max-w-[440px] touch-pan-y overflow-y-auto overscroll-none rounded-[30px] border shadow-[0_24px_60px_rgba(0,0,0,0.35)]"
                   >
                     {/* Header sticky estilo iOS 26 con degradé y blur */}
                     <div className="sticky top-0 z-20 rounded-t-[30px] px-5 pb-4 pt-5">
