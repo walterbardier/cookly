@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
 
 import { LanguageProvider } from "./context/LanguageContext";
@@ -6,7 +6,7 @@ import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { LikesProvider } from "./context/LikesContext";
 import { SavesProvider } from "./context/SavesContext";
-import { RecipesProvider } from "./context/RecipesContext";
+import { RecipesProvider, useRecipes } from "./context/RecipesContext";
 import { ShoppingListProvider } from "./context/ShoppingListContext";
 
 import Navbar from "./components/Navbar";
@@ -30,8 +30,10 @@ const VALID_TABS: Tab[] = ["home", "discover", "add", "friends", "profile"];
 function AppContent() {
   const { user, loading } = useAuth();
   const { mode, accent } = useTheme();
+  const { reloadRecipes } = useRecipes();
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [homeRefreshKey, setHomeRefreshKey] = useState(0);
+  const [profileRefreshKey, setProfileRefreshKey] = useState(0);
   const [deepLinkedRecipe, setDeepLinkedRecipe] = useState<Recipe | null>(null);
   const [deepLinkedUserId, setDeepLinkedUserId] = useState<string | null>(null);
 
@@ -62,21 +64,34 @@ function AppContent() {
     });
   };
 
-  const handleTabChange = (nextTab: Tab) => {
-    if (nextTab === activeTab) {
+  const handleTabChange = useCallback(
+    (nextTab: Tab) => {
       if (nextTab === "home") {
-        scrollPositions.current.home = 0;
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        reloadRecipes();
         setHomeRefreshKey((prev) => prev + 1);
         window.dispatchEvent(new CustomEvent("cookly:refresh-home"));
       }
-      return;
-    }
 
-    scrollPositions.current[activeTab] = window.scrollY;
-    setActiveTab(nextTab);
-    restoreScrollForTab(nextTab);
-  };
+      if (nextTab === "profile") {
+        reloadRecipes();
+        setProfileRefreshKey((prev) => prev + 1);
+        window.dispatchEvent(new CustomEvent("refresh-profile-tab"));
+      }
+
+      if (nextTab === activeTab) {
+        if (nextTab === "home") {
+          scrollPositions.current.home = 0;
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        return;
+      }
+
+      scrollPositions.current[activeTab] = window.scrollY;
+      setActiveTab(nextTab);
+      restoreScrollForTab(nextTab);
+    },
+    [activeTab, reloadRecipes]
+  );
 
   const resolvePathnameDeepLink = (
     pathname: string,
@@ -183,7 +198,7 @@ function AppContent() {
       window.removeEventListener("navigate-to-profile", handleNavigateProfile);
       window.removeEventListener("cookly:navigate-tab", handleNavigateTab);
     };
-  }, [activeTab]);
+  }, [handleTabChange]);
 
   const handleNavigateTabProp = (tab: string) => {
     if (VALID_TABS.includes(tab as Tab)) {
@@ -192,6 +207,9 @@ function AppContent() {
   };
 
   const handleAddSuccess = () => {
+    reloadRecipes();
+    setHomeRefreshKey((prev) => prev + 1);
+    setProfileRefreshKey((prev) => prev + 1);
     scrollPositions.current.profile = 0;
     setActiveTab("profile");
     restoreScrollForTab("profile");
@@ -362,7 +380,7 @@ function AppContent() {
       </div>
 
       <div className={activeTab === "profile" ? "block" : "hidden"}>
-        <ProfileTab />
+        <ProfileTab key={profileRefreshKey} />
       </div>
 
       <FloatingShoppingBasket />

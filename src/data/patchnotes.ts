@@ -17,6 +17,57 @@ export type PatchNoteArticle = {
 
 export const PATCH_NOTES: PatchNoteArticle[] = [
   {
+    id: "patch-0-6-1",
+    version: "0.6.1",
+    title: {
+      es: "Publicación Instantánea, Actualización al Tocar Home y Perfil, y Skeleton de Carga",
+      en: "Instant Recipe Publishing, Tap-to-Refresh on Home & Profile, and Loading Skeleton",
+    },
+    date: "2026-12-04",
+    summary: {
+      es: "Corregimos la actualización de recetas al publicar para que aparezcan al instante en tu perfil y en el feed, sumamos refresco al tocar Home o Perfil y agregamos un skeleton de carga en el perfil mientras llegan los datos.",
+      en: "Fixed recipe updates on publish so new recipes appear right away on your profile and feed, added refresh when tapping Home or Profile, and introduced a loading skeleton on Profile while data loads.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Recetas Listas al Instante al Publicar",
+          en: "Recipes Ready Right Away After Publishing",
+        },
+        paragraphs: [
+          {
+            es: "Ahora, al publicar una receta, se sincroniza con el estado global y se recargan las recetas de inmediato para que la veas reflejada en tu perfil sin tener que recargar la app.",
+            en: "Publishing a recipe now syncs with global state and reloads recipes immediately so it shows up on your profile without reloading the app.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Actualización al Apretar en Home y Perfil",
+          en: "Refresh When Tapping Home & Profile",
+        },
+        paragraphs: [
+          {
+            es: "Al tocar las pestañas de Home o Perfil desde la barra de navegación, ahora se disparan la recarga de recetas y la actualización de los datos de la vista activa.",
+            en: "Tapping the Home or Profile tabs in the navigation bar now triggers a recipe reload and refreshes the active view's data.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Skeleton de Carga en el Perfil",
+          en: "Profile Loading Skeleton",
+        },
+        paragraphs: [
+          {
+            es: "Mientras se cargan los datos del perfil desde la base de datos, ahora se muestra un skeleton visual en lugar de datos incompletos o vacíos.",
+            en: "While profile data loads from the database, a skeleton placeholder is now displayed instead of incomplete or empty fields.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "patch-0-6-0",
     version: "0.6.0",
     title: {

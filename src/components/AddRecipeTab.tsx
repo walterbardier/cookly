@@ -7,6 +7,7 @@ import { translations } from '../utils/translations';
 
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { useRecipes } from '../context/RecipesContext';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 
@@ -18,6 +19,7 @@ export default function AddRecipeTab({ onSuccess }: Props) {
   const { language } = useLanguage();
   const { mode } = useTheme();
   const t = translations[language].addRecipe;
+  const { addRecipe, reloadRecipes } = useRecipes();
 
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -70,6 +72,22 @@ export default function AddRecipeTab({ onSuccess }: Props) {
     ingredients.some((i) => i.trim() !== '') &&
     steps.some((s) => s.trim() !== '');
 
+  const resetForm = () => {
+    setPhoto(null);
+    setPhotoFile(null);
+    setTitle('');
+    setDescription('');
+    setCategory('');
+    setDuration('');
+    setServings('');
+    setIngredients(['', '']);
+    setSteps(['', '']);
+    setIsPublic(true);
+    if (fileRef.current) {
+      fileRef.current.value = '';
+    }
+  };
+
   const handleSubmit = async () => {
     if (!canPublish || !user) return;
     try {
@@ -95,6 +113,9 @@ export default function AddRecipeTab({ onSuccess }: Props) {
         imageUrl = data.publicUrl;
       }
 
+      const cleanedIngredients = ingredients.filter((i) => i.trim() !== '');
+      const cleanedSteps = steps.filter((s) => s.trim() !== '');
+
       const { data: recipe, error: recipeError } = await supabase
         .from('recipes')
         .insert({
@@ -114,25 +135,49 @@ export default function AddRecipeTab({ onSuccess }: Props) {
         throw recipeError;
       }
 
-      const { error: updateError } = await supabase
+      const { data: updatedRecipe, error: updateError } = await supabase
         .from('recipes')
         .update({
-          ingredients: ingredients.filter((i) => i.trim() !== ''),
-          steps: steps.filter((s) => s.trim() !== ''),
+          ingredients: cleanedIngredients,
+          steps: cleanedSteps,
           tags: [],
         })
-        .eq('id', recipe.id);
+        .eq('id', recipe.id)
+        .select(`
+          *,
+          profiles!recipes_author_id_fkey(
+            id,
+            name,
+            avatar,
+            username
+          )
+        `)
+        .single();
 
       if (updateError) {
         throw updateError;
       }
 
+      if (updatedRecipe) {
+        addRecipe({
+          ...(updatedRecipe as any),
+          author: {
+            id: (updatedRecipe as any).profiles?.id ?? user.id,
+            name: (updatedRecipe as any).profiles?.name,
+            avatar: (updatedRecipe as any).profiles?.avatar,
+            username: (updatedRecipe as any).profiles?.username,
+          },
+        });
+      }
+
+      await reloadRecipes();
+      resetForm();
       setSubmitted(true);
 
       setTimeout(() => {
         setSubmitted(false);
         onSuccess();
-      }, 1800);
+      }, 1200);
     } catch (error) {
       console.error('Error creando receta:', error);
       alert('No se pudo publicar la receta');

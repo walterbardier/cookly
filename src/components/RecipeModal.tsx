@@ -184,6 +184,10 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const shareLabel =
     (t as any).share || (language === 'en' ? 'Share' : 'Compartir');
 
+  const visibilityLabel = isPublic
+    ? tAdd.public || (language === 'en' ? 'Public' : 'Público')
+    : tAdd.private || (language === 'en' ? 'Private' : 'Privado');
+
   // Actualiza la URL en vivo al abrir la receta y limpia al cerrar si no se abre un perfil hijo
   useEffect(() => {
     setRecipeUrl(recipe.id);
@@ -1306,6 +1310,61 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
               {isOwner && (
                 <div className="mb-4 flex items-center gap-2">
+                  <div
+                    style={
+                      isPublic
+                        ? {
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-secondary)',
+                          }
+                        : {
+                            backgroundColor:
+                              mode === 'dark'
+                                ? 'rgba(255, 149, 0, 0.14)'
+                                : 'rgba(255, 149, 0, 0.12)',
+                            borderColor:
+                              mode === 'dark'
+                                ? 'rgba(255, 149, 0, 0.35)'
+                                : 'rgba(255, 149, 0, 0.28)',
+                            color: mode === 'dark' ? '#FFB340' : '#C96A00',
+                          }
+                    }
+                    className="flex h-10 shrink-0 select-none items-center gap-1.5 rounded-[16px] border px-3 text-xs font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.03)]"
+                  >
+                    {isPublic ? (
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="2" y1="12" x2="22" y2="12" />
+                        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                      </svg>
+                    ) : (
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </svg>
+                    )}
+                    <span>{visibilityLabel}</span>
+                  </div>
+
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
@@ -1336,7 +1395,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     aria-label={t.deleteRecipe}
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setShowDeleteModal(true)}
-                    className="flex h-10 w-11 cursor-pointer items-center justify-center rounded-[16px] border-none bg-[#FF3B30]/10 text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/18"
+                    className="flex h-10 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[16px] border-none bg-[#FF3B30]/10 text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/18"
                   >
                     <svg
                       width="15"
