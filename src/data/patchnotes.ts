@@ -17,6 +17,85 @@ export type PatchNoteArticle = {
 
 export const PATCH_NOTES: PatchNoteArticle[] = [
   {
+    id: "patch-0-6-2",
+    version: "0.6.2",
+    title: {
+      es: "Diseño Adaptable en Escritorio, Rutas Generales, Enlaces Personalizados de Perfil y Mayor Fluidez",
+      en: "Desktop-Adaptive Layout, App-Wide Routing, Custom Profile Share Links & Smoother Flow",
+    },
+    date: "2026-12-05",
+    summary: {
+      es: "Sumamos un diseño adaptable para pantallas de escritorio en las vistas principales, un sistema general de rutas para toda la app, enlaces personalizados para compartir perfiles con previsualización propia y mejoras de fluidez y corrección de errores.",
+      en: "Added a desktop-adaptive layout across key screens, an app-wide routing system, custom profile share links with tailored link previews, and improvements to smoothness and bug fixes.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Diseño Adaptable para Escritorio",
+          en: "Desktop-Adaptive Layout",
+        },
+        paragraphs: [
+          {
+            es: "Adaptamos distintas pantallas de la app —como el perfil y las vistas principales— para que aprovechen mejor el espacio en escritorio y computadoras con columnas y proporciones cómodas, sin perder la estética limpia del celular.",
+            en: "We adapted core app screens—including Profile and main views—to take better advantage of desktop and computer screens with balanced columns and proportions while keeping the clean mobile feel.",
+          },
+          {
+            es: "Las tarjetas, grillas y controles se reorganizan de forma natural según el ancho de pantalla para que navegar desde PC o tablet se sienta pensado para ese tamaño.",
+            en: "Cards, grids, and controls reflow naturally to fit wider screens so browsing from a computer or tablet feels tailored to the display.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Sistema General de Rutas de la App",
+          en: "App-Wide Routing System",
+        },
+        paragraphs: [
+          {
+            es: "Implementamos un sistema general de rutas en toda la aplicación para sincronizar la navegación con la URL del navegador, permitir abrir secciones y vistas directas y moverte hacia atrás o adelante con naturalidad.",
+            en: "We put an app-wide routing system in place to sync navigation with the browser URL, support direct views, and let you move back and forth through history smoothly.",
+          },
+          {
+            es: "Al cambiar de vista o actualizar datos de perfil, la dirección del navegador se mantiene alineada con lo que estás viendo.",
+            en: "When switching views or updating profile details, the browser address stays aligned with what you're viewing.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Enlaces Personalizados para Compartir Perfiles",
+          en: "Custom Profile Share Links",
+        },
+        paragraphs: [
+          {
+            es: "Agregamos el botón de compartir en tu perfil con enlaces directos por usuario: en iPhone abre el menú nativo para compartir y en computadora copia el enlace al instante con notificación.",
+            en: "We added a share button on your profile with direct username links: on iPhone it opens the native share sheet, and on desktop it copies the link right away with a toast notification.",
+          },
+          {
+            es: "También configuramos las previsualizaciones del enlace para que, al pegarlo en mensajería o redes, se muestre la foto del perfil si tiene —o el logo de la app si no tiene— junto con su nombre y descripción.",
+            en: "We also tuned link previews so pasting a profile link shows the user's photo if they have one—or the app logo if they don't—alongside their name and bio.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Corrección de Bugs y Fluidez General",
+          en: "Bug Fixes & Overall Smoothness",
+        },
+        paragraphs: [
+          {
+            es: "Corregimos distintos errores detectados en la navegación, el guardado de cambios y las transiciones entre vistas para reducir cortes y mejorar la respuesta general.",
+            en: "We fixed several bugs across navigation, saving changes, and view transitions to cut hiccups and improve overall responsiveness.",
+          },
+          {
+            es: "Ajustamos detalles de interacción y estado para que toda la app se sienta más estable y fluida en el uso diario.",
+            en: "We refined interaction and state details so the entire app feels steadier and smoother day to day.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "patch-0-6-1",
     version: "0.6.1",
     title: {

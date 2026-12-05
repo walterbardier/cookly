@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { JSX } from 'react/jsx-runtime';
 import { useTheme } from '../context/ThemeContext';
 
@@ -126,6 +126,7 @@ const NAV_ITEMS: Array<{
 export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
   const { mode } = useTheme();
   const inactiveStroke = mode === 'dark' ? '#A1A1AA' : '#343434';
+  const isAddActive = activeTab === 'add';
 
   const renderTabButton = (item: (typeof NAV_ITEMS)[number]) => {
     const isActive = activeTab === item.tab;
@@ -174,13 +175,7 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
 
   return (
     <nav
-      className="select-none"
       style={{
-        position: 'fixed',
-        bottom: '24px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 50,
         background:
           mode === 'dark'
             ? 'rgba(24, 24, 30, 0.78)'
@@ -191,59 +186,108 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
           mode === 'dark'
             ? '1px solid rgba(255, 255, 255, 0.12)'
             : '1px solid rgba(255, 255, 255, 0.46)',
-        borderRadius: '9999px',
-        boxShadow: '0 12px 32px rgba(0, 0, 0, 0.20)',
-        width: 'calc(100% - 50px)',
-        maxWidth: '420px',
-        padding: '8px 7px',
-        height: '70px',
+        boxShadow: isAddActive
+          ? '0 14px 36px rgba(0, 0, 0, 0.22)'
+          : '0 12px 32px rgba(0, 0, 0, 0.20)',
       }}
+      className="fixed bottom-[24px] left-1/2 z-50 h-[70px] w-[calc(100%-50px)] max-w-[420px] -translate-x-1/2 select-none rounded-full px-[7px] py-[8px] transition-shadow duration-300 lg:bottom-7 lg:max-w-[460px]"
     >
       <div className="relative flex h-full w-full items-center justify-between gap-1">
         {renderTabButton(NAV_ITEMS[0])}
         {renderTabButton(NAV_ITEMS[1])}
 
-        {/* Add — center floating button por encima del óvalo deslizable */}
+        {/* Add — center floating button con aura iOS 26 cuando AddRecipeTab está activo */}
         <div className="relative z-[10] flex flex-1 justify-center">
-          <motion.button
-            type="button"
-            aria-label="Add"
-            onClick={() => onTabChange('add')}
-            animate={{
-              scale: activeTab === 'add' ? 0.94 : 1,
-            }}
-            whileHover={{ scale: activeTab === 'add' ? 0.95 : 1.04 }}
-            whileTap={{ scale: 0.88 }}
-            transition={iconSpring}
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: '9999px',
-              background: 'var(--accent-gradient)',
-              color: 'var(--accent-on-primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 6px 16px var(--accent-ring)',
-              border: 'none',
-              cursor: 'pointer',
-              position: 'relative',
-              zIndex: 10,
-            }}
-          >
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
+          <div className="relative flex h-[52px] w-[52px] items-center justify-center">
+            <AnimatePresence>
+              {isAddActive && (
+                <>
+                  <motion.span
+                    key="ios26-add-halo-outer"
+                    layoutId="ios26-add-tab-halo"
+                    initial={{ opacity: 0, scale: 0.78 }}
+                    animate={{
+                      opacity: mode === 'dark' ? [0.42, 0.72, 0.42] : [0.48, 0.82, 0.48],
+                      scale: [0.98, 1.12, 0.98],
+                    }}
+                    exit={{ opacity: 0, scale: 0.82 }}
+                    transition={{
+                      opacity: {
+                        duration: 2.8,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                      },
+                      scale: {
+                        duration: 2.8,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                      },
+                      layout: iosSpring,
+                    }}
+                    style={{
+                      background: 'var(--accent-gradient)',
+                      boxShadow: '0 0 24px var(--accent-ring)',
+                    }}
+                    className="pointer-events-none absolute -inset-[8px] z-[6] rounded-full blur-[9px]"
+                  />
+
+                  <motion.span
+                    key="ios26-add-ring-glass"
+                    initial={{ opacity: 0, scale: 0.84 }}
+                    animate={{
+                      opacity: [0.55, 0.95, 0.55],
+                      scale: [1, 1.07, 1],
+                    }}
+                    exit={{ opacity: 0, scale: 0.85 }}
+                    transition={{
+                      duration: 2.8,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    }}
+                    style={{
+                      borderColor: 'var(--accent-primary)',
+                      backgroundColor: 'var(--accent-soft)',
+                    }}
+                    className="pointer-events-none absolute -inset-[5px] z-[7] rounded-full border backdrop-blur-md"
+                  />
+                </>
+              )}
+            </AnimatePresence>
+
+            <motion.button
+              type="button"
+              aria-label="Add"
+              onClick={() => onTabChange('add')}
+              animate={{
+                scale: isAddActive ? 1.02 : 1,
+                rotate: isAddActive ? 90 : 0,
+              }}
+              whileHover={{ scale: isAddActive ? 1.06 : 1.05 }}
+              whileTap={{ scale: 0.88 }}
+              transition={iconSpring}
+              style={{
+                background: 'var(--accent-gradient)',
+                color: 'var(--accent-on-primary)',
+                boxShadow: isAddActive
+                  ? '0 8px 24px var(--accent-ring)'
+                  : '0 6px 16px var(--accent-ring)',
+              }}
+              className="relative z-[10] flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full border border-white/30"
             >
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-          </motion.button>
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              >
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            </motion.button>
+          </div>
         </div>
 
         {renderTabButton(NAV_ITEMS[2])}

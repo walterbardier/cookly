@@ -98,11 +98,11 @@ export default function RecipeCard({
           borderColor: 'var(--border-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="flex cursor-pointer select-none overflow-hidden rounded-[28px] border p-3 shadow-[0_8px_24px_rgba(0,0,0,0.055)] transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)]"
+        className="flex cursor-pointer select-none overflow-hidden rounded-[28px] border p-3 shadow-[0_8px_24px_rgba(0,0,0,0.055)] transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] lg:p-3.5"
       >
         <div
           style={{ backgroundColor: 'var(--bg-pill)' }}
-          className="relative h-[132px] w-[126px] shrink-0 overflow-hidden rounded-[20px]"
+          className="relative h-[132px] w-[126px] shrink-0 overflow-hidden rounded-[20px] lg:h-[148px] lg:w-[144px]"
         >
           <img
             src={recipe.image}
@@ -117,7 +117,7 @@ export default function RecipeCard({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col justify-between pl-3.5 pr-1 py-0.5">
+        <div className="flex min-w-0 flex-1 flex-col justify-between pl-3.5 pr-1 py-0.5 lg:pl-4">
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-1.5">
               <span
@@ -165,14 +165,14 @@ export default function RecipeCard({
               </motion.button>
             </div>
 
-            <h3 className="m-0 mb-1 line-clamp-1 text-[15px] font-extrabold leading-[1.28] tracking-[-0.25px]">
+            <h3 className="m-0 mb-1 line-clamp-1 text-[15px] font-extrabold leading-[1.28] tracking-[-0.25px] lg:text-[17px]">
               {recipe.title}
             </h3>
 
             {recipe.description && (
               <p
                 style={{ color: 'var(--text-secondary)' }}
-                className="m-0 line-clamp-2 text-[12px] leading-[1.38]"
+                className="m-0 line-clamp-2 text-[12px] leading-[1.38] lg:text-[13px]"
               >
                 {recipe.description}
               </p>
@@ -223,7 +223,7 @@ export default function RecipeCard({
         tabIndex={0}
         onKeyDown={handleKeyDown}
         style={{ borderColor: 'var(--border-subtle)' }}
-        className="relative h-[244px] w-[196px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[26px] border bg-[#1C1C1E] shadow-[0_8px_22px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_14px_28px_rgba(0,0,0,0.12)]"
+        className="relative h-[244px] w-[196px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[26px] border bg-[#1C1C1E] shadow-[0_8px_22px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_14px_28px_rgba(0,0,0,0.12)] lg:h-[268px] lg:w-[218px]"
       >
         <img
           src={recipe.image}
@@ -266,7 +266,7 @@ export default function RecipeCard({
               <span>{category.name[language]}</span>
             </span>
           )}
-          <h3 className="m-0 mb-2 line-clamp-2 text-[14.5px] font-extrabold leading-[1.25] tracking-[-0.2px] text-white">
+          <h3 className="m-0 mb-2 line-clamp-2 text-[14.5px] font-extrabold leading-[1.25] tracking-[-0.2px] text-white lg:text-[15.5px]">
             {recipe.title}
           </h3>
           <div className="flex items-center gap-1.5">
@@ -303,11 +303,11 @@ export default function RecipeCard({
           borderColor: 'var(--border-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="flex cursor-pointer select-none items-center gap-3.5 rounded-[24px] border p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)]"
+        className="flex cursor-pointer select-none items-center gap-3.5 rounded-[24px] border p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)] lg:p-3"
       >
         <div
           style={{ backgroundColor: 'var(--bg-pill)' }}
-          className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[18px]"
+          className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[18px] lg:h-[82px] lg:w-[82px]"
         >
           <img
             src={recipe.image}
@@ -341,7 +341,7 @@ export default function RecipeCard({
             </span>
           </div>
 
-          <h3 className="m-0 mb-1 truncate text-[14.5px] font-extrabold tracking-[-0.2px]">
+          <h3 className="m-0 mb-1 truncate text-[14.5px] font-extrabold tracking-[-0.2px] lg:text-[15.5px]">
             {recipe.title}
           </h3>
 
@@ -412,11 +412,11 @@ export default function RecipeCard({
           borderColor: 'var(--border-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="w-[282px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
+        className="w-[282px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)] lg:w-full lg:shrink"
       >
         <div
           style={{ backgroundColor: 'var(--bg-pill)' }}
-          className="relative h-[182px] w-full overflow-hidden"
+          className="relative h-[182px] w-full overflow-hidden lg:h-[196px]"
         >
           <img
             src={recipe.image}
@@ -445,8 +445,8 @@ export default function RecipeCard({
           )}
         </div>
 
-        <div className="p-4">
-          <h3 className="m-0 mb-3 line-clamp-1 text-[15px] font-extrabold leading-[1.3] tracking-[-0.25px]">
+        <div className="p-4 lg:p-[18px]">
+          <h3 className="m-0 mb-3 line-clamp-1 text-[15px] font-extrabold leading-[1.3] tracking-[-0.25px] lg:text-[16px]">
             {recipe.title}
           </h3>
 
@@ -548,7 +548,7 @@ export default function RecipeCard({
       >
         <div
           style={{ backgroundColor: 'var(--bg-pill)' }}
-          className="relative h-[112px] w-full overflow-hidden"
+          className="relative h-[112px] w-full overflow-hidden lg:h-[132px]"
         >
           <img
             src={recipe.image}
@@ -564,8 +564,8 @@ export default function RecipeCard({
           </div>
         </div>
 
-        <div className="p-2.5">
-          <p className="m-0 mb-1.5 line-clamp-1 text-xs font-extrabold leading-[1.3]">
+        <div className="p-2.5 lg:p-3">
+          <p className="m-0 mb-1.5 line-clamp-1 text-xs font-extrabold leading-[1.3] lg:text-[13px]">
             {recipe.title}
           </p>
           {category && (
@@ -573,7 +573,7 @@ export default function RecipeCard({
               <span className="text-[11px]">{category.emoji}</span>
               <span
                 style={{ color: 'var(--text-muted)' }}
-                className="truncate text-[10px] font-bold"
+                className="truncate text-[10px] font-bold lg:text-[11px]"
               >
                 {category.name[language]}
               </span>
@@ -603,7 +603,7 @@ export default function RecipeCard({
     >
       <div
         style={{ backgroundColor: 'var(--bg-pill)' }}
-        className="relative h-[204px] w-full overflow-hidden"
+        className="relative h-[204px] w-full overflow-hidden lg:h-[224px]"
       >
         <img
           src={recipe.image}
@@ -667,8 +667,8 @@ export default function RecipeCard({
         </div>
       </div>
 
-      <div className="p-4">
-        <h3 className="m-0 mb-1.5 text-[16px] font-extrabold leading-[1.3] tracking-[-0.25px]">
+      <div className="p-4 lg:p-5">
+        <h3 className="m-0 mb-1.5 text-[16px] font-extrabold leading-[1.3] tracking-[-0.25px] lg:text-[17px]">
           {recipe.title}
         </h3>
 

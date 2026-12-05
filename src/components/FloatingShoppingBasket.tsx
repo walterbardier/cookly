@@ -170,7 +170,7 @@ export default function FloatingShoppingBasket() {
                 color: "var(--accent-text)",
                 borderColor: "var(--border-subtle)",
               }}
-              className="fixed right-0 bottom-[114px] z-[45] flex h-12 w-7 cursor-pointer select-none items-center justify-center rounded-l-2xl border border-r-0 shadow-[-4px_6px_18px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+              className="fixed right-0 bottom-[114px] z-[45] flex h-12 w-7 cursor-pointer select-none items-center justify-center rounded-l-2xl border border-r-0 shadow-[-4px_6px_18px_rgba(0,0,0,0.12)] backdrop-blur-xl lg:bottom-7"
             >
               <svg
                 width="14"
@@ -186,7 +186,7 @@ export default function FloatingShoppingBasket() {
               </svg>
             </motion.div>
           ) : (
-            <div className="fixed right-4 bottom-[110px] z-[45] flex select-none flex-col items-end gap-2">
+            <div className="fixed right-4 bottom-[110px] z-[45] flex select-none flex-col items-end gap-2 lg:bottom-7 lg:right-7">
               <AnimatePresence>
                 {showAddedPill && lastAddedRecipeTitle && !isExitingToEdge && (
                   <motion.div
@@ -199,7 +199,7 @@ export default function FloatingShoppingBasket() {
                       color: "var(--text-primary)",
                       borderColor: "var(--border-subtle)",
                     }}
-                    className="max-w-[210px] truncate rounded-full border px-3 py-1.5 text-[11px] font-extrabold shadow-[0_6px_18px_rgba(0,0,0,0.12)] backdrop-blur-xl"
+                    className="max-w-[210px] truncate rounded-full border px-3 py-1.5 text-[11px] font-extrabold shadow-[0_6px_18px_rgba(0,0,0,0.12)] backdrop-blur-xl lg:max-w-[260px]"
                   >
                     🛒 +{lastAddedRecipeTitle}
                   </motion.div>
@@ -305,8 +305,9 @@ export default function FloatingShoppingBasket() {
             style={{
               backgroundColor: "var(--bg-app)",
               color: "var(--text-primary)",
+              borderColor: "var(--border-subtle)",
             }}
-            className="fixed inset-0 z-[120] flex select-none flex-col"
+            className="fixed inset-0 z-[120] flex select-none flex-col lg:inset-y-5 lg:right-5 lg:left-auto lg:w-[460px] lg:max-w-[calc(100vw-40px)] lg:overflow-hidden lg:rounded-[32px] lg:border lg:shadow-[0_24px_64px_rgba(0,0,0,0.22)]"
           >
             <header
               style={{
@@ -316,7 +317,7 @@ export default function FloatingShoppingBasket() {
                     : "rgba(255, 255, 255, 0.9)",
                 borderColor: "var(--border-subtle)",
               }}
-              className="z-20 flex items-center justify-between border-b px-5 pb-4 pt-[calc(env(safe-area-inset-top,14px)+14px)] backdrop-blur-xl"
+              className="z-20 flex items-center justify-between border-b px-5 pb-4 pt-[calc(env(safe-area-inset-top,14px)+14px)] backdrop-blur-xl lg:pt-5"
             >
               <div>
                 <div className="flex items-center gap-2.5">
@@ -424,7 +425,7 @@ export default function FloatingShoppingBasket() {
                 </div>
               )}
 
-              <div className="px-5 pb-10 pt-1">
+              <div className="px-5 pb-10 pt-1 lg:pb-6">
                 {items.length === 0 ? (
                   <div
                     style={{

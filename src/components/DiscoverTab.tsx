@@ -93,7 +93,7 @@ export default function DiscoverTab() {
         backgroundColor: 'var(--bg-app)',
         color: 'var(--text-primary)',
       }}
-      className="min-h-screen select-none pb-[112px] transition-colors duration-300"
+      className="min-h-screen select-none pb-[112px] transition-colors duration-300 lg:pb-16"
     >
       {/* Header fijo con degradé suave, glassmorphism y botón circular morfeado a la derecha */}
       <header
@@ -107,7 +107,7 @@ export default function DiscoverTab() {
           maskImage:
             'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 68%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 flex select-none items-center justify-between gap-3 px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300"
+        className="sticky top-0 z-30 flex select-none items-center justify-between gap-3 px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300 lg:mx-auto lg:max-w-7xl lg:px-8 lg:pb-5 lg:pt-6"
       >
         <motion.h1
           initial={{ opacity: 0, y: 8 }}
@@ -117,7 +117,7 @@ export default function DiscoverTab() {
             color: isCollapsed ? 'var(--accent-text)' : 'var(--text-primary)',
           }}
           transition={{ duration: 0.25, ease: iosEase }}
-          className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px]"
+          className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px] lg:text-[36px]"
         >
           {t.title}
         </motion.h1>
@@ -167,9 +167,10 @@ export default function DiscoverTab() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.34, ease: iosEase }}
+        className="lg:mx-auto lg:max-w-7xl"
       >
         {/* Barra de búsqueda expandida arriba; reserva espacio fijo para que el scroll no salte */}
-        <div className="mb-4 flex h-12 items-center px-5 pt-1">
+        <div className="mb-4 flex h-12 items-center px-5 pt-1 lg:px-8">
           {!isCollapsed && (
             <motion.div
               layoutId="discoverSearchMorph"
@@ -178,7 +179,7 @@ export default function DiscoverTab() {
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',
               }}
-              className="flex h-12 w-full items-center gap-2.5 rounded-[20px] border px-4 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-colors duration-200 focus-within:border-[var(--accent-primary)]"
+              className="flex h-12 w-full items-center gap-2.5 rounded-[20px] border px-4 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-colors duration-200 focus-within:border-[var(--accent-primary)] lg:max-w-xl"
             >
               <svg
                 width="18"
@@ -241,7 +242,7 @@ export default function DiscoverTab() {
         </div>
 
         {/* Category filters con color específico al activar */}
-        <div className="mb-6 flex gap-2.5 overflow-x-auto px-5 pb-2 pt-1 [scrollbar-width:none]">
+        <div className="mb-6 flex gap-2.5 overflow-x-auto px-5 pb-2 pt-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:px-8">
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
@@ -307,15 +308,15 @@ export default function DiscoverTab() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.32, ease: iosEase }}
-            className="mb-7"
+            className="mb-7 lg:mb-10 lg:px-8"
           >
-            <div className="mb-3 flex items-center justify-between px-5">
-              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px]">
+            <div className="mb-3 flex items-center justify-between px-5 lg:px-0">
+              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] lg:text-[22px]">
                 {t.trending}
               </h2>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 px-5">
+            <div className="grid grid-cols-2 gap-3 px-5 lg:grid-cols-4 lg:gap-4 lg:px-0">
               {trending.map((r, index) => (
                 <motion.div
                   key={r.id}
@@ -338,7 +339,7 @@ export default function DiscoverTab() {
         )}
 
         {/* Resultados */}
-        <section className="px-5">
+        <section className="px-5 lg:px-8">
           {(query || activeCategory) && (
             <div className="mb-3 flex items-center justify-between">
               <p
@@ -352,12 +353,12 @@ export default function DiscoverTab() {
           )}
 
           {!query && !activeCategory && (
-            <h2 className="mb-3.5 mt-0 text-[19px] font-extrabold tracking-[-0.35px]">
+            <h2 className="mb-3.5 mt-0 text-[19px] font-extrabold tracking-[-0.35px] lg:text-[22px]">
               {t.exploreAll}
             </h2>
           )}
 
-          <div className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:gap-4">
             <AnimatePresence mode="popLayout">
               {filtered.map((recipe, index) => (
                 <motion.div

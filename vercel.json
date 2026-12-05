@@ -1,5 +1,27 @@
 {
   "rewrites": [
+    {
+      "source": "/profile/:username",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|TelegramBot|Slackbot|Discordbot|Twitterbot|facebookexternalhit|LinkedInBot|Applebot|iMessage|Pinterest).*"
+        }
+      ],
+      "destination": "/api/og-profile?username=:username"
+    },
+    {
+      "source": "/:username((?!api|assets|discover|community|friends|recipes|profile|add|login|register|settings).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|TelegramBot|Slackbot|Discordbot|Twitterbot|facebookexternalhit|LinkedInBot|Applebot|iMessage|Pinterest).*"
+        }
+      ],
+      "destination": "/api/og-profile?username=:username"
+    },
     { "source": "/recipes/(.*)", "destination": "/index.html" },
     { "source": "/profile/(.*)", "destination": "/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }

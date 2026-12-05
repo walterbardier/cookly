@@ -65,7 +65,7 @@ function RecipeCardSkeleton({ size = 'medium' }: { size?: 'large' | 'medium' }) 
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-subtle)',
         }}
-        className="w-[282px] shrink-0 select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)]"
+        className="w-[282px] shrink-0 select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] sm:w-[300px]"
       >
         <div
           style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -355,7 +355,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         backgroundColor: 'var(--bg-app)',
         color: 'var(--text-primary)',
       }}
-      className="min-h-screen select-none pb-[112px] transition-colors duration-300"
+      className="min-h-screen select-none pb-[112px] transition-colors duration-300 lg:pb-16"
     >
       {/* Banner superior estilo iOS */}
       <AnimatePresence>
@@ -383,8 +383,8 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         )}
       </AnimatePresence>
 
-      {/* 1. Header Fijo iOS 26: degradé con blur por detrás, íconos siempre a full opacidad encima */}
-      <header className="sticky top-0 z-30 mt-2 select-none px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+20px)]">
+      {/* 1. Header Fijo iOS 26 / Desktop */}
+      <header className="sticky top-0 z-30 mt-2 select-none px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+20px)] lg:mt-0 lg:px-8 lg:pb-5 lg:pt-6">
         <div
           aria-hidden="true"
           style={{
@@ -398,7 +398,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           className="pointer-events-none absolute inset-0 -z-[1] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300"
         />
 
-        <div className="relative z-10 flex items-center justify-between opacity-100">
+        <div className="relative z-10 mx-auto flex max-w-7xl items-center justify-between opacity-100">
           <motion.div
             animate={{ scale: isScrolled ? 0.96 : 1 }}
             transition={{ duration: 0.25, ease: iosEase }}
@@ -407,13 +407,13 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
             <img
               src="/cookly-txt-beta-logo.png"
               alt="Cookly"
-              className="pointer-events-none h-[38px] select-none object-contain opacity-100"
+              className="pointer-events-none h-[38px] select-none object-contain opacity-100 lg:h-[42px]"
               onContextMenu={(e) => e.preventDefault()}
               draggable={false}
             />
           </motion.div>
 
-          <div className="flex items-center gap-2 opacity-100">
+          <div className="flex items-center gap-2.5 opacity-100">
             {/* Botón redondo de Novedades, Misiones y Eventos */}
             <motion.button
               type="button"
@@ -434,7 +434,6 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
             >
               <Sparkles size={18} strokeWidth={2.2} className="opacity-100" />
 
-              {/* Punto de notificación según el tema seleccionado */}
               <span
                 aria-hidden="true"
                 style={{
@@ -498,15 +497,15 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.34, ease: iosEase }}
-        className="mb-6 mt-1 px-5"
+        className="mx-auto mb-6 mt-1 max-w-7xl px-5 lg:mb-8 lg:mt-2 lg:px-8"
       >
         <p
           style={{ color: 'var(--text-muted)' }}
-          className="m-0 mb-1 text-[12px] font-bold uppercase tracking-[0.06em]"
+          className="m-0 mb-1 text-[12px] font-bold uppercase tracking-[0.06em] lg:text-[13px]"
         >
           {timeGreeting}
         </p>
-        <h1 className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px]">
+        <h1 className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px] lg:text-[40px] lg:tracking-[-0.8px]">
           {t.title}
         </h1>
       </motion.section>
@@ -516,12 +515,13 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.38, ease: iosEase, delay: 0.05 }}
+        className="mx-auto max-w-7xl"
       >
         {/* SECCIÓN 1: Carrusel Popular (size="large") */}
         {(loading || popular.length > 0) && (
-          <section className="mb-7 mt-2.5">
-            <div className="mb-3.5 flex items-center justify-between gap-2 px-5">
-              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
+          <section className="mb-7 mt-2.5 lg:mb-10 lg:px-8">
+            <div className="mb-3.5 flex items-center justify-between gap-2 px-5 lg:px-0">
+              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] lg:text-[23px]">
                 {t.popular}
               </h2>
 
@@ -619,10 +619,10 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
             <div
               ref={popularScrollRef}
               onScroll={updatePopularScrollButtons}
-              className="flex gap-3.5 overflow-x-auto px-5 pt-1 pb-5 [scrollbar-width:none]"
+              className="flex gap-3.5 overflow-x-auto px-5 pt-1 pb-5 [scrollbar-width:none] lg:gap-4 lg:px-0"
             >
               {loading
-                ? Array.from({ length: 3 }).map((_, idx) => (
+                ? Array.from({ length: 4 }).map((_, idx) => (
                     <RecipeCardSkeleton key={`pop-skel-${idx}`} size="large" />
                   ))
                 : popular.map((recipe, index) => (
@@ -645,36 +645,165 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           </section>
         )}
 
-        {/* SECCIÓN 2: Receta destacada del día (size="featured") */}
-        {!loading && featuredRecipe && (
-          <section className="mb-8 px-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
-                {language === 'en' ? 'Today’s inspiration' : 'Inspiración del día'}
-              </h2>
-            </div>
-            <RecipeCard
-              recipe={featuredRecipe}
-              size="featured"
-              badgeText={language === 'en' ? 'Daily Pick' : 'Elegida de hoy'}
-              onOpen={setOpenRecipe}
-            />
-          </section>
-        )}
+        {/* SECCIÓN 2 & 3.5 en Desktop: Inspiración del día + Tarjeta Marcos/Misiones lado a lado */}
+        <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 lg:px-8">
+          {!loading && featuredRecipe && (
+            <section className="mb-8 px-5 lg:col-span-7 lg:mb-10 lg:px-0">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] lg:text-[23px]">
+                  {language === 'en' ? 'Today’s inspiration' : 'Inspiración del día'}
+                </h2>
+              </div>
+              <RecipeCard
+                recipe={featuredRecipe}
+                size="featured"
+                badgeText={language === 'en' ? 'Daily Pick' : 'Elegida de hoy'}
+                onOpen={setOpenRecipe}
+              />
+            </section>
+          )}
 
-        {/* SECCIÓN 3: Recién salidas del horno — Carrusel inmersivo (size="editorial") */}
+          {/* SECCIÓN 3.5: Marcos, Insignias y Misiones estilo iOS 26 */}
+          <section className="mb-11 px-5 lg:col-span-5 lg:mb-10 lg:mt-10 lg:px-0">
+            <motion.div
+              whileHover={{ y: -1.5 }}
+              whileTap={{ scale: 0.988 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              onClick={() => {
+                setSelectedArticle(null);
+                setShowNewsAndMissions(true);
+              }}
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                boxShadow: '0 6px 20px rgba(0,0,0,0.045)',
+              }}
+              className="relative cursor-pointer overflow-hidden rounded-[30px] border p-4.5 backdrop-blur-2xl lg:p-6"
+            >
+              <div
+                aria-hidden="true"
+                style={{
+                  background: 'var(--accent-gradient)',
+                  opacity: mode === 'dark' ? 0.08 : 0.06,
+                }}
+                className="pointer-events-none absolute -right-10 -top-10 h-24 w-24 rounded-full blur-2xl"
+              />
+
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    style={{
+                      background: 'var(--accent-gradient)',
+                      color: 'var(--accent-on-primary)',
+                    }}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-2xl shadow-2xs"
+                  >
+                    <Trophy size={16} strokeWidth={2.4} />
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        style={{ color: 'var(--accent-text)' }}
+                        className="text-[10px] font-black uppercase tracking-wider"
+                      >
+                        {language === 'en' ? "What's New" : 'Novedad'}
+                      </span>
+                      <span
+                        style={{
+                          backgroundColor: 'var(--accent-soft)',
+                          color: 'var(--accent-text)',
+                        }}
+                        className="rounded-full px-2 py-0.5 text-[10px] font-black"
+                      >
+                        {claimedMissionIds.size}{' '}
+                        {language === 'en' ? 'claimed' : 'reclamados'}
+                      </span>
+                    </div>
+                    <h3 className="m-0 text-[17px] font-black tracking-[-0.3px] lg:text-[19px]">
+                      {language === 'en'
+                        ? 'Frames, Badges & Missions'
+                        : 'Marcos, Insignias y Misiones'}
+                    </h3>
+                  </div>
+                </div>
+
+                <span
+                  style={{
+                    backgroundColor: 'var(--bg-pill)',
+                    color: 'var(--text-primary)',
+                  }}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                >
+                  <ChevronRight size={16} strokeWidth={2.5} />
+                </span>
+              </div>
+
+              <p
+                style={{ color: 'var(--text-secondary)' }}
+                className="relative z-10 m-0 mt-2.5 text-xs font-semibold leading-relaxed lg:text-[13px]"
+              >
+                {language === 'en'
+                  ? 'Complete missions, earn weekly points, and unlock glowing avatar frames & profile badges.'
+                  : 'Completá misiones, sumá puntos semanales y desbloqueá marcos luminosos e insignias para tu perfil.'}
+              </p>
+
+              <div className="relative z-10 mt-3.5 grid grid-cols-3 gap-2">
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="flex items-center justify-center gap-1.5 rounded-[18px] border px-2.5 py-2 text-[11px] font-extrabold"
+                >
+                  <Sparkles size={13} style={{ color: 'var(--accent-text)' }} />
+                  <span className="truncate">
+                    {language === 'en' ? 'Frames' : 'Marcos'}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="flex items-center justify-center gap-1.5 rounded-[18px] border px-2.5 py-2 text-[11px] font-extrabold"
+                >
+                  <Award size={13} style={{ color: 'var(--accent-text)' }} />
+                  <span className="truncate">
+                    {language === 'en' ? 'Badges' : 'Insignias'}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="flex items-center justify-center gap-1.5 rounded-[18px] border px-2.5 py-2 text-[11px] font-extrabold"
+                >
+                  <Flame size={13} style={{ color: 'var(--accent-text)' }} />
+                  <span className="truncate">
+                    {language === 'en' ? 'Missions' : 'Misiones'}
+                  </span>
+                </div>
+              </div>
+            </motion.div>
+          </section>
+        </div>
+
+        {/* SECCIÓN 3: Recién salidas del horno — Carrusel en móvil / Grilla en escritorio */}
         {!loading && freshFromCommunity.length > 0 && (
-          <section className="mb-8">
-            <div className="mb-3 flex items-center justify-between px-5">
+          <section className="mb-8 lg:mb-10 lg:px-8">
+            <div className="mb-3 flex items-center justify-between px-5 lg:px-0">
               <div>
-                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
+                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] lg:text-[23px]">
                   {language === 'en'
                     ? 'Fresh from the kitchen'
                     : 'Recién salidas del horno'}
                 </h2>
                 <p
                   style={{ color: 'var(--text-muted)' }}
-                  className="m-0 mt-0.5 text-[12px] font-semibold"
+                  className="m-0 mt-0.5 text-[12px] font-semibold lg:text-[13px]"
                 >
                   {language === 'en'
                     ? 'Latest dishes shared by home cooks'
@@ -695,7 +824,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
               </motion.button>
             </div>
 
-            <div className="flex gap-3 overflow-x-auto px-5 pt-1 pb-4 [scrollbar-width:none]">
+            <div className="flex gap-3 overflow-x-auto px-5 pt-1 pb-4 [scrollbar-width:none] lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:px-0">
               {freshFromCommunity.map((recipe) => (
                 <RecipeCard
                   key={`editorial-${recipe.id}`}
@@ -708,139 +837,10 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           </section>
         )}
 
-        {/* SECCIÓN 3.5: Marcos, Insignias y Misiones estilo iOS 26 (aura discreta + más margen abajo) */}
-        <section className="mb-11 px-5">
-          <motion.div
-            whileHover={{ y: -1.5 }}
-            whileTap={{ scale: 0.988 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            onClick={() => {
-              setSelectedArticle(null);
-              setShowNewsAndMissions(true);
-            }}
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-              boxShadow: '0 6px 20px rgba(0,0,0,0.045)',
-            }}
-            className="relative cursor-pointer overflow-hidden rounded-[30px] border p-4.5 backdrop-blur-2xl"
-          >
-            {/* Halo muy sutil en esquina superior derecha */}
-            <div
-              aria-hidden="true"
-              style={{
-                background: 'var(--accent-gradient)',
-                opacity: mode === 'dark' ? 0.08 : 0.06,
-              }}
-              className="pointer-events-none absolute -right-10 -top-10 h-24 w-24 rounded-full blur-2xl"
-            />
-
-            <div className="relative z-10 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span
-                  style={{
-                    background: 'var(--accent-gradient)',
-                    color: 'var(--accent-on-primary)',
-                  }}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-2xl shadow-2xs"
-                >
-                  <Trophy size={16} strokeWidth={2.4} />
-                </span>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      style={{ color: 'var(--accent-text)' }}
-                      className="text-[10px] font-black uppercase tracking-wider"
-                    >
-                      {language === 'en' ? "What's New" : 'Novedad'}
-                    </span>
-                    <span
-                      style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        color: 'var(--accent-text)',
-                      }}
-                      className="rounded-full px-2 py-0.5 text-[10px] font-black"
-                    >
-                      {claimedMissionIds.size}{' '}
-                      {language === 'en' ? 'claimed' : 'reclamados'}
-                    </span>
-                  </div>
-                  <h3 className="m-0 text-[17px] font-black tracking-[-0.3px]">
-                    {language === 'en'
-                      ? 'Frames, Badges & Missions'
-                      : 'Marcos, Insignias y Misiones'}
-                  </h3>
-                </div>
-              </div>
-
-              <span
-                style={{
-                  backgroundColor: 'var(--bg-pill)',
-                  color: 'var(--text-primary)',
-                }}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-              >
-                <ChevronRight size={16} strokeWidth={2.5} />
-              </span>
-            </div>
-
-            <p
-              style={{ color: 'var(--text-secondary)' }}
-              className="relative z-10 m-0 mt-2.5 text-xs font-semibold leading-relaxed"
-            >
-              {language === 'en'
-                ? 'Complete missions, earn weekly points, and unlock glowing avatar frames & profile badges.'
-                : 'Completá misiones, sumá puntos semanales y desbloqueá marcos luminosos e insignias para tu perfil.'}
-            </p>
-
-            {/* Píldoras resumidas de las 3 novedades */}
-            <div className="relative z-10 mt-3.5 grid grid-cols-3 gap-2">
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-                className="flex items-center justify-center gap-1.5 rounded-[18px] border px-2.5 py-2 text-[11px] font-extrabold"
-              >
-                <Sparkles size={13} style={{ color: 'var(--accent-text)' }} />
-                <span className="truncate">
-                  {language === 'en' ? 'Frames' : 'Marcos'}
-                </span>
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-                className="flex items-center justify-center gap-1.5 rounded-[18px] border px-2.5 py-2 text-[11px] font-extrabold"
-              >
-                <Award size={13} style={{ color: 'var(--accent-text)' }} />
-                <span className="truncate">
-                  {language === 'en' ? 'Badges' : 'Insignias'}
-                </span>
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-                className="flex items-center justify-center gap-1.5 rounded-[18px] border px-2.5 py-2 text-[11px] font-extrabold"
-              >
-                <Flame size={13} style={{ color: 'var(--accent-text)' }} />
-                <span className="truncate">
-                  {language === 'en' ? 'Missions' : 'Misiones'}
-                </span>
-              </div>
-            </div>
-          </motion.div>
-        </section>
-
-        {/* SECCIÓN 4: Categorías + Selección filtrable (size="medium") */}
-        <section className="mb-8">
-          <div className="mb-3.5 flex items-center justify-between px-5">
-            <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
+        {/* SECCIÓN 4: Categorías + Selección filtrable */}
+        <section className="mb-8 lg:mb-10 lg:px-8">
+          <div className="mb-3.5 flex items-center justify-between px-5 lg:px-0">
+            <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] lg:text-[23px]">
               {t.categories}
             </h2>
             <span
@@ -854,7 +854,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
             </span>
           </div>
 
-          <div className="mb-4 flex gap-2.5 overflow-x-auto px-5 pt-1 pb-3 [scrollbar-width:none]">
+          <div className="mb-4 flex gap-2.5 overflow-x-auto px-5 pt-1 pb-3 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:px-0">
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
@@ -914,11 +914,13 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
             })}
           </div>
 
-          <div className="flex flex-col gap-3.5 px-5">
+          <div className="px-5 lg:px-0">
             {loading ? (
-              Array.from({ length: 3 }).map((_, idx) => (
-                <RecipeCardSkeleton key={`sug-skel-${idx}`} size="medium" />
-              ))
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 lg:gap-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <RecipeCardSkeleton key={`sug-skel-${idx}`} size="medium" />
+                ))}
+              </div>
             ) : displayedSuggested.length === 0 ? (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
@@ -980,31 +982,33 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
               </motion.div>
             ) : (
               <>
-                <AnimatePresence mode="popLayout">
-                  {displayedSuggested.map((recipe, index) => (
-                    <motion.div
-                      key={recipe.id}
-                      layout
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{
-                        duration: 0.28,
-                        ease: iosEase,
-                        delay: Math.min(index * 0.035, 0.18),
-                      }}
-                    >
-                      <RecipeCard
-                        recipe={recipe}
-                        size="medium"
-                        onOpen={setOpenRecipe}
-                      />
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
+                <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:gap-4">
+                  <AnimatePresence mode="popLayout">
+                    {displayedSuggested.map((recipe, index) => (
+                      <motion.div
+                        key={recipe.id}
+                        layout
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{
+                          duration: 0.28,
+                          ease: iosEase,
+                          delay: Math.min(index * 0.035, 0.18),
+                        }}
+                      >
+                        <RecipeCard
+                          recipe={recipe}
+                          size="medium"
+                          onOpen={setOpenRecipe}
+                        />
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                </div>
 
                 {hasMoreSuggested && (
-                  <div className="mt-1 flex justify-center">
+                  <div className="mt-4 flex justify-center">
                     <motion.button
                       type="button"
                       whileTap={{ scale: 0.96 }}
@@ -1031,17 +1035,17 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           </div>
         </section>
 
-        {/* SECCIÓN 5: Rápidas y sin vueltas — Lista horizontal compacta (size="compact") */}
+        {/* SECCIÓN 5: Rápidas y sin vueltas */}
         {!loading && quickRecipes.length > 0 && (
-          <section className="mb-8">
-            <div className="mb-3 flex items-center justify-between px-5">
+          <section className="mb-8 lg:mb-10 lg:px-8">
+            <div className="mb-3 flex items-center justify-between px-5 lg:px-0">
               <div>
-                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
+                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] lg:text-[23px]">
                   {language === 'en' ? 'Quick & cozy' : 'Rápidas y sin vueltas'}
                 </h2>
                 <p
                   style={{ color: 'var(--text-muted)' }}
-                  className="m-0 mt-0.5 text-[12px] font-semibold"
+                  className="m-0 mt-0.5 text-[12px] font-semibold lg:text-[13px]"
                 >
                   {language === 'en'
                     ? 'Ready in 25 minutes or less'
@@ -1062,7 +1066,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
               </motion.button>
             </div>
 
-            <div className="flex flex-col gap-2.5 px-5">
+            <div className="flex flex-col gap-2.5 px-5 lg:grid lg:grid-cols-3 lg:gap-3.5 lg:px-0">
               {quickRecipes.map((recipe) => (
                 <RecipeCard
                   key={`compact-${recipe.id}`}
@@ -1075,19 +1079,19 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
           </section>
         )}
 
-        {/* SECCIÓN 6: Para compartir en mesa — Grid 2 columnas (size="small") */}
+        {/* SECCIÓN 6: Para compartir en mesa */}
         {!loading && shareableRecipes.length > 0 && (
-          <section className="mb-8 px-5">
+          <section className="mb-8 px-5 lg:mb-10 lg:px-8">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px]">
+                <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.35px] lg:text-[23px]">
                   {language === 'en'
                     ? 'Made for sharing'
                     : 'Para compartir en mesa'}
                 </h2>
                 <p
                   style={{ color: 'var(--text-muted)' }}
-                  className="m-0 mt-0.5 text-[12px] font-semibold"
+                  className="m-0 mt-0.5 text-[12px] font-semibold lg:text-[13px]"
                 >
                   {language === 'en'
                     ? '4+ servings to enjoy together'
@@ -1096,7 +1100,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
               {shareableRecipes.map((recipe) => (
                 <RecipeCard
                   key={`share-${recipe.id}`}
@@ -1110,15 +1114,15 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
         )}
 
         {/* SECCIÓN 7: Tarjeta social de comunidad */}
-        <section className="px-5">
+        <section className="px-5 lg:px-8">
           <div
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',
             }}
-            className="rounded-[28px] border p-5 shadow-[0_6px_22px_rgba(0,0,0,0.045)]"
+            className="rounded-[28px] border p-5 shadow-[0_6px_22px_rgba(0,0,0,0.045)] lg:flex lg:items-center lg:justify-between lg:gap-6 lg:p-6"
           >
-            <div className="mb-3 flex items-center gap-3">
+            <div className="mb-3 flex items-center gap-3 lg:mb-0">
               <div
                 style={{ backgroundColor: 'var(--accent-soft)' }}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[22px]"
@@ -1126,14 +1130,14 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                 🤝
               </div>
               <div>
-                <h3 className="m-0 text-[16px] font-extrabold tracking-[-0.25px]">
+                <h3 className="m-0 text-[16px] font-extrabold tracking-[-0.25px] lg:text-[18px]">
                   {language === 'en'
                     ? 'Cook together with friends'
                     : 'Cocinar es mejor en comunidad'}
                 </h3>
                 <p
                   style={{ color: 'var(--text-muted)' }}
-                  className="m-0 text-[12px] font-semibold"
+                  className="m-0 text-[12px] font-semibold lg:text-[13px]"
                 >
                   {language === 'en'
                     ? 'Follow home cooks, save favorites, and share your own creations.'
@@ -1142,7 +1146,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 pt-1">
+            <div className="flex items-center gap-2.5 pt-1 lg:shrink-0 lg:pt-0">
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
@@ -1151,7 +1155,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                   backgroundColor: 'var(--bg-pill)',
                   color: 'var(--text-primary)',
                 }}
-                className="flex-1 cursor-pointer rounded-full border-none py-2.5 text-[12.5px] font-extrabold transition-opacity hover:opacity-90"
+                className="flex-1 cursor-pointer rounded-full border-none px-4 py-2.5 text-[12.5px] font-extrabold transition-opacity hover:opacity-90 lg:flex-none"
               >
                 {language === 'en' ? 'Explore friends' : 'Ver amigos'}
               </motion.button>
@@ -1164,7 +1168,7 @@ export default function HomeTab({ onNavigateTab }: HomeTabProps) {
                   color: 'var(--accent-on-primary)',
                   boxShadow: '0 4px 12px var(--accent-ring)',
                 }}
-                className="flex-1 cursor-pointer rounded-full border-none py-2.5 text-[12.5px] font-extrabold"
+                className="flex-1 cursor-pointer rounded-full border-none px-4 py-2.5 text-[12.5px] font-extrabold lg:flex-none"
               >
                 {language === 'en' ? 'New recipe' : 'Nueva receta'}
               </motion.button>

@@ -20,7 +20,13 @@ import FloatingShoppingBasket from "./components/FloatingShoppingBasket";
 import RecipeModal from "./components/RecipeModal";
 import UserProfile from "./components/UserProfile";
 import type { Recipe } from "./data/mockData";
-import { parseDeepLink, clearDeepLinkFromUrl } from "./utils/shareLinks";
+import {
+  parseDeepLink,
+  clearDeepLinkFromUrl,
+  setTabUrl,
+  replaceTabUrl,
+  normalizeUsername,
+} from "./utils/shareLinks";
 import { supabase } from "./lib/supabase";
 
 type Tab = "home" | "discover" | "add" | "friends" | "profile";
@@ -31,11 +37,19 @@ function AppContent() {
   const { user, loading } = useAuth();
   const { mode, accent } = useTheme();
   const { reloadRecipes } = useRecipes();
+
+  const [myUsername, setMyUsername] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [homeRefreshKey, setHomeRefreshKey] = useState(0);
   const [profileRefreshKey, setProfileRefreshKey] = useState(0);
   const [deepLinkedRecipe, setDeepLinkedRecipe] = useState<Recipe | null>(null);
   const [deepLinkedUserId, setDeepLinkedUserId] = useState<string | null>(null);
+
+  const activeTabRef = useRef<Tab>(activeTab);
+  activeTabRef.current = activeTab;
+
+  const myUsernameRef = useRef<string | null>(myUsername);
+  myUsernameRef.current = myUsername;
 
   const scrollPositions = useRef<Record<Tab, number>>({
     home: 0,
@@ -55,6 +69,54 @@ function AppContent() {
   const [updating, setUpdating] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Obtener username del usuario logueado para construir /<username>
+  useEffect(() => {
+    if (!user?.id) {
+      setMyUsername(null);
+      return;
+    }
+
+    let cancelled = false;
+    supabase
+      .from("profiles")
+      .select("username")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (!error && data?.username) {
+          const clean = normalizeUsername(data.username);
+          setMyUsername(clean);
+          if (activeTabRef.current === "profile") {
+            replaceTabUrl("profile", clean);
+          }
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  // Escuchar cambios de username desde ProfileTab
+  useEffect(() => {
+    const handleUsernameUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent<{ username?: string }>;
+      const nextUsername = customEvent.detail?.username
+        ? normalizeUsername(customEvent.detail.username)
+        : null;
+      setMyUsername(nextUsername);
+      if (activeTabRef.current === "profile" && nextUsername) {
+        replaceTabUrl("profile", nextUsername);
+      }
+    };
+
+    window.addEventListener("cookly:username-updated", handleUsernameUpdated);
+    return () => {
+      window.removeEventListener("cookly:username-updated", handleUsernameUpdated);
+    };
+  }, []);
+
   const restoreScrollForTab = (tab: Tab) => {
     requestAnimationFrame(() => {
       window.scrollTo({
@@ -67,6 +129,8 @@ function AppContent() {
   const handleTabChange = useCallback(
     (nextTab: Tab) => {
       if (nextTab === activeTab) {
+        setTabUrl(nextTab, myUsernameRef.current);
+
         if (nextTab === "home") {
           reloadRecipes();
           setHomeRefreshKey((prev) => prev + 1);
@@ -85,64 +149,91 @@ function AppContent() {
 
       scrollPositions.current[activeTab] = window.scrollY;
       setActiveTab(nextTab);
+      setTabUrl(nextTab, myUsernameRef.current);
       restoreScrollForTab(nextTab);
     },
     [activeTab, reloadRecipes]
   );
 
-  const resolvePathnameDeepLink = (
-    pathname: string,
-    isCancelled?: () => boolean
-  ) => {
-    const parsed = parseDeepLink(pathname);
-    if (!parsed) {
-      setDeepLinkedRecipe(null);
-      setDeepLinkedUserId(null);
-      return;
-    }
+  const resolvePathnameDeepLink = useCallback(
+    (pathname: string, isCancelled?: () => boolean) => {
+      const parsed = parseDeepLink(pathname);
+      if (!parsed) {
+        setDeepLinkedRecipe(null);
+        setDeepLinkedUserId(null);
+        return;
+      }
 
-    if (parsed.type === "recipe") {
-      supabase
-        .from("recipes")
-        .select(`
-          *,
-          author:profiles!recipes_author_id_fkey(id, username, name, avatar)
-        `)
-        .eq("id", parsed.recipeId)
-        .neq("is_public", false)
-        .maybeSingle()
-        .then(({ data, error }) => {
-          if (isCancelled?.()) return;
-          if (!error && data) {
-            setDeepLinkedUserId(null);
-            setDeepLinkedRecipe(data as Recipe);
-          } else {
-            clearDeepLinkFromUrl();
-            setDeepLinkedRecipe(null);
-          }
-        });
-    }
+      if (parsed.type === "tab") {
+        setDeepLinkedRecipe(null);
+        setDeepLinkedUserId(null);
+        setActiveTab(parsed.tab);
+        return;
+      }
 
-    if (parsed.type === "profile") {
-      supabase
-        .from("profiles")
-        .select("id")
-        .ilike("username", parsed.username)
-        .maybeSingle()
-        .then(({ data, error }) => {
-          if (isCancelled?.()) return;
-          if (!error && data?.id) {
-            setDeepLinkedRecipe(null);
-            setDeepLinkedUserId(data.id);
-          } else {
-            clearDeepLinkFromUrl();
-            setDeepLinkedUserId(null);
-          }
-        });
-    }
-  };
+      if (parsed.type === "recipe") {
+        supabase
+          .from("recipes")
+          .select(`
+            *,
+            author:profiles!recipes_author_id_fkey(id, username, name, avatar)
+          `)
+          .eq("id", parsed.recipeId)
+          .neq("is_public", false)
+          .maybeSingle()
+          .then(({ data, error }) => {
+            if (isCancelled?.()) return;
+            if (!error && data) {
+              setDeepLinkedUserId(null);
+              setDeepLinkedRecipe(data as Recipe);
+            } else {
+              clearDeepLinkFromUrl(activeTabRef.current, myUsernameRef.current);
+              setDeepLinkedRecipe(null);
+            }
+          });
+      }
 
-  // Resolver enlaces directos (/recipes/<id> y /profile/<username>) al montar y al navegar con historial
+      if (parsed.type === "profile") {
+        // Si la URL es /<username> y coincide con el usuario logueado, abrir pestaña Profile
+        if (
+          myUsernameRef.current &&
+          parsed.username === myUsernameRef.current &&
+          !pathname.toLowerCase().startsWith("/profile/")
+        ) {
+          setDeepLinkedRecipe(null);
+          setDeepLinkedUserId(null);
+          setActiveTab("profile");
+          return;
+        }
+
+        supabase
+          .from("profiles")
+          .select("id")
+          .ilike("username", parsed.username)
+          .maybeSingle()
+          .then(({ data, error }) => {
+            if (isCancelled?.()) return;
+            if (!error && data?.id) {
+              if (user?.id && data.id === user.id) {
+                setDeepLinkedRecipe(null);
+                setDeepLinkedUserId(null);
+                setActiveTab("profile");
+                replaceTabUrl("profile", parsed.username);
+              } else {
+                setDeepLinkedRecipe(null);
+                setDeepLinkedUserId(data.id);
+              }
+            } else {
+              clearDeepLinkFromUrl(activeTabRef.current, myUsernameRef.current);
+              setDeepLinkedUserId(null);
+            }
+          });
+      }
+    },
+    [user?.id]
+  );
+
+  // Resolver rutas (/discover, /community, /<username>, /recipes/<id>, /profile/<username>)
   useEffect(() => {
     let cancelled = false;
     resolvePathnameDeepLink(window.location.pathname, () => cancelled);
@@ -157,7 +248,7 @@ function AppContent() {
       cancelled = true;
       window.removeEventListener("popstate", handlePopState);
     };
-  }, []);
+  }, [resolvePathnameDeepLink]);
 
   // Escuchar si el evento de recuperación ocurre mientras la app está abierta
   useEffect(() => {
@@ -209,6 +300,7 @@ function AppContent() {
     setProfileRefreshKey((prev) => prev + 1);
     scrollPositions.current.profile = 0;
     setActiveTab("profile");
+    setTabUrl("profile", myUsernameRef.current);
     restoreScrollForTab("profile");
   };
 
@@ -246,7 +338,7 @@ function AppContent() {
           <RecipeModal
             recipe={deepLinkedRecipe}
             onClose={() => {
-              clearDeepLinkFromUrl();
+              clearDeepLinkFromUrl(activeTabRef.current, myUsernameRef.current);
               setDeepLinkedRecipe(null);
             }}
             onNavigateToProfile={() => handleTabChange("profile")}
@@ -259,7 +351,7 @@ function AppContent() {
           <UserProfile
             userId={deepLinkedUserId}
             onClose={() => {
-              clearDeepLinkFromUrl();
+              clearDeepLinkFromUrl(activeTabRef.current, myUsernameRef.current);
               setDeepLinkedUserId(null);
             }}
           />
@@ -355,7 +447,7 @@ function AppContent() {
         backgroundColor: "var(--bg-app)",
         color: "var(--text-primary)",
       }}
-      className="relative mx-auto min-h-screen max-w-[480px] select-none transition-colors duration-300"
+      className="relative min-h-screen w-full select-none transition-colors duration-300"
     >
       <div className={activeTab === "home" ? "block" : "hidden"}>
         <HomeTab

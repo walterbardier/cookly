@@ -1,8 +1,28 @@
 const PRODUCTION_ORIGIN = "https://cookly-wb.vercel.app";
 
+export type AppTabRoute = "home" | "discover" | "add" | "friends" | "profile";
+
 export type ParsedDeepLink =
   | { type: "recipe"; recipeId: string }
-  | { type: "profile"; username: string };
+  | { type: "profile"; username: string }
+  | {
+      type: "tab";
+      tab: Exclude<AppTabRoute, "profile">;
+      pathname: "/" | "/discover" | "/community";
+    };
+
+const RESERVED_SINGLE_SEGMENTS = new Set([
+  "",
+  "discover",
+  "community",
+  "friends",
+  "recipes",
+  "profile",
+  "add",
+  "login",
+  "register",
+  "settings",
+]);
 
 export function getAppOrigin(): string {
   if (typeof window !== "undefined" && window.location?.origin) {
@@ -21,9 +41,44 @@ export function isValidIdentifier(value: string): boolean {
   return /^[a-zA-Z0-9._-]+$/.test(trimmed);
 }
 
-export function getRecipeShareUrl(recipe: {
-  id: string | number;
-}): string {
+export function getTabPath(
+  tab: AppTabRoute,
+  currentUsername?: string | null
+): string {
+  if (tab === "discover") return "/discover";
+  if (tab === "friends") return "/community";
+  if (tab === "profile") {
+    const clean = currentUsername ? normalizeUsername(currentUsername) : "";
+    return clean && isValidIdentifier(clean)
+      ? `/${encodeURIComponent(clean)}`
+      : "/";
+  }
+  return "/";
+}
+
+export function setTabUrl(
+  tab: AppTabRoute,
+  currentUsername?: string | null
+): void {
+  if (typeof window === "undefined") return;
+  const targetPath = getTabPath(tab, currentUsername);
+  if (window.location.pathname !== targetPath) {
+    window.history.pushState({ type: "tab", tab }, "", targetPath);
+  }
+}
+
+export function replaceTabUrl(
+  tab: AppTabRoute,
+  currentUsername?: string | null
+): void {
+  if (typeof window === "undefined") return;
+  const targetPath = getTabPath(tab, currentUsername);
+  if (window.location.pathname !== targetPath) {
+    window.history.replaceState({ type: "tab", tab }, "", targetPath);
+  }
+}
+
+export function getRecipeShareUrl(recipe: { id: string | number }): string {
   const safeId = encodeURIComponent(String(recipe.id).trim());
   return `${getAppOrigin()}/recipes/${safeId}`;
 }
@@ -39,7 +94,11 @@ export function setRecipeUrl(recipeId: string | number): void {
   if (!isValidIdentifier(String(recipeId).trim())) return;
   const targetPath = `/recipes/${safeId}`;
   if (window.location.pathname !== targetPath) {
-    window.history.pushState({ type: "recipe", recipeId: String(recipeId) }, "", targetPath);
+    window.history.pushState(
+      { type: "recipe", recipeId: String(recipeId) },
+      "",
+      targetPath
+    );
   }
 }
 
@@ -49,7 +108,11 @@ export function setProfileUrl(username: string): void {
   if (!isValidIdentifier(cleanUsername)) return;
   const targetPath = `/profile/${encodeURIComponent(cleanUsername)}`;
   if (window.location.pathname !== targetPath) {
-    window.history.pushState({ type: "profile", username: cleanUsername }, "", targetPath);
+    window.history.pushState(
+      { type: "profile", username: cleanUsername },
+      "",
+      targetPath
+    );
   }
 }
 
@@ -57,6 +120,18 @@ export function parseDeepLink(pathname: string): ParsedDeepLink | null {
   if (!pathname) return null;
 
   const cleanPath = pathname.replace(/\/+$/, "") || "/";
+
+  if (cleanPath === "/") {
+    return { type: "tab", tab: "home", pathname: "/" };
+  }
+
+  if (cleanPath.toLowerCase() === "/discover") {
+    return { type: "tab", tab: "discover", pathname: "/discover" };
+  }
+
+  if (cleanPath.toLowerCase() === "/community") {
+    return { type: "tab", tab: "friends", pathname: "/community" };
+  }
 
   const recipeMatch = cleanPath.match(/^\/recipes\/([^/]+)$/i);
   if (recipeMatch) {
@@ -82,13 +157,33 @@ export function parseDeepLink(pathname: string): ParsedDeepLink | null {
     }
   }
 
+  const directUserMatch = cleanPath.match(/^\/@?([^/]+)$/);
+  if (directUserMatch) {
+    try {
+      const candidate = normalizeUsername(
+        decodeURIComponent(directUserMatch[1])
+      );
+      if (
+        isValidIdentifier(candidate) &&
+        !RESERVED_SINGLE_SEGMENTS.has(candidate)
+      ) {
+        return { type: "profile", username: candidate };
+      }
+    } catch {
+      return null;
+    }
+  }
+
   return null;
 }
 
-export function clearDeepLinkFromUrl(): void {
+export function clearDeepLinkFromUrl(
+  fallbackTab: AppTabRoute = "home",
+  currentUsername?: string | null
+): void {
   if (typeof window === "undefined") return;
-  const current = parseDeepLink(window.location.pathname);
-  if (current) {
-    window.history.replaceState({}, "", "/");
+  const targetPath = getTabPath(fallbackTab, currentUsername);
+  if (window.location.pathname !== targetPath) {
+    window.history.replaceState({ type: "tab", tab: fallbackTab }, "", targetPath);
   }
 }

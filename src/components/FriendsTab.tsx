@@ -251,7 +251,7 @@ export default function FriendsTab() {
         backgroundColor: 'var(--bg-app)',
         color: 'var(--text-primary)',
       }}
-      className="min-h-screen select-none pb-[112px] transition-colors duration-300"
+      className="min-h-screen select-none pb-[112px] transition-colors duration-300 lg:pb-16"
     >
       {/* Header fijo iOS 26 con degradé suave y glassmorphism */}
       <header
@@ -265,15 +265,15 @@ export default function FriendsTab() {
           maskImage:
             'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 select-none pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300"
+        className="sticky top-0 z-30 select-none pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300 lg:pb-5 lg:pt-6"
       >
-        <div className="flex items-center justify-between px-5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 lg:px-8">
           <motion.h1
             animate={{
               color: isScrolled ? 'var(--accent-text)' : 'var(--text-primary)',
             }}
             transition={{ duration: 0.25, ease: iosEase }}
-            className="m-0 select-none text-[30px] font-black leading-[1.12] tracking-[-0.6px]"
+            className="m-0 select-none text-[30px] font-black leading-[1.12] tracking-[-0.6px] lg:text-[36px]"
           >
             {t.title}
           </motion.h1>
@@ -313,13 +313,13 @@ export default function FriendsTab() {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.34, ease: iosEase }}
-        className="select-none pt-1"
+        className="mx-auto max-w-7xl select-none pt-1"
       >
         {/* Personas que quizá conozcas + flechas izquierda y derecha en la misma fila */}
         {suggestions.length > 0 && (
-          <section className="mb-6">
-            <div className="mb-2 flex items-center justify-between gap-2 px-5">
-              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px]">
+          <section className="mb-6 lg:mb-9 lg:px-8">
+            <div className="mb-2 flex items-center justify-between gap-2 px-5 lg:px-0">
+              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] lg:text-[22px]">
                 {t.suggestions}
               </h2>
 
@@ -391,10 +391,10 @@ export default function FriendsTab() {
             <div
               ref={scrollRef}
               onScroll={updateScrollButtons}
-              className="flex snap-x snap-mandatory scroll-pl-5 gap-3 overflow-x-auto pt-1 pb-5 [scrollbar-width:none]"
+              className="flex snap-x snap-mandatory scroll-pl-5 gap-3 overflow-x-auto pt-1 pb-5 [scrollbar-width:none] lg:gap-4 lg:px-0"
             >
-              {/* Espaciador izquierdo de 20px para alinear con el resto de la pantalla */}
-              <div aria-hidden="true" className="w-5 shrink-0" />
+              {/* Espaciador izquierdo de 20px para alinear con el resto de la pantalla en móvil */}
+              <div aria-hidden="true" className="w-5 shrink-0 lg:hidden" />
 
               {suggestions.map((u, index) => {
                 const isFollowingUser = following.includes(u.id);
@@ -416,7 +416,7 @@ export default function FriendsTab() {
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-subtle)',
                     }}
-                    className="flex w-[166px] shrink-0 snap-start cursor-pointer select-none flex-col items-center rounded-[26px] border p-4 text-center shadow-[0_6px_20px_rgba(0,0,0,0.045)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
+                    className="flex w-[166px] shrink-0 snap-start cursor-pointer select-none flex-col items-center rounded-[26px] border p-4 text-center shadow-[0_6px_20px_rgba(0,0,0,0.045)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)] lg:w-[190px]"
                   >
                     {u.avatar ? (
                       <img
@@ -492,16 +492,16 @@ export default function FriendsTab() {
                 );
               })}
 
-              {/* Espaciador derecho de 20px para simetría al final del carrusel */}
-              <div aria-hidden="true" className="w-5 shrink-0" />
+              {/* Espaciador derecho de 20px para simetría al final del carrusel en móvil */}
+              <div aria-hidden="true" className="w-5 shrink-0 lg:hidden" />
             </div>
           </section>
         )}
 
         {/* Actividad de seguidos */}
-        <section>
-          <div className="mb-3 px-5">
-            <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px]">
+        <section className="lg:px-8">
+          <div className="mb-3 px-5 lg:px-0">
+            <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] lg:text-[22px]">
               {t.recentActivity}
             </h2>
           </div>
@@ -512,7 +512,7 @@ export default function FriendsTab() {
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',
               }}
-              className="mx-5 flex h-[210px] flex-col items-center justify-center rounded-[26px] border px-8 text-center shadow-[0_4px_16px_rgba(0,0,0,0.03)]"
+              className="mx-5 flex h-[210px] flex-col items-center justify-center rounded-[26px] border px-8 text-center shadow-[0_4px_16px_rgba(0,0,0,0.03)] lg:mx-0"
             >
               <span className="mb-2 text-3xl">✨</span>
               <p
@@ -523,7 +523,7 @@ export default function FriendsTab() {
               </p>
             </div>
           ) : (
-            <div className="flex flex-col gap-4 px-5">
+            <div className="flex flex-col gap-4 px-5 lg:grid lg:grid-cols-2 lg:gap-5 lg:px-0">
               {followingRecipes.map((recipe, index) => {
                 const category = CATEGORIES.find((c) => c.id === recipe.category);
                 const isFollowingAuthor = following.includes(recipe.author?.id);
@@ -628,7 +628,7 @@ export default function FriendsTab() {
                       style={{ backgroundColor: 'var(--bg-pill)' }}
                       className="block w-full cursor-pointer select-none border-none p-0"
                     >
-                      <div className="relative h-[206px] overflow-hidden">
+                      <div className="relative h-[206px] overflow-hidden lg:h-[230px]">
                         <img
                           src={recipe.image}
                           alt={recipe.title}
