@@ -17,10 +17,10 @@ function getActiveCategoryPillStyle(
 ) {
   if (mode === 'dark') {
     return {
-      backgroundColor: `${cat.color}26`,
-      borderColor: `${cat.color}66`,
+      backgroundColor: `${cat.color}28`,
+      borderColor: `${cat.color}70`,
       color: cat.color,
-      boxShadow: `0 4px 14px ${cat.color}2B`,
+      boxShadow: `0 0 22px ${cat.color}55, 0 4px 14px ${cat.color}38`,
     };
   }
 
@@ -28,7 +28,7 @@ function getActiveCategoryPillStyle(
     backgroundColor: cat.color,
     borderColor: cat.color,
     color: '#FFFFFF',
-    boxShadow: `0 4px 12px ${cat.color}55`,
+    boxShadow: `0 0 20px ${cat.color}55, 0 6px 16px ${cat.color}45`,
   };
 }
 
@@ -37,7 +37,23 @@ export default function DiscoverTab() {
   const { mode } = useTheme();
   const t = translations[language].discover;
 
-  const { recipes } = useRecipes();
+  const recipesContext = useRecipes() as ReturnType<typeof useRecipes> & {
+    loading?: boolean;
+    isLoading?: boolean;
+  };
+  const { recipes } = recipesContext;
+  const contextLoading = Boolean(recipesContext.loading ?? recipesContext.isLoading);
+
+  const [initialSkeleton, setInitialSkeleton] = useState(true);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setInitialSkeleton(false);
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const showSkeleton = contextLoading || (initialSkeleton && recipes.length === 0);
 
   // Filtrar solo las recetas públicas para toda la pestaña Discover
   const publicRecipes = recipes.filter((recipe) => recipe.is_public !== false);
@@ -95,19 +111,19 @@ export default function DiscoverTab() {
       }}
       className="min-h-screen select-none pb-[112px] transition-colors duration-300 lg:pb-16"
     >
-      {/* Header fijo con degradé suave, glassmorphism y botón circular morfeado a la derecha */}
+      {/* Header fijo con degradé suave y glassmorphism */}
       <header
         style={{
           backgroundColor:
             mode === 'dark'
-              ? 'rgba(14, 14, 17, 0.85)'
-              : 'rgba(242, 242, 247, 0.85)',
+              ? 'rgba(14, 14, 17, 0.88)'
+              : 'rgba(242, 242, 247, 0.88)',
           WebkitMaskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 68%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 72%, rgba(0,0,0,0) 100%)',
           maskImage:
-            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 68%, rgba(0,0,0,0) 100%)',
+            'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 72%, rgba(0,0,0,0) 100%)',
         }}
-        className="sticky top-0 z-30 flex select-none items-center justify-between gap-3 px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300 lg:mx-auto lg:max-w-7xl lg:px-8 lg:pb-5 lg:pt-6"
+        className="sticky top-0 z-30 flex select-none items-center justify-between gap-3 px-5 pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] pr-20 backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300 lg:mx-auto lg:max-w-7xl lg:px-8 lg:pb-5 lg:pt-6 lg:pr-24"
       >
         <motion.h1
           initial={{ opacity: 0, y: 8 }}
@@ -122,55 +138,61 @@ export default function DiscoverTab() {
           {t.title}
         </motion.h1>
 
-        {/* Contenedor destino cuando la barra se transforma en círculo */}
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center">
-          {isCollapsed && (
-            <motion.button
-              type="button"
-              layoutId="discoverSearchMorph"
-              transition={morphSpring}
-              aria-label="Open search"
-              whileTap={{ scale: 0.9 }}
-              onClick={handleExpandSearchFromHeader}
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                borderColor: 'var(--border-subtle)',
-              }}
-              className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border shadow-[0_6px_20px_rgba(0,0,0,0.08)] backdrop-blur-xl transition-shadow"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.25"
-                strokeLinecap="round"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-
-              {query.trim() !== '' && (
-                <span
-                  style={{ backgroundColor: 'var(--accent-primary)' }}
-                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full"
-                />
-              )}
-            </motion.button>
-          )}
-        </div>
+        {/* Espaciador para mantener alineación en el header */}
+        <div className="h-11 w-11 shrink-0" />
       </header>
+
+      {/* Botón redondo de búsqueda siempre visible por encima del degradé de opacidad */}
+      <div className="pointer-events-none fixed right-5 top-[calc(env(safe-area-inset-top,14px)+18px)] z-40 flex h-11 w-11 items-center justify-center lg:right-8 lg:top-6">
+        {isCollapsed && (
+          <motion.button
+            type="button"
+            layoutId="discoverSearchMorph"
+            transition={morphSpring}
+            aria-label="Open search"
+            whileTap={{ scale: 0.9 }}
+            onClick={handleExpandSearchFromHeader}
+            style={{
+              backgroundColor:
+                mode === 'dark'
+                  ? 'rgba(28, 28, 34, 0.96)'
+                  : 'rgba(255, 255, 255, 0.96)',
+              color: 'var(--text-primary)',
+              borderColor: 'var(--border-subtle)',
+            }}
+            className="pointer-events-auto relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border shadow-[0_8px_24px_rgba(0,0,0,0.16)] backdrop-blur-xl"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.25"
+              strokeLinecap="round"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+
+            {query.trim() !== '' && (
+              <span
+                style={{ backgroundColor: 'var(--accent-primary)' }}
+                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full"
+              />
+            )}
+          </motion.button>
+        )}
+      </div>
 
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.34, ease: iosEase }}
-        className="lg:mx-auto lg:max-w-7xl"
+        className="overflow-visible lg:mx-auto lg:max-w-7xl"
       >
         {/* Barra de búsqueda expandida arriba; reserva espacio fijo para que el scroll no salte */}
-        <div className="mb-4 flex h-12 items-center px-5 pt-1 lg:px-8">
+        <div className="mb-3 flex h-12 items-center px-5 pt-1 lg:px-8">
           {!isCollapsed && (
             <motion.div
               layoutId="discoverSearchMorph"
@@ -241,8 +263,8 @@ export default function DiscoverTab() {
           )}
         </div>
 
-        {/* Category filters con color específico al activar */}
-        <div className="mb-6 flex gap-2.5 overflow-x-auto px-5 pb-2 pt-1 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:px-8">
+        {/* Category filters alineado simétricamente con el buscador y sin cortar el aura */}
+        <div className="-my-2 mb-4 flex items-center gap-2.5 overflow-x-auto px-5 py-5 [scrollbar-width:none] lg:flex-wrap lg:overflow-visible lg:px-8 lg:py-5">
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
@@ -259,10 +281,10 @@ export default function DiscoverTab() {
                   : 'var(--text-secondary)',
               boxShadow:
                 activeCategory === null
-                  ? '0 4px 12px var(--accent-ring)'
+                  ? '0 0 22px var(--accent-ring), 0 6px 16px var(--accent-ring)'
                   : '0 1px 4px rgba(0,0,0,0.06)',
             }}
-            className="shrink-0 cursor-pointer select-none whitespace-nowrap rounded-[24px] border-none px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)]"
+            className="relative z-10 shrink-0 cursor-pointer select-none whitespace-nowrap rounded-[24px] border-none px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5"
           >
             {t.allCategories}
           </motion.button>
@@ -293,7 +315,9 @@ export default function DiscoverTab() {
                         boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
                       }
                 }
-                className="flex shrink-0 cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-[24px] border px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.08)]"
+                className={`relative flex shrink-0 cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-[24px] border px-4 py-2 text-[13px] font-bold transition-all duration-200 ease-out hover:-translate-y-0.5 ${
+                  isSelected ? 'z-20' : 'z-10'
+                }`}
               >
                 <span>{cat.emoji}</span>
                 <span>{cat.name[language]}</span>
@@ -302,119 +326,191 @@ export default function DiscoverTab() {
           })}
         </div>
 
-        {/* Trending (sin búsqueda ni categoría activa) */}
-        {!query && !activeCategory && trending.length > 0 && (
-          <motion.section
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.32, ease: iosEase }}
-            className="mb-7 lg:mb-10 lg:px-8"
-          >
-            <div className="mb-3 flex items-center justify-between px-5 lg:px-0">
-              <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] lg:text-[22px]">
-                {t.trending}
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 px-5 lg:grid-cols-4 lg:gap-4 lg:px-0">
-              {trending.map((r, index) => (
-                <motion.div
-                  key={r.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.3,
-                    ease: iosEase,
-                    delay: Math.min(index * 0.045, 0.18),
-                  }}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="rounded-[22px] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)]"
-                >
-                  <RecipeCard recipe={r} size="small" onOpen={setOpenRecipe} />
-                </motion.div>
-              ))}
-            </div>
-          </motion.section>
-        )}
-
-        {/* Resultados */}
-        <section className="px-5 lg:px-8">
-          {(query || activeCategory) && (
-            <div className="mb-3 flex items-center justify-between">
-              <p
-                style={{ color: 'var(--text-muted)' }}
-                className="m-0 text-[13px] font-bold"
-              >
-                {filtered.length} {t.results}
-                {filtered.length !== 1 ? 's' : ''}
-              </p>
-            </div>
-          )}
-
-          {!query && !activeCategory && (
-            <h2 className="mb-3.5 mt-0 text-[19px] font-extrabold tracking-[-0.35px] lg:text-[22px]">
-              {t.exploreAll}
-            </h2>
-          )}
-
-          <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:gap-4">
-            <AnimatePresence mode="popLayout">
-              {filtered.map((recipe, index) => (
-                <motion.div
-                  key={recipe.id}
-                  layout
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{
-                    duration: 0.3,
-                    ease: iosEase,
-                    delay: Math.min(index * 0.035, 0.18),
-                  }}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.985 }}
-                  className="rounded-[28px] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.07)]"
-                >
-                  <RecipeCard
-                    recipe={recipe}
-                    size="medium"
-                    onOpen={setOpenRecipe}
-                  />
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-
-          {filtered.length === 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, ease: iosEase }}
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-              }}
-              className="mt-4 flex flex-col items-center justify-center rounded-[28px] border px-6 py-14 text-center shadow-[0_4px_18px_rgba(0,0,0,0.04)]"
-            >
+        {showSkeleton ? (
+          <div className="px-5 lg:px-8">
+            <div className="mb-7 lg:mb-10">
               <div
                 style={{ backgroundColor: 'var(--bg-pill)' }}
-                className="mb-3 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
-              >
-                🍽
+                className="mb-3 h-6 w-36 animate-pulse rounded-full"
+              />
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="h-40 animate-pulse rounded-[22px] border p-3"
+                  >
+                    <div
+                      style={{ backgroundColor: 'var(--bg-pill)' }}
+                      className="h-24 w-full rounded-[16px]"
+                    />
+                    <div
+                      style={{ backgroundColor: 'var(--bg-pill)' }}
+                      className="mt-2.5 h-3.5 w-3/4 rounded-full"
+                    />
+                  </div>
+                ))}
               </div>
-              <p className="m-0 mb-1 text-[16px] font-extrabold">
-                {t.noResultsTitle}
-              </p>
-              <p
-                style={{ color: 'var(--text-muted)' }}
-                className="m-0 text-[13px] font-medium"
+            </div>
+
+            <div>
+              <div
+                style={{ backgroundColor: 'var(--bg-pill)' }}
+                className="mb-3.5 h-6 w-44 animate-pulse rounded-full"
+              />
+              <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:gap-4">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                    className="flex h-28 animate-pulse items-center gap-3.5 rounded-[28px] border p-3.5"
+                  >
+                    <div
+                      style={{ backgroundColor: 'var(--bg-pill)' }}
+                      className="h-20 w-20 shrink-0 rounded-[20px]"
+                    />
+                    <div className="flex flex-1 flex-col gap-2">
+                      <div
+                        style={{ backgroundColor: 'var(--bg-pill)' }}
+                        className="h-4 w-2/3 rounded-full"
+                      />
+                      <div
+                        style={{ backgroundColor: 'var(--bg-pill)' }}
+                        className="h-3 w-full rounded-full"
+                      />
+                      <div
+                        style={{ backgroundColor: 'var(--bg-pill)' }}
+                        className="h-3 w-1/2 rounded-full"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Trending (sin búsqueda ni categoría activa) */}
+            {!query && !activeCategory && trending.length > 0 && (
+              <motion.section
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.32, ease: iosEase }}
+                className="mb-7 lg:mb-10 lg:px-8"
               >
-                {t.noResultsSubtitle}
-              </p>
-            </motion.div>
-          )}
-        </section>
+                <div className="mb-3 flex items-center justify-between px-5 lg:px-0">
+                  <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.35px] lg:text-[22px]">
+                    {t.trending}
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 px-5 lg:grid-cols-4 lg:gap-4 lg:px-0">
+                  {trending.map((r, index) => (
+                    <motion.div
+                      key={r.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.3,
+                        ease: iosEase,
+                        delay: Math.min(index * 0.045, 0.18),
+                      }}
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.98 }}
+                      className="rounded-[22px] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)]"
+                    >
+                      <RecipeCard recipe={r} size="small" onOpen={setOpenRecipe} />
+                    </motion.div>
+                  ))}
+                </div>
+              </motion.section>
+            )}
+
+            {/* Resultados */}
+            <section className="px-5 lg:px-8">
+              {(query || activeCategory) && (
+                <div className="mb-3 flex items-center justify-between">
+                  <p
+                    style={{ color: 'var(--text-muted)' }}
+                    className="m-0 text-[13px] font-bold"
+                  >
+                    {filtered.length} {t.results}
+                    {filtered.length !== 1 ? 's' : ''}
+                  </p>
+                </div>
+              )}
+
+              {!query && !activeCategory && (
+                <h2 className="mb-3.5 mt-0 text-[19px] font-extrabold tracking-[-0.35px] lg:text-[22px]">
+                  {t.exploreAll}
+                </h2>
+              )}
+
+              <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:gap-4">
+                <AnimatePresence mode="popLayout">
+                  {filtered.map((recipe, index) => (
+                    <motion.div
+                      key={recipe.id}
+                      layout
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{
+                        duration: 0.3,
+                        ease: iosEase,
+                        delay: Math.min(index * 0.035, 0.18),
+                      }}
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.985 }}
+                      className="rounded-[28px] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.07)]"
+                    >
+                      <RecipeCard
+                        recipe={recipe}
+                        size="medium"
+                        onOpen={setOpenRecipe}
+                      />
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+
+              {filtered.length === 0 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.28, ease: iosEase }}
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="mt-4 flex flex-col items-center justify-center rounded-[28px] border px-6 py-14 text-center shadow-[0_4px_18px_rgba(0,0,0,0.04)]"
+                >
+                  <div
+                    style={{ backgroundColor: 'var(--bg-pill)' }}
+                    className="mb-3 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
+                  >
+                    🍽
+                  </div>
+                  <p className="m-0 mb-1 text-[16px] font-extrabold">
+                    {t.noResultsTitle}
+                  </p>
+                  <p
+                    style={{ color: 'var(--text-muted)' }}
+                    className="m-0 text-[13px] font-medium"
+                  >
+                    {t.noResultsSubtitle}
+                  </p>
+                </motion.div>
+              )}
+            </section>
+          </>
+        )}
       </motion.div>
 
       <AnimatePresence>
