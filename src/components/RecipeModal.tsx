@@ -23,6 +23,7 @@ import {
   clearDeepLinkFromUrl,
 } from '../utils/shareLinks';
 import UserProfile from './UserProfile';
+import CookingModeModal from './CookingModeModal';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 
@@ -83,6 +84,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const { items, addRecipeToShoppingList } = useShoppingList();
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showCookingMode, setShowCookingMode] = useState(false);
   const [toast, setToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -176,11 +178,15 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const shareLabel =
     (t as any).share || (language === 'en' ? 'Share' : 'Compartir');
 
+  const cookLabel =
+    (t as any).cook ||
+    (t as any).startCooking ||
+    (language === 'en' ? 'Cook' : 'Cocinar');
+
   const visibilityLabel = isPublic
     ? tAdd.public || (language === 'en' ? 'Public' : 'Público')
     : tAdd.private || (language === 'en' ? 'Private' : 'Privado');
 
-  // Actualiza la URL en vivo al abrir la receta y limpia al cerrar si no se abre un perfil hijo
   useEffect(() => {
     setRecipeUrl(recipe.id);
     return () => {
@@ -188,7 +194,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     };
   }, [recipe.id]);
 
-  // Bloquea el scroll de fondo sin resetear window.scrollY ni pegar saltos al abrir/cerrar
   useEffect(() => {
     const preventBackgroundScroll = (e: Event) => {
       const target = e.target as Node | null;
@@ -312,9 +317,14 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     addRecipeToShoppingList(recipe);
     showTemporaryToast(
       language === 'en'
-        ? 'Ingredients added to shopping list'
-        : 'Ingredientes agregados al canasto'
+        ? 'Added to shopping list'
+        : 'Agregado al canasto'
     );
+  };
+
+  const handleStartCooking = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    setShowCookingMode(true);
   };
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -952,17 +962,19 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               className="relative z-10 -mt-7 rounded-t-[28px] px-5 pt-5"
             >
               <div className="mb-4 flex flex-col gap-2.5">
+                {/* Contenedor vistoso en una sola fila: Like, Guardar, Compartir (ícono), Canasto y Cocinar */}
                 <div
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',
+                    boxShadow: '0 10px 28px rgba(0, 0, 0, 0.08)',
                   }}
-                  className="flex items-center justify-between gap-2 rounded-[24px] border p-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.045)]"
+                  className="flex h-[54px] w-full flex-nowrap items-center justify-between gap-1.5 rounded-[26px] border px-2 shadow-md sm:h-[58px] sm:gap-2 sm:rounded-[28px] sm:px-2.5"
                 >
-                  <div className="flex items-center gap-1.5 sm:gap-2">
+                  <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
                     <motion.button
                       type="button"
-                      whileHover={{ scale: 1.03 }}
+                      whileHover={{ scale: 1.04 }}
                       whileTap={{ scale: 0.92 }}
                       onClick={handleLike}
                       style={
@@ -970,32 +982,31 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                           ? undefined
                           : {
                               backgroundColor: 'var(--bg-pill)',
-                              color: 'var(--text-secondary)',
+                              color: 'var(--text-primary)',
                             }
                       }
-                      className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3 text-xs font-extrabold transition-all duration-200 ${
+                      className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[17px] border-none px-2.5 text-xs font-black transition-all duration-200 sm:h-11 sm:rounded-[18px] sm:px-3 sm:text-[13px] ${
                         liked
-                          ? 'bg-[#FF2D55]/14 text-[#FF2D55] shadow-[0_3px_10px_rgba(255,45,85,0.14)]'
-                          : 'hover:opacity-85'
+                          ? 'bg-[#FF2D55]/16 text-[#FF2D55] shadow-[0_4px_14px_rgba(255,45,85,0.2)]'
+                          : 'hover:opacity-90'
                       }`}
                     >
                       <svg
-                        width="16"
-                        height="16"
+                        className="h-5 w-5 shrink-0 sm:h-[22px] sm:w-[22px]"
                         viewBox="0 0 24 24"
                         fill={liked ? '#FF2D55' : 'none'}
                         stroke={liked ? '#FF2D55' : 'currentColor'}
-                        strokeWidth="2.3"
+                        strokeWidth="2.4"
                       >
                         <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
                       </svg>
-                      <span>{likes}</span>
+                      <span className="leading-none">{likes}</span>
                     </motion.button>
 
                     <motion.button
                       type="button"
                       aria-label="Save"
-                      whileHover={{ scale: 1.04 }}
+                      whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.92 }}
                       onClick={handleSave}
                       style={
@@ -1003,22 +1014,21 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                           ? undefined
                           : {
                               backgroundColor: 'var(--bg-pill)',
-                              color: 'var(--text-secondary)',
+                              color: 'var(--text-primary)',
                             }
                       }
-                      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[16px] border-none transition-all duration-200 ${
+                      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[17px] border-none transition-all duration-200 sm:h-11 sm:w-11 sm:rounded-[18px] ${
                         saved
-                          ? 'bg-[#FF2D55]/12 text-[#FF2D55]'
-                          : 'hover:opacity-85'
+                          ? 'bg-[#FF2D55]/16 text-[#FF2D55] shadow-[0_4px_14px_rgba(255,45,85,0.18)]'
+                          : 'hover:opacity-90'
                       }`}
                     >
                       <svg
-                        width="16"
-                        height="16"
+                        className="h-5 w-5 shrink-0 sm:h-[22px] sm:w-[22px]"
                         viewBox="0 0 24 24"
                         fill={saved ? 'currentColor' : 'none'}
                         stroke="currentColor"
-                        strokeWidth="2.3"
+                        strokeWidth="2.4"
                       >
                         <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
                       </svg>
@@ -1027,81 +1037,18 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     <motion.button
                       type="button"
                       aria-label={shareLabel}
-                      whileHover={{ scale: 1.03 }}
+                      title={shareLabel}
+                      whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.92 }}
                       onClick={handleShare}
                       style={{
                         backgroundColor: 'var(--bg-pill)',
-                        color: 'var(--text-secondary)',
+                        color: 'var(--text-primary)',
                       }}
-                      className="flex h-10 cursor-pointer items-center gap-1.5 rounded-[16px] border-none px-3 text-xs font-extrabold transition-all duration-200 hover:opacity-85"
+                      className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[17px] border-none transition-all duration-200 hover:opacity-90 sm:h-11 sm:w-11 sm:rounded-[18px]"
                     >
                       <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.3"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-                        <polyline points="16 6 12 2 8 6" />
-                        <line x1="12" y1="2" x2="12" y2="15" />
-                      </svg>
-                      <span>{shareLabel}</span>
-                    </motion.button>
-                  </div>
-
-                  <motion.button
-                    type="button"
-                    aria-label={
-                      isAllIngredientsInBasket
-                        ? language === 'en'
-                          ? 'Ingredients added to shopping basket'
-                          : 'Ingredientes agregados al canasto'
-                        : language === 'en'
-                        ? 'Add ingredients to shopping basket'
-                        : 'Agregar ingredientes al canasto'
-                    }
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={handleAddToBasket}
-                    style={
-                      isAllIngredientsInBasket
-                        ? {
-                            borderColor: 'var(--accent-primary)',
-                            backgroundColor: 'var(--accent-soft)',
-                            color: 'var(--accent-text)',
-                          }
-                        : {
-                            background: 'var(--accent-gradient)',
-                            color: 'var(--accent-on-primary)',
-                            boxShadow: '0 6px 18px var(--accent-ring)',
-                          }
-                    }
-                    className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[17px] px-3.5 text-xs font-black tracking-[-0.1px] transition-all duration-200 ${
-                      isAllIngredientsInBasket ? 'border shadow-2xs' : 'border-none hover:brightness-105'
-                    }`}
-                  >
-                    {isAllIngredientsInBasket ? (
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    ) : (
-                      <svg
-                        width="15"
-                        height="15"
+                        className="h-5 w-5 shrink-0 sm:h-[22px] sm:w-[22px]"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -1109,21 +1056,108 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
-                        <circle cx="9" cy="21" r="1" />
-                        <circle cx="20" cy="21" r="1" />
-                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                        <polyline points="16 6 12 2 8 6" />
+                        <line x1="12" y1="2" x2="12" y2="15" />
                       </svg>
-                    )}
-                    <span>
-                      {isAllIngredientsInBasket
-                        ? language === 'en'
-                          ? 'Added'
-                          : 'Agregado'
-                        : language === 'en'
-                        ? 'Basket'
-                        : 'Canasto'}
-                    </span>
-                  </motion.button>
+                    </motion.button>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <motion.button
+                      type="button"
+                      aria-label={
+                        isAllIngredientsInBasket
+                          ? language === 'en'
+                            ? 'Ingredients added to shopping basket'
+                            : 'Ingredientes agregados al canasto'
+                          : language === 'en'
+                          ? 'Add ingredients to shopping basket'
+                          : 'Agregar ingredientes al canasto'
+                      }
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={handleAddToBasket}
+                      style={
+                        isAllIngredientsInBasket
+                          ? {
+                              borderColor: 'var(--accent-primary)',
+                              backgroundColor: 'var(--accent-soft)',
+                              color: 'var(--accent-text)',
+                            }
+                          : {
+                              backgroundColor: 'var(--bg-pill)',
+                              color: 'var(--text-primary)',
+                            }
+                      }
+                      className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[17px] px-2.5 text-xs font-black tracking-[-0.15px] transition-all duration-200 sm:h-11 sm:rounded-[18px] sm:px-3 sm:text-[13px] ${
+                        isAllIngredientsInBasket ? 'border shadow-xs' : 'border-none hover:opacity-90'
+                      }`}
+                    >
+                      {isAllIngredientsInBasket ? (
+                        <svg
+                          className="h-[19px] w-[19px] shrink-0 sm:h-[21px] sm:w-[21px]"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      ) : (
+                        <svg
+                          className="h-[19px] w-[19px] shrink-0 sm:h-[21px] sm:w-[21px]"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <circle cx="9" cy="21" r="1" />
+                          <circle cx="20" cy="21" r="1" />
+                          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                        </svg>
+                      )}
+                      <span className="leading-none">
+                        {isAllIngredientsInBasket
+                          ? language === 'en'
+                            ? 'Added'
+                            : 'Agregado'
+                          : language === 'en'
+                          ? 'Basket'
+                          : 'Canasto'}
+                      </span>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      aria-label={cookLabel}
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.94 }}
+                      onClick={handleStartCooking}
+                      style={{
+                        background: 'var(--accent-gradient)',
+                        color: 'var(--accent-on-primary)',
+                        boxShadow: '0 8px 22px var(--accent-ring)',
+                      }}
+                      className="flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[17px] border-none px-3 text-xs font-black tracking-[-0.15px] transition-all duration-200 hover:brightness-105 sm:h-11 sm:rounded-[18px] sm:px-3.5 sm:text-[13px]"
+                    >
+                      <svg
+                        className="h-[17px] w-[17px] shrink-0 sm:h-[19px] sm:w-[19px]"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinejoin="round"
+                      >
+                        <polygon points="6 4 20 12 6 20 6 4" />
+                      </svg>
+                      <span className="leading-none">{cookLabel}</span>
+                    </motion.button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -1457,6 +1491,15 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 </div>
               </motion.div>
             </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {showCookingMode && (
+            <CookingModeModal
+              recipe={recipe}
+              onClose={() => setShowCookingMode(false)}
+            />
           )}
         </AnimatePresence>
       </motion.div>

@@ -17,18 +17,34 @@ export type PatchNoteArticle = {
 
 export const PATCH_NOTES: PatchNoteArticle[] = [
   {
-    id: "patch-0-6-2",
-    version: "0.6.2",
+    id: "patch-0-7-0",
+    version: "0.7.0",
     title: {
-      es: "Diseño Adaptable en Escritorio, Rutas Generales, Enlaces Personalizados de Perfil y Mayor Fluidez",
-      en: "Desktop-Adaptive Layout, App-Wide Routing, Custom Profile Share Links & Smoother Flow",
+      es: "Modo Cocinar Guiado y Escalado de Ingredientes, Diseño Adaptable en Escritorio, Rutas Generales y Mayor Fluidez",
+      en: "Guided Cooking Mode & Ingredient Scaling, Desktop-Adaptive Layout, App-Wide Routing & Smoother Flow",
     },
     date: "2026-12-05",
     summary: {
-      es: "Sumamos un diseño adaptable para pantallas de escritorio en las vistas principales, un sistema general de rutas para toda la app, enlaces personalizados para compartir perfiles con previsualización propia y mejoras de fluidez y corrección de errores.",
-      en: "Added a desktop-adaptive layout across key screens, an app-wide routing system, custom profile share links with tailored link previews, and improvements to smoothness and bug fixes.",
+      es: "Incorporamos el Modo Cocinar con una experiencia fluida paso a paso y escalado de ingredientes (2x, 3x y más), junto con el diseño adaptable en escritorio, el sistema general de rutas, enlaces personalizados de perfil y mejoras de fluidez y corrección de errores.",
+      en: "Introduced Cooking Mode with a smooth guided flow and ingredient scaling (2x, 3x, and more), alongside desktop-adaptive layout, app-wide routing, custom profile share links, and smoothness improvements and bug fixes.",
     },
     sections: [
+      {
+        heading: {
+          es: "Modo Cocinar Fluido y Escalado de Ingredientes",
+          en: "Smooth Cooking Mode & Ingredient Scaling",
+        },
+        paragraphs: [
+          {
+            es: "Sumamos el Modo Cocinar para acompañarte mientras cocinás con una lectura clara, dividida por etapas y pasos bien espaciados, animaciones discretas y controles amplios para moverte sin interrupciones.",
+            en: "We added Cooking Mode to guide you while you cook with clean, spaced-out sections and steps, subtle animations, and spacious controls for a seamless flow.",
+          },
+          {
+            es: "También incorporamos el escalado de ingredientes (0.5x, 1x, 2x, 3x, 4x) para ajustar las cantidades al instante según las porciones que quieras preparar y tildar ingredientes o pasos a medida que avanzás.",
+            en: "We also added ingredient scaling (0.5x, 1x, 2x, 3x, 4x) so you can adjust quantities right away for the servings you need and check off ingredients or steps as you go.",
+          },
+        ],
+      },
       {
         heading: {
           es: "Diseño Adaptable para Escritorio",
