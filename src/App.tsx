@@ -66,22 +66,19 @@ function AppContent() {
 
   const handleTabChange = useCallback(
     (nextTab: Tab) => {
-      if (nextTab === "home") {
-        reloadRecipes();
-        setHomeRefreshKey((prev) => prev + 1);
-        window.dispatchEvent(new CustomEvent("cookly:refresh-home"));
-      }
-
-      if (nextTab === "profile") {
-        reloadRecipes();
-        setProfileRefreshKey((prev) => prev + 1);
-        window.dispatchEvent(new CustomEvent("refresh-profile-tab"));
-      }
-
       if (nextTab === activeTab) {
         if (nextTab === "home") {
+          reloadRecipes();
+          setHomeRefreshKey((prev) => prev + 1);
+          window.dispatchEvent(new CustomEvent("cookly:refresh-home"));
           scrollPositions.current.home = 0;
           window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        if (nextTab === "profile") {
+          reloadRecipes();
+          setProfileRefreshKey((prev) => prev + 1);
+          window.dispatchEvent(new CustomEvent("refresh-profile-tab"));
         }
         return;
       }
