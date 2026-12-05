@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Repeat2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { CATEGORIES } from '../data/mockData';
@@ -18,8 +19,43 @@ import {
 } from '../utils/shareLinks';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+const iosSoftSpring = {
+  type: 'spring',
+  stiffness: 340,
+  damping: 32,
+  mass: 0.9,
+} as const;
+const iosSwitchSpring = {
+  type: 'spring',
+  stiffness: 420,
+  damping: 29,
+  mass: 0.85,
+} as const;
 const smoothFadeTransition = { duration: 0.18, ease: iosEase } as const;
 const MAX_EQUIPPED_BADGES = 3;
+
+type UserFeedPostItem = {
+  id: string;
+  kind: 'post';
+  content: string;
+  created_at: string;
+  actor_name: string;
+  actor_username: string;
+  actor_avatar: string | null;
+};
+
+type UserFeedRepostItem = {
+  id: string;
+  kind: 'repost';
+  quote_text: string | null;
+  created_at: string;
+  actor_name: string;
+  actor_username: string;
+  actor_avatar: string | null;
+  recipe: Recipe;
+};
+
+type UserFeedEntry = UserFeedPostItem | UserFeedRepostItem;
 
 function parseEquippedBadges(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -64,17 +100,32 @@ function getCategoryTagStyle(
   };
 }
 
+function formatEntryTime(dateStr: string, lang: 'es' | 'en'): string {
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (sameDay) {
+    return date.toLocaleTimeString(lang === 'en' ? 'en-US' : 'es-AR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  }
+
+  return date.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-AR', {
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
 function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
   return (
-    <motion.div
-      key="user-profile-skeleton"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={smoothFadeTransition}
-      className="flex flex-1 flex-col"
-    >
-      {/* Header Sticky Skeleton */}
+    <div className="flex flex-1 flex-col">
       <header
         style={{
           backgroundColor:
@@ -107,7 +158,6 @@ function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
       <div className="mx-auto w-full max-w-[520px] px-4 pt-1 lg:max-w-5xl lg:px-8 lg:pt-2">
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
           <div className="lg:col-span-5">
-            {/* Tarjeta de Perfil Skeleton */}
             <div
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -115,14 +165,12 @@ function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
               }}
               className="mb-4 overflow-hidden rounded-[32px] border shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
             >
-              {/* Banner Skeleton */}
               <div
                 style={{ backgroundColor: 'var(--bg-pill)' }}
                 className="h-[135px] w-full animate-pulse"
               />
 
               <div className="px-5 pb-6 text-center">
-                {/* Avatar Skeleton superpuesto */}
                 <div className="relative z-[2] -mt-[46px] mb-3 flex justify-center">
                   <div
                     style={{
@@ -133,7 +181,6 @@ function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
                   />
                 </div>
 
-                {/* Nombre, usuario y bio Skeleton */}
                 <div className="flex flex-col items-center">
                   <div
                     style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -153,13 +200,11 @@ function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
                   />
                 </div>
 
-                {/* Botón Seguir Skeleton */}
                 <div
                   style={{ backgroundColor: 'var(--bg-pill)' }}
                   className="mb-4 h-11 w-full animate-pulse rounded-[20px]"
                 />
 
-                {/* 3 Contadores Skeleton */}
                 <div className="grid grid-cols-3 gap-2">
                   {[0, 1, 2].map((idx) => (
                     <div
@@ -182,7 +227,6 @@ function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
                   ))}
                 </div>
 
-                {/* Insignias Skeleton */}
                 <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5">
                   {[24, 28, 22].map((w, idx) => (
                     <div
@@ -198,7 +242,6 @@ function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
               </div>
             </div>
 
-            {/* Intereses Skeleton */}
             <div
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -226,55 +269,26 @@ function UserProfileSkeletonContent({ mode }: { mode: ThemeMode }) {
           </div>
 
           <div className="lg:col-span-7">
-            {/* Recetas Públicas Skeleton */}
-            <div className="mb-5 lg:mb-0">
-              <div
-                style={{ backgroundColor: 'var(--bg-pill)' }}
-                className="mb-3 ml-1 h-5 w-36 animate-pulse rounded-full"
-              />
-
-              <div className="flex flex-col gap-[2px] overflow-hidden rounded-[24px] shadow-[0_8px_24px_rgba(0,0,0,0.04)] lg:grid lg:grid-cols-2 lg:gap-3 lg:overflow-visible lg:rounded-none lg:shadow-none">
-                {[0, 1, 2].map((index) => {
-                  const isFirst = index === 0;
-                  const isLast = index === 2;
-                  const itemRadiusClass = isFirst
-                    ? 'rounded-t-[24px] rounded-b-[6px] lg:rounded-[24px]'
-                    : isLast
-                      ? 'rounded-t-[6px] rounded-b-[24px] lg:rounded-[24px]'
-                      : 'rounded-[6px] lg:rounded-[24px]';
-
-                  return (
-                    <div
-                      key={index}
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-subtle)',
-                      }}
-                      className={`flex items-center gap-3.5 p-3 lg:border ${itemRadiusClass}`}
-                    >
-                      <div
-                        style={{ backgroundColor: 'var(--bg-pill)' }}
-                        className="h-16 w-16 shrink-0 animate-pulse rounded-[14px]"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div
-                          style={{ backgroundColor: 'var(--bg-pill)' }}
-                          className="h-4 w-3/4 animate-pulse rounded-full"
-                        />
-                        <div
-                          style={{ backgroundColor: 'var(--bg-pill)' }}
-                          className="mt-2 h-3 w-1/2 animate-pulse rounded-full"
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+            <div
+              style={{ backgroundColor: 'var(--bg-pill)' }}
+              className="mb-3 h-11 w-full animate-pulse rounded-full"
+            />
+            <div className="flex flex-col gap-3">
+              {[0, 1, 2].map((index) => (
+                <div
+                  key={index}
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="h-24 w-full animate-pulse rounded-[22px] border"
+                />
+              ))}
             </div>
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -285,6 +299,7 @@ type Props = {
 
 export default function UserProfile({ userId, onClose }: Props) {
   const { user: currentUser } = useAuth();
+  const currentUserId = currentUser?.id ?? null;
   const { language } = useLanguage();
   const { mode } = useTheme();
   const t = translations[language];
@@ -292,6 +307,9 @@ export default function UserProfile({ userId, onClose }: Props) {
 
   const [profile, setProfile] = useState<any>(null);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [feedPosts, setFeedPosts] = useState<UserFeedPostItem[]>([]);
+  const [feedReposts, setFeedReposts] = useState<UserFeedRepostItem[]>([]);
+  const [activeSection, setActiveSection] = useState<'feed' | 'recipes'>('feed');
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
@@ -301,6 +319,11 @@ export default function UserProfile({ userId, onClose }: Props) {
   const [toastMessage, setToastMessage] = useState('');
 
   const { initializeLikes } = useLikes();
+  const initializeLikesRef = useRef(initializeLikes);
+  initializeLikesRef.current = initializeLikes;
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const equippedBadges = useMemo(
     () => parseEquippedBadges(profile?.equipped_badges),
@@ -336,6 +359,7 @@ export default function UserProfile({ userId, onClose }: Props) {
 
   useEffect(() => {
     if (!userId) return;
+    let active = true;
 
     async function loadUserProfile() {
       setLoading(true);
@@ -349,11 +373,18 @@ export default function UserProfile({ userId, onClose }: Props) {
           .single();
 
         if (profileError) throw profileError;
+        if (!active) return;
+
         setProfile(profileData);
 
         if (profileData?.username) {
           setProfileUrl(profileData.username);
         }
+
+        const actorName =
+          profileData?.name || profileData?.username || 'Usuario';
+        const actorHandle = profileData?.username || 'usuario';
+        const actorAvatar = profileData?.avatar || null;
 
         const { data: recipeData, error: recipeError } = await supabase
           .from('recipes')
@@ -370,50 +401,150 @@ export default function UserProfile({ userId, onClose }: Props) {
           .neq('is_public', false)
           .order('created_at', { ascending: false });
 
-        if (!recipeError && recipeData) {
-          setRecipes(recipeData);
-          initializeLikes(recipeData);
-        }
+        if (!active) return;
+
+        const safeRecipes = !recipeError && recipeData ? recipeData : [];
+        setRecipes(safeRecipes);
+        initializeLikesRef.current(safeRecipes);
+
+        let mappedPosts: UserFeedPostItem[] = [];
+        try {
+          const { data: postsRows, error: postsErr } = await supabase
+            .from('feed_posts')
+            .select('*')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false });
+
+          if (!postsErr && Array.isArray(postsRows)) {
+            mappedPosts = postsRows.map((p: any) => ({
+              id: p.id,
+              kind: 'post',
+              content: p.content,
+              created_at: p.created_at,
+              actor_name: actorName,
+              actor_username: actorHandle,
+              actor_avatar: actorAvatar,
+            }));
+          }
+        } catch {}
+
+        let mappedReposts: UserFeedRepostItem[] = [];
+        try {
+          const { data: repostsRows, error: repostsErr } = await supabase
+            .from('recipe_reposts')
+            .select('*')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false });
+
+          if (!repostsErr && Array.isArray(repostsRows)) {
+            const missingIds = repostsRows
+              .map((r: any) => r.recipe_id)
+              .filter(
+                (rid: any) =>
+                  rid &&
+                  !safeRecipes.some((sr) => String(sr.id) === String(rid))
+              );
+
+            const extraRecipesMap = new Map<string, Recipe>();
+            if (missingIds.length > 0) {
+              const { data: extraRecipes } = await supabase
+                .from('recipes')
+                .select(`
+                  *,
+                  author:profiles!recipes_author_id_fkey(
+                    id,
+                    username,
+                    name,
+                    avatar
+                  )
+                `)
+                .in('id', missingIds)
+                .neq('is_public', false);
+
+              (extraRecipes || []).forEach((rec: any) => {
+                extraRecipesMap.set(String(rec.id), rec);
+              });
+            }
+
+            mappedReposts = repostsRows
+              .map((r: any) => {
+                const matched =
+                  safeRecipes.find(
+                    (sr) => String(sr.id) === String(r.recipe_id)
+                  ) || extraRecipesMap.get(String(r.recipe_id));
+                if (!matched) return null;
+                return {
+                  id: r.id,
+                  kind: 'repost' as const,
+                  quote_text: r.quote_text || null,
+                  created_at: r.created_at,
+                  actor_name: actorName,
+                  actor_username: actorHandle,
+                  actor_avatar: actorAvatar,
+                  recipe: matched,
+                };
+              })
+              .filter(Boolean) as UserFeedRepostItem[];
+          }
+        } catch {}
+
+        if (!active) return;
+
+        setFeedPosts(mappedPosts);
+        setFeedReposts(mappedReposts);
 
         const { count: followersTotal } = await supabase
           .from('follows')
           .select('*', { count: 'exact', head: true })
           .eq('following_id', userId);
+        if (!active) return;
         setFollowersCount(followersTotal || 0);
 
         const { count: followingTotal } = await supabase
           .from('follows')
           .select('*', { count: 'exact', head: true })
           .eq('follower_id', userId);
+        if (!active) return;
         setFollowingCount(followingTotal || 0);
 
-        if (currentUser && currentUser.id !== userId) {
+        if (currentUserId && currentUserId !== userId) {
           const { data: followCheck } = await supabase
             .from('follows')
             .select('*')
-            .eq('follower_id', currentUser.id)
+            .eq('follower_id', currentUserId)
             .eq('following_id', userId)
             .maybeSingle();
 
+          if (!active) return;
           setIsFollowing(!!followCheck);
         }
       } catch (err) {
         console.error('Error cargando perfil de usuario:', err);
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     loadUserProfile();
 
     return () => {
+      active = false;
       clearDeepLinkFromUrl();
     };
-  }, [userId, currentUser]);
+  }, [userId, currentUserId]);
+
+  const combinedFeedEntries = useMemo<UserFeedEntry[]>(() => {
+    return [...feedPosts, ...feedReposts].sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  }, [feedPosts, feedReposts]);
 
   const handleCloseProfile = () => {
     clearDeepLinkFromUrl();
-    onClose();
+    onCloseRef.current();
   };
 
   const showTemporaryToast = (message: string) => {
@@ -461,20 +592,20 @@ export default function UserProfile({ userId, onClose }: Props) {
   };
 
   const toggleFollow = async () => {
-    if (!currentUser || currentUser.id === userId) return;
+    if (!currentUserId || currentUserId === userId) return;
 
     if (isFollowing) {
       await supabase
         .from('follows')
         .delete()
-        .eq('follower_id', currentUser.id)
+        .eq('follower_id', currentUserId)
         .eq('following_id', userId);
 
       setIsFollowing(false);
       setFollowersCount((prev) => Math.max(0, prev - 1));
     } else {
       await supabase.from('follows').insert({
-        follower_id: currentUser.id,
+        follower_id: currentUserId,
         following_id: userId,
       });
 
@@ -512,263 +643,447 @@ export default function UserProfile({ userId, onClose }: Props) {
             }}
             className="fixed left-1/2 top-12 z-[99999] -translate-x-1/2 rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
           >
-            ✨ {toastMessage}
+            {toastMessage}
           </motion.div>
         )}
       </AnimatePresence>
 
-      <AnimatePresence mode="wait" initial={false}>
-        {loading ? (
-          <UserProfileSkeletonContent mode={mode} />
-        ) : !profile ? (
-          <motion.div
-            key="user-profile-empty"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={smoothFadeTransition}
-            className="flex-1"
-          />
-        ) : (
-          <motion.div
-            key={`user-profile-${profile.id}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={smoothFadeTransition}
-            className="flex flex-1 flex-col"
+      {loading ? (
+        <UserProfileSkeletonContent mode={mode} />
+      ) : !profile ? (
+        <div className="flex-1" />
+      ) : (
+        <div className="flex flex-1 flex-col">
+          <header
+            style={{
+              backgroundColor:
+                mode === 'dark'
+                  ? 'rgba(14, 14, 17, 0.9)'
+                  : 'rgba(242, 242, 247, 0.9)',
+              WebkitMaskImage:
+                'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
+              maskImage:
+                'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
+            }}
+            className="sticky top-0 z-30 flex select-none items-center justify-between px-5 pb-7 pt-[calc(env(safe-area-inset-top,44px)+12px)] backdrop-blur-[20px] backdrop-saturate-[180%] lg:mx-auto lg:w-full lg:max-w-5xl lg:px-8 lg:pb-5 lg:pt-6"
           >
-            {/* Header Sticky con degradé de desvanecimiento */}
-            <header
-              style={{
-                backgroundColor:
-                  mode === 'dark'
-                    ? 'rgba(14, 14, 17, 0.9)'
-                    : 'rgba(242, 242, 247, 0.9)',
-                WebkitMaskImage:
-                  'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
-                maskImage:
-                  'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.94) 64%, rgba(0,0,0,0) 100%)',
-              }}
-              className="sticky top-0 z-30 flex select-none items-center justify-between px-5 pb-7 pt-[calc(env(safe-area-inset-top,44px)+12px)] backdrop-blur-[20px] backdrop-saturate-[180%] lg:mx-auto lg:w-full lg:max-w-5xl lg:px-8 lg:pb-5 lg:pt-6"
-            >
-              <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.4px] lg:text-[28px]">
-                {profile.name}
-              </h2>
+            <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.4px] lg:text-[28px]">
+              {profile.name}
+            </h2>
 
-              <div className="flex items-center gap-2">
-                {profile.username && (
-                  <motion.button
-                    type="button"
-                    aria-label={shareLabel}
-                    whileHover={{ scale: 1.03 }}
-                    whileTap={{ scale: 0.92 }}
-                    onClick={handleShareProfile}
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
-                    className="flex h-10 cursor-pointer select-none items-center gap-1.5 rounded-full border px-3.5 text-xs font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
-                  >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-                      <polyline points="16 6 12 2 8 6" />
-                      <line x1="12" y1="2" x2="12" y2="15" />
-                    </svg>
-                    <span>{shareLabel}</span>
-                  </motion.button>
-                )}
-
+            <div className="flex items-center gap-2">
+              {profile.username && (
                 <motion.button
                   type="button"
-                  aria-label="Cerrar"
-                  whileHover={{ scale: 1.05 }}
+                  aria-label={shareLabel}
+                  whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.92 }}
-                  onClick={handleCloseProfile}
+                  onClick={handleShareProfile}
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     color: 'var(--text-primary)',
                     borderColor: 'var(--border-subtle)',
                   }}
-                  className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border text-sm font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
+                  className="flex h-10 cursor-pointer select-none items-center gap-1.5 rounded-full border px-3.5 text-xs font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
                 >
-                  ✕
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                    <polyline points="16 6 12 2 8 6" />
+                    <line x1="12" y1="2" x2="12" y2="15" />
+                  </svg>
+                  <span>{shareLabel}</span>
                 </motion.button>
-              </div>
-            </header>
+              )}
 
-            <div className="mx-auto w-full max-w-[520px] px-4 pt-1 lg:max-w-5xl lg:px-8 lg:pt-2">
-              <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
-                <div className="lg:col-span-5">
-                  {/* Tarjeta de Perfil principal con Banner limpio */}
+              <motion.button
+                type="button"
+                aria-label="Cerrar"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.92 }}
+                onClick={handleCloseProfile}
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="flex h-10 w-10 cursor-pointer select-none items-center justify-center rounded-full border text-sm font-extrabold shadow-[0_2px_8px_rgba(0,0,0,0.06)] transition-opacity hover:opacity-85"
+              >
+                ✕
+              </motion.button>
+            </div>
+          </header>
+
+          <div className="mx-auto w-full max-w-[520px] px-4 pt-1 lg:max-w-5xl lg:px-8 lg:pt-2">
+            <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+              <div className="lg:col-span-5">
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="mb-4 overflow-hidden rounded-[32px] border shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+                >
+                  <div
+                    style={{
+                      background: profile.banner
+                        ? `url(${profile.banner}) center/cover no-repeat`
+                        : 'var(--accent-gradient)',
+                    }}
+                    className="relative h-[135px] w-full"
+                  >
+                    <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-black/15 to-transparent" />
+                  </div>
+
+                  <div className="px-5 pb-6 text-center">
+                    <div className="relative z-[2] -mt-[46px] mb-3 flex justify-center">
+                      <FramedAvatar
+                        frameId={profile.equipped_frame_id}
+                        src={profile.avatar}
+                        alt={profile.name || 'Usuario'}
+                        size={84}
+                      />
+                    </div>
+
+                    <h1 className="m-0 mb-0.5 text-[22px] font-extrabold tracking-[-0.4px]">
+                      {profile.name}
+                    </h1>
+                    <p
+                      style={{ color: 'var(--text-muted)' }}
+                      className="m-0 mb-2 text-[13px] font-semibold"
+                    >
+                      @{profile.username}
+                    </p>
+                    {profile.bio && (
+                      <p
+                        style={{ color: 'var(--text-secondary)' }}
+                        className="mx-auto mb-4 max-w-[300px] text-[13px] leading-[1.5]"
+                      >
+                        {profile.bio}
+                      </p>
+                    )}
+
+                    {currentUserId && currentUserId !== userId && (
+                      <motion.button
+                        type="button"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={toggleFollow}
+                        style={
+                          isFollowing
+                            ? {
+                                backgroundColor: 'var(--bg-pill)',
+                                color: 'var(--text-primary)',
+                              }
+                            : {
+                                background: 'var(--accent-gradient)',
+                                color: 'var(--accent-on-primary)',
+                                boxShadow: '0 4px 14px var(--accent-ring)',
+                              }
+                        }
+                        className="mb-4 w-full cursor-pointer select-none rounded-[20px] border-none py-3 text-[14px] font-extrabold transition-all duration-200 hover:brightness-105"
+                      >
+                        {isFollowing ? t.friends.following : t.friends.follow}
+                      </motion.button>
+                    )}
+
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { value: recipes.length, label: t.profile.recipesCount },
+                        { value: followersCount, label: t.profile.followers },
+                        { value: followingCount, label: t.profile.following },
+                      ].map((stat) => (
+                        <div
+                          key={stat.label}
+                          style={{
+                            backgroundColor: 'var(--bg-subtle)',
+                            borderColor: 'var(--border-subtle)',
+                          }}
+                          className="rounded-[18px] border px-1 py-2.5 text-center shadow-[0_2px_8px_rgba(0,0,0,0.03)] transition-transform duration-200 hover:-translate-y-0.5"
+                        >
+                          <div className="text-[18px] font-extrabold">
+                            {stat.value}
+                          </div>
+                          <div
+                            style={{ color: 'var(--text-muted)' }}
+                            className="mt-0.5 text-[11px] font-semibold"
+                          >
+                            {stat.label}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <ProfileBadgesShowcase
+                      badgeIds={equippedBadges}
+                      lang={lang}
+                      maxBadges={MAX_EQUIPPED_BADGES}
+                      className="mt-3.5"
+                    />
+                  </div>
+                </div>
+
+                {profile.interests && profile.interests.length > 0 && (
                   <div
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-subtle)',
                     }}
-                    className="mb-4 overflow-hidden rounded-[32px] border shadow-[0_8px_24px_rgba(0,0,0,0.04)]"
+                    className="mb-4 rounded-[32px] border p-5 shadow-[0_8px_24px_rgba(0,0,0,0.04)] lg:mb-0"
                   >
-                    <div
-                      style={{
-                        background: profile.banner
-                          ? `url(${profile.banner}) center/cover no-repeat`
-                          : 'var(--accent-gradient)',
-                      }}
-                      className="relative h-[135px] w-full"
+                    <p
+                      style={{ color: 'var(--text-muted)' }}
+                      className="mb-3 mt-0 text-xs font-extrabold uppercase tracking-[0.5px]"
                     >
-                      <div className="absolute bottom-0 left-0 right-0 h-6 bg-gradient-to-t from-black/15 to-transparent" />
-                    </div>
-
-                    <div className="px-5 pb-6 text-center">
-                      <div className="relative z-[2] -mt-[46px] mb-3 flex justify-center">
-                        <FramedAvatar
-                          frameId={profile.equipped_frame_id}
-                          src={profile.avatar}
-                          alt={profile.name || 'Usuario'}
-                          size={84}
-                        />
-                      </div>
-
-                      <h1 className="m-0 mb-0.5 text-[22px] font-extrabold tracking-[-0.4px]">
-                        {profile.name}
-                      </h1>
-                      <p
-                        style={{ color: 'var(--text-muted)' }}
-                        className="m-0 mb-2 text-[13px] font-semibold"
-                      >
-                        @{profile.username}
-                      </p>
-                      {profile.bio && (
-                        <p
-                          style={{ color: 'var(--text-secondary)' }}
-                          className="mx-auto mb-4 max-w-[300px] text-[13px] leading-[1.5]"
-                        >
-                          {profile.bio}
-                        </p>
-                      )}
-
-                      {currentUser && currentUser.id !== userId && (
-                        <motion.button
-                          type="button"
-                          whileHover={{ y: -1 }}
-                          whileTap={{ scale: 0.97 }}
-                          onClick={toggleFollow}
-                          style={
-                            isFollowing
-                              ? {
-                                  backgroundColor: 'var(--bg-pill)',
-                                  color: 'var(--text-primary)',
-                                }
-                              : {
-                                  background: 'var(--accent-gradient)',
-                                  color: 'var(--accent-on-primary)',
-                                  boxShadow: '0 4px 14px var(--accent-ring)',
-                                }
-                          }
-                          className="mb-4 w-full cursor-pointer select-none rounded-[20px] border-none py-3 text-[14px] font-extrabold transition-all duration-200 hover:brightness-105"
-                        >
-                          {isFollowing ? t.friends.following : t.friends.follow}
-                        </motion.button>
-                      )}
-
-                      <div className="grid grid-cols-3 gap-2">
-                        {[
-                          { value: recipes.length, label: t.profile.recipesCount },
-                          { value: followersCount, label: t.profile.followers },
-                          { value: followingCount, label: t.profile.following },
-                        ].map((stat) => (
+                      {t.profile.interests}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {profile.interests.map((catId: string) => {
+                        const cat = CATEGORIES.find((c) => c.id === catId);
+                        if (!cat) return null;
+                        const tagStyle = getCategoryTagStyle(cat, mode);
+                        return (
                           <div
-                            key={stat.label}
+                            key={cat.id}
                             style={{
-                              backgroundColor: 'var(--bg-subtle)',
-                              borderColor: 'var(--border-subtle)',
+                              backgroundColor: tagStyle.backgroundColor,
+                              borderColor: tagStyle.borderColor,
                             }}
-                            className="rounded-[18px] border px-1 py-2.5 text-center shadow-[0_2px_8px_rgba(0,0,0,0.03)] transition-transform duration-200 hover:-translate-y-0.5"
+                            className="flex items-center gap-1.5 rounded-[20px] border-[1.5px] px-3 py-1.5 transition-all duration-200 hover:-translate-y-0.5"
                           >
-                            <div className="text-[18px] font-extrabold">
-                              {stat.value}
-                            </div>
-                            <div
-                              style={{ color: 'var(--text-muted)' }}
-                              className="mt-0.5 text-[11px] font-semibold"
+                            <span>{cat.emoji}</span>
+                            <span
+                              style={{ color: tagStyle.color }}
+                              className="text-xs font-bold"
                             >
-                              {stat.label}
-                            </div>
+                              {cat.name[language]}
+                            </span>
                           </div>
-                        ))}
-                      </div>
-
-                      {/* Insignias equipadas del usuario */}
-                      <ProfileBadgesShowcase
-                        badgeIds={equippedBadges}
-                        lang={lang}
-                        maxBadges={MAX_EQUIPPED_BADGES}
-                        className="mt-3.5"
-                      />
+                        );
+                      })}
                     </div>
                   </div>
+                )}
+              </div>
 
-                  {/* Intereses */}
-                  {profile.interests && profile.interests.length > 0 && (
-                    <div
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        borderColor: 'var(--border-subtle)',
-                      }}
-                      className="mb-4 rounded-[32px] border p-5 shadow-[0_8px_24px_rgba(0,0,0,0.04)] lg:mb-0"
-                    >
-                      <p
-                        style={{ color: 'var(--text-muted)' }}
-                        className="mb-3 mt-0 text-xs font-extrabold uppercase tracking-[0.5px]"
-                      >
-                        {t.profile.interests}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {profile.interests.map((catId: string) => {
-                          const cat = CATEGORIES.find((c) => c.id === catId);
-                          if (!cat) return null;
-                          const tagStyle = getCategoryTagStyle(cat, mode);
-                          return (
-                            <div
-                              key={cat.id}
-                              style={{
-                                backgroundColor: tagStyle.backgroundColor,
-                                borderColor: tagStyle.borderColor,
-                              }}
-                              className="flex items-center gap-1.5 rounded-[20px] border-[1.5px] px-3 py-1.5 transition-all duration-200 hover:-translate-y-0.5"
-                            >
-                              <span>{cat.emoji}</span>
-                              <span
-                                style={{ color: tagStyle.color }}
-                                className="text-xs font-bold"
-                              >
-                                {cat.name[language]}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
+              <div className="lg:col-span-7">
+                {/* Switch Feed / Recetas */}
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-pill)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="relative mb-3 flex rounded-full border p-[5px] shadow-[0_4px_14px_rgba(0,0,0,0.06)]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('feed')}
+                    style={{
+                      color:
+                        activeSection === 'feed'
+                          ? 'var(--accent-on-primary)'
+                          : 'var(--text-muted)',
+                    }}
+                    className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
+                  >
+                    {activeSection === 'feed' && (
+                      <motion.div
+                        layoutId="user-profile-active-pill"
+                        transition={iosSwitchSpring}
+                        style={{
+                          background: 'var(--accent-gradient)',
+                          boxShadow: '0 4px 12px var(--accent-ring)',
+                        }}
+                        className="absolute inset-0 -z-[1] rounded-full"
+                      />
+                    )}
+                    <span>Feed</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('recipes')}
+                    style={{
+                      color:
+                        activeSection === 'recipes'
+                          ? 'var(--accent-on-primary)'
+                          : 'var(--text-muted)',
+                    }}
+                    className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
+                  >
+                    {activeSection === 'recipes' && (
+                      <motion.div
+                        layoutId="user-profile-active-pill"
+                        transition={iosSwitchSpring}
+                        style={{
+                          background: 'var(--accent-gradient)',
+                          boxShadow: '0 4px 12px var(--accent-ring)',
+                        }}
+                        className="absolute inset-0 -z-[1] rounded-full"
+                      />
+                    )}
+                    <span>👨‍🍳 </span>
+                    <span>{t.profile.publicRecipes}</span>
+                  </button>
                 </div>
 
-                <div className="lg:col-span-7">
-                  {/* Recetas Públicas Listado / Grupo iOS */}
-                  <div className="mb-5 lg:mb-0">
-                    <h3 className="mb-3 mt-0 pl-1 text-[18px] font-extrabold tracking-[-0.3px] lg:text-[20px]">
-                      {t.profile.publicRecipes}
-                    </h3>
+                {activeSection === 'feed' ? (
+                  <div>
+                    {combinedFeedEntries.length === 0 ? (
+                      <div className="py-12 text-center">
+                        <p className="m-0 text-sm font-extrabold">
+                          {lang === 'en'
+                            ? 'Nothing in feed yet'
+                            : 'Todavía no hay publicaciones en su feed'}
+                        </p>
+                        <p
+                          style={{ color: 'var(--text-muted)' }}
+                          className="m-0 mt-1 text-xs font-medium"
+                        >
+                          {lang === 'en'
+                            ? 'Posts and reposts will appear here'
+                            : 'Sus posts y reposts aparecerán acá'}
+                        </p>
+                      </div>
+                    ) : (
+                      <div
+                        style={{ borderColor: 'var(--border-subtle)' }}
+                        className="divide-y divide-[var(--border-subtle)]"
+                      >
+                        {combinedFeedEntries.map((entry) => (
+                          <motion.article
+                            key={entry.id}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={iosSoftSpring}
+                            className="py-4"
+                          >
+                            {entry.kind === 'repost' && (
+                              <div
+                                style={{ color: 'var(--text-muted)' }}
+                                className="mb-1.5 flex items-center gap-1.5 pl-11 text-xs font-bold"
+                              >
+                                <Repeat2 size={14} strokeWidth={2.3} />
+                                <span>
+                                  {lang === 'en' ? 'Reposted' : 'Reposteó'}
+                                </span>
+                              </div>
+                            )}
 
+                            <div className="flex items-start gap-3">
+                              {entry.actor_avatar ? (
+                                <img
+                                  src={entry.actor_avatar}
+                                  alt={entry.actor_name}
+                                  className="h-9 w-9 shrink-0 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div
+                                  style={{
+                                    backgroundColor: 'var(--bg-pill)',
+                                    color: 'var(--text-secondary)',
+                                  }}
+                                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-black"
+                                >
+                                  {entry.actor_name
+                                    .slice(0, 1)
+                                    .toUpperCase()}
+                                </div>
+                              )}
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
+                                  <span className="truncate font-extrabold">
+                                    {entry.actor_name}
+                                  </span>
+                                  <span
+                                    style={{ color: 'var(--text-muted)' }}
+                                    className="truncate text-xs font-semibold"
+                                  >
+                                    @{entry.actor_username}
+                                  </span>
+                                  <span
+                                    style={{ color: 'var(--text-muted)' }}
+                                    className="text-xs"
+                                  >
+                                    ·
+                                  </span>
+                                  <span
+                                    style={{ color: 'var(--text-muted)' }}
+                                    className="shrink-0 text-xs font-medium"
+                                  >
+                                    {formatEntryTime(entry.created_at, lang)}
+                                  </span>
+                                </div>
+
+                                {entry.kind === 'post' ? (
+                                  <p className="m-0 mt-1 break-words text-[14.5px] font-medium leading-[1.48]">
+                                    {entry.content}
+                                  </p>
+                                ) : (
+                                  <div className="mt-1">
+                                    {entry.quote_text && (
+                                      <p className="m-0 mb-2.5 break-words text-[14.5px] font-medium leading-[1.48]">
+                                        {entry.quote_text}
+                                      </p>
+                                    )}
+
+                                    <motion.button
+                                      type="button"
+                                      whileTap={{ scale: 0.985 }}
+                                      onClick={() =>
+                                        setOpenRecipe(entry.recipe)
+                                      }
+                                      style={{
+                                        backgroundColor: 'var(--bg-surface)',
+                                        borderColor: 'var(--border-subtle)',
+                                      }}
+                                      className="group flex w-full cursor-pointer items-center gap-3.5 overflow-hidden rounded-[22px] border p-2 text-left shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-colors hover:border-[var(--accent-primary)]"
+                                    >
+                                      {entry.recipe.image && (
+                                        <div className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[16px]">
+                                          <img
+                                            src={entry.recipe.image}
+                                            alt={entry.recipe.title}
+                                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                          />
+                                        </div>
+                                      )}
+                                      <div className="min-w-0 flex-1 pr-2">
+                                        <p className="m-0 truncate text-sm font-black tracking-[-0.2px]">
+                                          {entry.recipe.title}
+                                        </p>
+                                        {entry.recipe.description && (
+                                          <p
+                                            style={{
+                                              color: 'var(--text-secondary)',
+                                            }}
+                                            className="m-0 mt-1 line-clamp-2 text-xs font-medium leading-[1.4]"
+                                          >
+                                            {entry.recipe.description}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </motion.button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </motion.article>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mb-5 lg:mb-0">
                     {recipes.length === 0 ? (
                       <div
                         style={{
@@ -777,13 +1092,18 @@ export default function UserProfile({ userId, onClose }: Props) {
                         }}
                         className="rounded-[32px] border py-10 text-center"
                       >
-                        <div className="mb-2 text-[36px]">🍳</div>
-                        <p className="m-0 text-sm font-bold">Sin recetas públicas</p>
+                        <p className="m-0 text-sm font-bold">
+                          {lang === 'en'
+                            ? 'No public recipes'
+                            : 'Sin recetas públicas'}
+                        </p>
                         <p
                           style={{ color: 'var(--text-muted)' }}
                           className="mt-0.5 text-xs"
                         >
-                          Este usuario aún no ha compartido recetas.
+                          {lang === 'en'
+                            ? "This user hasn't shared recipes yet."
+                            : 'Este usuario aún no ha compartido recetas.'}
                         </p>
                       </div>
                     ) : (
@@ -861,12 +1181,12 @@ export default function UserProfile({ userId, onClose }: Props) {
                       </div>
                     )}
                   </div>
-                </div>
+                )}
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      )}
 
       <AnimatePresence>
         {openRecipe && (

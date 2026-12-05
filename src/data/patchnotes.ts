@@ -17,6 +17,69 @@ export type PatchNoteArticle = {
 
 export const PATCH_NOTES: PatchNoteArticle[] = [
   {
+    id: "patch-0-7-1",
+    version: "0.7.1",
+    title: {
+      es: "Feed Social, Reposteos y Comunidad, Rediseño de Vistas y Modo Cocinar Más Inmersivo",
+      en: "Social Feed, Reposts & Community, View Redesign & More Immersive Cooking Mode",
+    },
+    date: "2026-12-05",
+    summary: {
+      es: "Llegó el Feed para compartir qué estás cocinando y cómo te sentís, repostear recetas e interactuar, publicar desde tu perfil y ver lo que comparten tus amigos en Comunidad, junto con un rediseño visual de varias secciones y un Modo Cocinar más inmersivo.",
+      en: "Introduced the Feed to share what you're cooking and how you feel, repost recipes and interact, post from your profile, and see what friends share in Community, alongside a visual redesign across multiple views and a more immersive Cooking Mode.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Feed, Reposteos e Interacción",
+          en: "Feed, Reposts & Interaction",
+        },
+        paragraphs: [
+          {
+            es: "Incorporamos el Feed para que compartas qué estás cocinando en el momento y cómo te sentís, repostees tus recetas favoritas e interactúes con la actividad de la comunidad de forma más cercana.",
+            en: "We added the Feed so you can share what you're cooking right now and how you're feeling, repost your favorite recipes, and interact with activity in a closer, more social way.",
+          },
+          {
+            es: "Ahora podés publicar directamente desde tu perfil y seguir en la pestaña de Comunidad lo que van posteando tus amigos y personas a las que seguís.",
+            en: "You can now post directly from your profile and check the Community tab to see what your friends and people you follow are sharing.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Rediseño Visual en Múltiples Secciones",
+          en: "Visual Redesign Across Multiple Views",
+        },
+        paragraphs: [
+          {
+            es: "Renovamos el diseño de varias ventanas y secciones clave de la aplicación para lograr una estética más limpia, jerarquías más claras y transiciones más cuidadas en el día a día.",
+            en: "We refreshed the visual design across multiple screens and key sections for a cleaner look, clearer hierarchy, and more polished everyday transitions.",
+          },
+          {
+            es: "Ajustamos espaciados, tarjetas y controles para que cada vista se sienta más coherente y cómoda tanto en celular como en pantallas más amplias.",
+            en: "We tuned spacing, cards, and controls so each screen feels more cohesive and comfortable on mobile and wider displays alike.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Modo Cocinar Más Inmersivo",
+          en: "More Immersive Cooking Mode",
+        },
+        paragraphs: [
+          {
+            es: "Elevamos la experiencia del Modo Cocinar para que te acompañe con mayor inmersión mientras preparás tus recetas, reduciendo distracciones y enfocando la atención en el paso actual.",
+            en: "We elevated Cooking Mode to offer a more immersive experience while you prep and cook, cutting distractions and keeping focus on your current step.",
+          },
+          {
+            es: "Mejoramos el diseño visual y las animaciones de la vista para que avanzar entre pasos y consultar cantidades se sienta más natural y fluido.",
+            en: "We improved the layout and animations so moving between steps and checking quantities feels more natural and fluid.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "patch-0-7-0",
     version: "0.7.0",
     title: {

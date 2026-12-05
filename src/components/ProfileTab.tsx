@@ -1,6 +1,17 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Pencil, Check, Trash2, X, Lock, Share } from "lucide-react";
+import {
+  Pencil,
+  Check,
+  Trash2,
+  X,
+  Lock,
+  Share,
+  ChevronLeft,
+  Repeat2,
+  ArrowUp,
+  MoreHorizontal,
+} from "lucide-react";
 
 import { CATEGORIES, Recipe } from "../data/mockData";
 import RecipeModal from "./RecipeModal";
@@ -25,8 +36,38 @@ const iosSoftSpring = {
   damping: 32,
   mass: 0.9,
 } as const;
+const iosSwitchSpring = {
+  type: "spring",
+  stiffness: 420,
+  damping: 29,
+  mass: 0.85,
+} as const;
 const BIO_MAX_LENGTH = 80;
+const FEED_POST_MAX_LENGTH = 180;
 const MAX_EQUIPPED_BADGES = 3;
+
+type FeedPostItem = {
+  id: string;
+  kind: "post";
+  content: string;
+  created_at: string;
+  actor_name: string;
+  actor_username: string;
+  actor_avatar: string | null;
+};
+
+type FeedRepostItem = {
+  id: string;
+  kind: "repost";
+  quote_text: string | null;
+  created_at: string;
+  actor_name: string;
+  actor_username: string;
+  actor_avatar: string | null;
+  recipe: Recipe;
+};
+
+type FeedEntry = FeedPostItem | FeedRepostItem;
 
 function isIosDevice(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -64,12 +105,92 @@ function getCategoryTagStyle(
   };
 }
 
+function formatEntryTime(dateStr: string, lang: "es" | "en"): string {
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (sameDay) {
+    return date.toLocaleTimeString(lang === "en" ? "en-US" : "es-AR", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
+
+  return date.toLocaleDateString(lang === "en" ? "en-US" : "es-AR", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+function CharProgressRing({
+  current,
+  max,
+}: {
+  current: number;
+  max: number;
+}) {
+  const ratio = Math.min(1, Math.max(0, current / max));
+  const remaining = max - current;
+  const radius = 8.5;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference * (1 - ratio);
+
+  const ringColor =
+    current >= max
+      ? "#FF3B30"
+      : remaining <= 20
+      ? "#FF9500"
+      : "var(--accent-primary)";
+
+  return (
+    <div className="relative flex h-6 w-6 shrink-0 items-center justify-center">
+      <svg className="h-6 w-6 -rotate-90" viewBox="0 0 22 22">
+        <circle
+          cx="11"
+          cy="11"
+          r={radius}
+          fill="none"
+          stroke="var(--border-subtle)"
+          strokeWidth="2.2"
+        />
+        <circle
+          cx="11"
+          cy="11"
+          r={radius}
+          fill="none"
+          stroke={ringColor}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+          className="transition-[stroke-dashoffset,stroke] duration-150 ease-out"
+        />
+      </svg>
+      {remaining <= 20 && (
+        <span
+          style={{
+            color: current >= max ? "#FF3B30" : "var(--text-secondary)",
+          }}
+          className="pointer-events-none absolute text-[9px] font-black leading-none tabular-nums"
+        >
+          {remaining}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function ProfileSkeleton() {
   return (
     <div className="mx-auto max-w-5xl animate-pulse px-5 pt-1 lg:px-8 lg:pt-2">
       <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
         <div className="lg:col-span-5">
-          {/* Tarjeta principal skeleton */}
           <div
             style={{
               backgroundColor: "var(--bg-surface)",
@@ -132,7 +253,6 @@ function ProfileSkeleton() {
             </div>
           </div>
 
-          {/* Intereses skeleton */}
           <div
             style={{
               backgroundColor: "var(--bg-surface)",
@@ -160,7 +280,6 @@ function ProfileSkeleton() {
         </div>
 
         <div className="lg:col-span-7">
-          {/* Segmented control skeleton */}
           <div
             style={{
               backgroundColor: "var(--bg-surface)",
@@ -178,7 +297,6 @@ function ProfileSkeleton() {
             />
           </div>
 
-          {/* Grilla de recetas skeleton */}
           <div className="grid grid-cols-3 gap-2 lg:grid-cols-4 lg:gap-3">
             {[0, 1, 2, 3, 4, 5].map((idx) => (
               <div
@@ -223,7 +341,20 @@ export default function ProfileTab() {
   const [equippedBadges, setEquippedBadges] = useState<string[]>([]);
 
   const [interests, setInterests] = useState<string[]>([]);
+
+  const [mainSection, setMainSection] = useState<"feed" | "recipes">("feed");
   const [activeTab, setActiveTab] = useState<"recipes" | "saved">("recipes");
+
+  // Feed posts y reposts
+  const [feedPosts, setFeedPosts] = useState<FeedPostItem[]>([]);
+  const [feedReposts, setFeedReposts] = useState<FeedRepostItem[]>([]);
+  const [newPostText, setNewPostText] = useState("");
+  const [isPublishingPost, setIsPublishingPost] = useState(false);
+  const [openEntryMenuId, setOpenEntryMenuId] = useState<string | null>(null);
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [editingEntryText, setEditingEntryText] = useState("");
+  const [isSavingEntryEdit, setIsSavingEntryEdit] = useState(false);
+  const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const [openRecipe, setOpenRecipe] = useState<Recipe | null>(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -286,12 +417,373 @@ export default function ProfileTab() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const resizeComposer = useCallback(() => {
+    const el = composerTextareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, []);
+
+  useEffect(() => {
+    resizeComposer();
+  }, [newPostText, resizeComposer]);
+
   const showTemporaryToast = useCallback((message: string) => {
     setToast(message);
     window.setTimeout(() => {
       setToast((prev) => (prev === message ? null : prev));
     }, 3000);
   }, []);
+
+  const actorDisplayName =
+    profile?.name ||
+    (user as any)?.user_metadata?.name ||
+    profile?.username ||
+    user?.email?.split("@")[0] ||
+    (lang === "en" ? "You" : "Vos");
+
+  const actorHandle =
+    normalizeUsername(profile?.username || "") ||
+    user?.email?.split("@")[0] ||
+    "vos";
+
+  const actorAvatar = profile?.avatar || null;
+
+  const loadFeedData = useCallback(async () => {
+    const postsKey = `cookly_feed_posts_${user?.id || "guest"}`;
+    const repostsKey = `cookly_reposts_${user?.id || "guest"}`;
+
+    let localPosts: FeedPostItem[] = [];
+    let localReposts: FeedRepostItem[] = [];
+
+    try {
+      const rawP = JSON.parse(localStorage.getItem(postsKey) || "[]");
+      if (Array.isArray(rawP)) {
+        localPosts = rawP.map((p: any) => ({
+          id: p.id,
+          kind: "post" as const,
+          content: p.content,
+          created_at: p.created_at || new Date().toISOString(),
+          actor_name: p.actor_name || actorDisplayName,
+          actor_username: p.actor_username || actorHandle,
+          actor_avatar: p.actor_avatar ?? actorAvatar,
+        }));
+      }
+    } catch {}
+
+    try {
+      const rawR = JSON.parse(localStorage.getItem(repostsKey) || "[]");
+      if (Array.isArray(rawR)) {
+        localReposts = rawR
+          .map((item: any) => {
+            const matchedRecipe =
+              item.recipe ||
+              recipes.find((r) => String(r.id) === String(item.recipe_id));
+            if (!matchedRecipe) return null;
+            return {
+              id: item.id || `repost-${item.recipe_id}-${item.created_at}`,
+              kind: "repost" as const,
+              quote_text: item.quote_text || null,
+              created_at: item.created_at || new Date().toISOString(),
+              actor_name: item.actor_name || actorDisplayName,
+              actor_username: item.actor_username || actorHandle,
+              actor_avatar: item.actor_avatar ?? actorAvatar,
+              recipe: matchedRecipe,
+            };
+          })
+          .filter(Boolean) as FeedRepostItem[];
+      }
+    } catch {}
+
+    if (!user?.id) {
+      setFeedPosts(localPosts);
+      setFeedReposts(localReposts);
+      return;
+    }
+
+    try {
+      const { data: postsData, error: postsErr } = await supabase
+        .from("feed_posts")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (!postsErr && Array.isArray(postsData)) {
+        const mappedPosts: FeedPostItem[] = postsData.map((p: any) => ({
+          id: p.id,
+          kind: "post",
+          content: p.content,
+          created_at: p.created_at,
+          actor_name: actorDisplayName,
+          actor_username: actorHandle,
+          actor_avatar: actorAvatar,
+        }));
+        setFeedPosts(mappedPosts);
+        localStorage.setItem(postsKey, JSON.stringify(mappedPosts));
+      } else {
+        setFeedPosts(localPosts);
+      }
+    } catch {
+      setFeedPosts(localPosts);
+    }
+
+    try {
+      const { data: repostsData, error: repostsErr } = await supabase
+        .from("recipe_reposts")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (!repostsErr && Array.isArray(repostsData)) {
+        const mappedReposts: FeedRepostItem[] = repostsData
+          .map((r: any) => {
+            const matchedRecipe = recipes.find(
+              (rec) => String(rec.id) === String(r.recipe_id)
+            );
+            if (!matchedRecipe) return null;
+            return {
+              id: r.id,
+              kind: "repost",
+              quote_text: r.quote_text || null,
+              created_at: r.created_at,
+              actor_name: actorDisplayName,
+              actor_username: actorHandle,
+              actor_avatar: actorAvatar,
+              recipe: matchedRecipe,
+            };
+          })
+          .filter(Boolean) as FeedRepostItem[];
+
+        setFeedReposts(mappedReposts);
+        localStorage.setItem(repostsKey, JSON.stringify(mappedReposts));
+      } else {
+        setFeedReposts(localReposts);
+      }
+    } catch {
+      setFeedReposts(localReposts);
+    }
+  }, [actorAvatar, actorDisplayName, actorHandle, recipes, user?.id]);
+
+  useEffect(() => {
+    loadFeedData();
+  }, [loadFeedData]);
+
+  useEffect(() => {
+    const onRepostCreated = (e: Event) => {
+      const customEvent = e as CustomEvent<any>;
+      const detail = customEvent.detail;
+      if (!detail?.recipe) return;
+
+      const entry: FeedRepostItem = {
+        id: detail.id || `repost-${Date.now()}`,
+        kind: "repost",
+        quote_text: detail.quote_text || null,
+        created_at: detail.created_at || new Date().toISOString(),
+        actor_name: actorDisplayName,
+        actor_username: actorHandle,
+        actor_avatar: actorAvatar,
+        recipe: detail.recipe,
+      };
+
+      setFeedReposts((prev) => {
+        const deduped = prev.filter((item) => item.id !== entry.id);
+        const next = [entry, ...deduped];
+        try {
+          localStorage.setItem(
+            `cookly_reposts_${user?.id || "guest"}`,
+            JSON.stringify(next)
+          );
+        } catch {}
+        return next;
+      });
+    };
+
+    window.addEventListener("cookly:repost-created", onRepostCreated);
+    return () => {
+      window.removeEventListener("cookly:repost-created", onRepostCreated);
+    };
+  }, [actorAvatar, actorDisplayName, actorHandle, user?.id]);
+
+  const handlePublishFeedPost = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = newPostText.trim().slice(0, FEED_POST_MAX_LENGTH);
+    if (!trimmed || isPublishingPost) return;
+
+    setIsPublishingPost(true);
+    const postItem: FeedPostItem = {
+      id: `post-${Date.now()}`,
+      kind: "post",
+      content: trimmed,
+      created_at: new Date().toISOString(),
+      actor_name: actorDisplayName,
+      actor_username: actorHandle,
+      actor_avatar: actorAvatar,
+    };
+
+    try {
+      if (user?.id) {
+        const { data, error } = await supabase
+          .from("feed_posts")
+          .insert({
+            user_id: user.id,
+            content: trimmed,
+          })
+          .select()
+          .single();
+
+        if (!error && data) {
+          postItem.id = data.id;
+          postItem.created_at = data.created_at || postItem.created_at;
+        }
+      }
+
+      const postsKey = `cookly_feed_posts_${user?.id || "guest"}`;
+      const nextPosts = [postItem, ...feedPosts];
+      setFeedPosts(nextPosts);
+      localStorage.setItem(postsKey, JSON.stringify(nextPosts));
+      setNewPostText("");
+      if (composerTextareaRef.current) {
+        composerTextareaRef.current.style.height = "auto";
+      }
+
+      window.dispatchEvent(
+        new CustomEvent("cookly:feed-post-created", {
+          detail: { ...postItem, user_id: user?.id },
+        })
+      );
+
+      showTemporaryToast(lang === "en" ? "Posted" : "Publicado");
+    } finally {
+      setIsPublishingPost(false);
+    }
+  };
+
+  const handleStartEditEntry = (entry: FeedEntry) => {
+    setOpenEntryMenuId(null);
+    setEditingEntryId(entry.id);
+    setEditingEntryText(
+      entry.kind === "post" ? entry.content : entry.quote_text || ""
+    );
+  };
+
+  const handleCancelEditEntry = () => {
+    setEditingEntryId(null);
+    setEditingEntryText("");
+  };
+
+  const handleSaveEditEntry = async (entry: FeedEntry) => {
+    if (isSavingEntryEdit) return;
+    const trimmed = editingEntryText.trim().slice(0, FEED_POST_MAX_LENGTH);
+
+    // En posts normales no se permite guardar vacío; en citas de repost sí puede quedar sin cita
+    if (entry.kind === "post" && !trimmed) return;
+
+    setIsSavingEntryEdit(true);
+    try {
+      if (entry.kind === "post") {
+        const nextPosts = feedPosts.map((item) =>
+          item.id === entry.id ? { ...item, content: trimmed } : item
+        );
+        setFeedPosts(nextPosts);
+        try {
+          localStorage.setItem(
+            `cookly_feed_posts_${user?.id || "guest"}`,
+            JSON.stringify(nextPosts)
+          );
+        } catch {}
+
+        if (user?.id && !entry.id.startsWith("post-")) {
+          await supabase
+            .from("feed_posts")
+            .update({ content: trimmed })
+            .eq("id", entry.id)
+            .eq("user_id", user.id);
+        }
+        showTemporaryToast(lang === "en" ? "Post updated" : "Post editado");
+      } else {
+        const nextQuote = trimmed || null;
+        const nextReposts = feedReposts.map((item) =>
+          item.id === entry.id ? { ...item, quote_text: nextQuote } : item
+        );
+        setFeedReposts(nextReposts);
+        try {
+          localStorage.setItem(
+            `cookly_reposts_${user?.id || "guest"}`,
+            JSON.stringify(nextReposts)
+          );
+        } catch {}
+
+        if (user?.id && !entry.id.startsWith("repost-")) {
+          await supabase
+            .from("recipe_reposts")
+            .update({ quote_text: nextQuote })
+            .eq("id", entry.id)
+            .eq("user_id", user.id);
+        }
+        showTemporaryToast(lang === "en" ? "Quote updated" : "Cita editada");
+      }
+
+      setEditingEntryId(null);
+      setEditingEntryText("");
+    } finally {
+      setIsSavingEntryEdit(false);
+    }
+  };
+
+  const handleDeleteFeedEntry = async (entry: FeedEntry) => {
+    setOpenEntryMenuId(null);
+    if (editingEntryId === entry.id) {
+      setEditingEntryId(null);
+      setEditingEntryText("");
+    }
+
+    if (entry.kind === "post") {
+      const nextPosts = feedPosts.filter((p) => p.id !== entry.id);
+      setFeedPosts(nextPosts);
+      try {
+        localStorage.setItem(
+          `cookly_feed_posts_${user?.id || "guest"}`,
+          JSON.stringify(nextPosts)
+        );
+      } catch {}
+
+      if (user?.id && !entry.id.startsWith("post-")) {
+        await supabase
+          .from("feed_posts")
+          .delete()
+          .eq("id", entry.id)
+          .eq("user_id", user.id);
+      }
+      showTemporaryToast(lang === "en" ? "Post deleted" : "Post eliminado");
+    } else {
+      const nextReposts = feedReposts.filter((r) => r.id !== entry.id);
+      setFeedReposts(nextReposts);
+      try {
+        localStorage.setItem(
+          `cookly_reposts_${user?.id || "guest"}`,
+          JSON.stringify(nextReposts)
+        );
+      } catch {}
+
+      if (user?.id && !entry.id.startsWith("repost-")) {
+        await supabase
+          .from("recipe_reposts")
+          .delete()
+          .eq("id", entry.id)
+          .eq("user_id", user.id);
+      }
+      showTemporaryToast(
+        lang === "en" ? "Repost removed" : "Repost eliminado"
+      );
+    }
+  };
+
+  const combinedFeedEntries = useMemo<FeedEntry[]>(() => {
+    return [...feedPosts, ...feedReposts].sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  }, [feedPosts, feedReposts]);
 
   const handleShareProfile = async () => {
     if (!profile?.username) return;
@@ -319,9 +811,7 @@ export default function ProfileTab() {
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
         showTemporaryToast(
-          language === "en"
-            ? "Link copied"
-            : "Enlace copiado"
+          language === "en" ? "Link copied" : "Enlace copiado"
         );
       }
     } catch (err: any) {
@@ -329,9 +819,7 @@ export default function ProfileTab() {
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
         showTemporaryToast(
-          language === "en"
-            ? "Link copied"
-            : "Enlace copiado"
+          language === "en" ? "Link copied" : "Enlace copiado"
         );
       }
     }
@@ -387,9 +875,7 @@ export default function ProfileTab() {
               });
             }
           }
-        } catch {
-          // ignorar error de storage
-        }
+        } catch {}
       }
 
       let initialEquipped: string[] = [];
@@ -408,9 +894,7 @@ export default function ProfileTab() {
                 .slice(0, MAX_EQUIPPED_BADGES);
             }
           }
-        } catch {
-          // ignorar error de storage
-        }
+        } catch {}
       }
 
       const filteredEquipped = initialEquipped.filter((id) =>
@@ -696,9 +1180,7 @@ export default function ProfileTab() {
           equippedBadgesStorageKey,
           JSON.stringify(cleanedBadges)
         );
-      } catch {
-        // ignorar error de storage
-      }
+      } catch {}
 
       setProfile({
         ...profile,
@@ -733,6 +1215,8 @@ export default function ProfileTab() {
     ? editData.equipped_frame_id
     : profile?.equipped_frame_id;
 
+  const canSendPost = newPostText.trim().length > 0 && !isPublishingPost;
+
   return (
     <div
       style={{
@@ -741,7 +1225,6 @@ export default function ProfileTab() {
       }}
       className="min-h-screen select-none pb-[112px] transition-colors duration-300 lg:pb-16"
     >
-      {/* Toast flotante iOS 26 */}
       <AnimatePresence>
         {toast && (
           <motion.div
@@ -754,7 +1237,7 @@ export default function ProfileTab() {
               color: "var(--text-primary)",
               borderColor: "var(--border-subtle)",
             }}
-            className="fixed left-1/2 top-6 z-[9999] flex select-none items-center gap-2 rounded-full border px-5 py-3 text-sm font-extrabold shadow-[0_12px_32px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
+            className="fixed left-1/2 top-6 z-[9999] flex select-none items-center gap-2 rounded-full border px-5 py-3 text-sm font-extrabold shadow-[0_12px_32px_rgba(0,0,0,0.14)] backdrop-blur-xl"
           >
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#34C759] text-xs text-white">
               ✓
@@ -764,7 +1247,6 @@ export default function ProfileTab() {
         )}
       </AnimatePresence>
 
-      {/* Header Sticky con degradé suave y glassmorphism iOS 26 */}
       <header
         style={{
           backgroundColor:
@@ -776,7 +1258,7 @@ export default function ProfileTab() {
           maskImage:
             "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 64%, rgba(0,0,0,0) 100%)",
         }}
-        className="sticky top-0 z-30 select-none pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-2xl backdrop-saturate-[180%] transition-colors duration-300 lg:pb-5 lg:pt-6"
+        className="sticky top-0 z-30 select-none pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-xl backdrop-saturate-150 transition-colors duration-300 lg:pb-5 lg:pt-6"
       >
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 lg:px-8">
           <motion.h1
@@ -900,7 +1382,6 @@ export default function ProfileTab() {
         <div className="mx-auto max-w-5xl px-5 pt-1 lg:px-8 lg:pt-2">
           <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
             <div className="lg:col-span-5">
-              {/* Tarjeta principal de Perfil */}
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -911,7 +1392,6 @@ export default function ProfileTab() {
                 }}
                 className="mb-4 overflow-hidden rounded-[32px] border shadow-[0_8px_28px_rgba(0,0,0,0.05)] transition-colors duration-300"
               >
-                {/* Banner / Portada */}
                 <div
                   style={{
                     background: activeBannerSrc
@@ -954,7 +1434,6 @@ export default function ProfileTab() {
                 </div>
 
                 <div className="px-5 pb-6">
-                  {/* Avatar compartido con marco luminoso y ornamentos (corona / hojas) */}
                   <div className="relative z-[2] -mt-[46px] mb-3.5 flex justify-center">
                     <FramedAvatar
                       frameId={previewFrameId}
@@ -999,7 +1478,6 @@ export default function ProfileTab() {
                     )}
                   </div>
 
-                  {/* Selector de Marcos con despliegue smooth estilo iOS */}
                   <AnimatePresence initial={false}>
                     {isEditing && (
                       <motion.div
@@ -1186,7 +1664,6 @@ export default function ProfileTab() {
                     )}
                   </AnimatePresence>
 
-                  {/* Datos del usuario */}
                   <div className="text-center">
                     {isEditing ? (
                       <input
@@ -1301,7 +1778,6 @@ export default function ProfileTab() {
                     )}
                   </div>
 
-                  {/* Contadores */}
                   <div className="mt-5 grid grid-cols-3 gap-2.5">
                     {[
                       {
@@ -1338,7 +1814,6 @@ export default function ProfileTab() {
                     ))}
                   </div>
 
-                  {/* Selector de hasta 3 insignias en modo editar con despliegue smooth */}
                   <AnimatePresence initial={false}>
                     {isEditing && (
                       <motion.div
@@ -1502,7 +1977,6 @@ export default function ProfileTab() {
                     )}
                   </AnimatePresence>
 
-                  {/* Insignias seleccionadas debajo de los contadores (reutilizable en otro perfil) */}
                   {!isEditing && (
                     <ProfileBadgesShowcase
                       badgeIds={equippedBadges}
@@ -1514,7 +1988,6 @@ export default function ProfileTab() {
                 </div>
               </motion.div>
 
-              {/* Intereses */}
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -1595,195 +2068,737 @@ export default function ProfileTab() {
             </div>
 
             <div className="lg:col-span-7">
-              {/* Mis Recetas / Guardadas con fade-out smooth estilo Apple al editar */}
               <AnimatePresence mode="wait" initial={false}>
                 {!isEditing && (
                   <motion.div
-                    key="profile-recipes-section"
+                    key="profile-feed-and-recipes-section"
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.28, ease: iosEase }}
                   >
-                    {/* Segmented Control: Mis Recetas / Guardadas */}
-                    <div
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        borderColor: "var(--border-subtle)",
-                      }}
-                      className="mb-4 flex rounded-full border p-1 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
-                    >
-                      {(
-                        [
-                          {
-                            key: "recipes" as const,
-                            label: t.myRecipes,
-                            icon: "👨‍🍳",
-                          },
-                          {
-                            key: "saved" as const,
-                            label: t.saved,
-                            icon: "🔖",
-                          },
-                        ] as const
-                      ).map((tab) => {
-                        const isActive = activeTab === tab.key;
-                        return (
-                          <button
-                            key={tab.key}
+                    <div className="mb-3 flex items-center">
+                      <AnimatePresence initial={false}>
+                        {mainSection === "recipes" && (
+                          <motion.button
+                            key="profile-back-chevron-btn"
                             type="button"
-                            onClick={() => setActiveTab(tab.key)}
-                            style={{
-                              color: isActive
-                                ? "var(--accent-on-primary)"
-                                : "var(--text-muted)",
+                            aria-label={
+                              lang === "en" ? "Back to Feed" : "Volver a Feed"
+                            }
+                            initial={{
+                              opacity: 0,
+                              width: 0,
+                              marginRight: 0,
+                              scale: 0.72,
+                              x: -8,
                             }}
-                            className="relative flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-[13px] font-extrabold transition-colors duration-200"
+                            animate={{
+                              opacity: 1,
+                              width: 44,
+                              marginRight: 10,
+                              scale: 1,
+                              x: 0,
+                            }}
+                            exit={{
+                              opacity: 0,
+                              width: 0,
+                              marginRight: 0,
+                              scale: 0.72,
+                              x: -8,
+                            }}
+                            transition={iosSwitchSpring}
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.9 }}
+                            onClick={() => setMainSection("feed")}
+                            style={{
+                              backgroundColor: "var(--bg-surface)",
+                              color: "var(--text-primary)",
+                              borderColor: "var(--border-subtle)",
+                            }}
+                            className="flex h-[44px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border shadow-[0_4px_14px_rgba(0,0,0,0.06)]"
                           >
-                            {isActive && (
+                            <ChevronLeft size={19} strokeWidth={2.5} />
+                          </motion.button>
+                        )}
+                      </AnimatePresence>
+
+                      <motion.div
+                        layout
+                        transition={iosSwitchSpring}
+                        style={{
+                          backgroundColor: "var(--bg-pill)",
+                          borderColor: "var(--border-subtle)",
+                        }}
+                        className="relative flex flex-1 rounded-full border p-[5px] shadow-[0_4px_14px_rgba(0,0,0,0.06)]"
+                      >
+                        {mainSection === "feed" ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setMainSection("feed")}
+                              style={{ color: "var(--accent-on-primary)" }}
+                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
+                            >
                               <motion.div
-                                layoutId="profile-active-tab-pill"
-                                transition={{
-                                  type: "spring",
-                                  stiffness: 460,
-                                  damping: 32,
-                                }}
+                                layoutId="profile-active-section-pill"
+                                transition={iosSwitchSpring}
                                 style={{
                                   background: "var(--accent-gradient)",
                                   boxShadow: "0 4px 12px var(--accent-ring)",
                                 }}
-                                className="absolute inset-0 rounded-full"
+                                className="absolute inset-0 -z-[1] rounded-full"
                               />
-                            )}
-                            <span className="relative z-[1] flex items-center justify-center gap-1.5">
-                              <span>{tab.icon}</span>
-                              <span>{tab.label}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
+                              <span className="inline-flex items-center justify-center gap-1.5">
+                                {/* <span>⚡</span> */}
+                                <span>Feed</span>
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveTab("recipes");
+                                setMainSection("recipes");
+                              }}
+                              style={{ color: "var(--text-muted)" }}
+                              className="relative z-[1] flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
+                            >
+                              <span>👨‍🍳</span>
+                              <span>{t.myRecipes}</span>
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("recipes")}
+                              style={{
+                                color:
+                                  activeTab === "recipes"
+                                    ? "var(--accent-on-primary)"
+                                    : "var(--text-muted)",
+                              }}
+                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
+                            >
+                              {activeTab === "recipes" && (
+                                <motion.div
+                                  layoutId="profile-active-section-pill"
+                                  transition={iosSwitchSpring}
+                                  style={{
+                                    background: "var(--accent-gradient)",
+                                    boxShadow: "0 4px 12px var(--accent-ring)",
+                                  }}
+                                  className="absolute inset-0 -z-[1] rounded-full"
+                                />
+                              )}
+                              <span className="inline-flex items-center justify-center gap-1.5">
+                                <span>👨‍🍳</span>
+                                <span>{t.myRecipes}</span>
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("saved")}
+                              style={{
+                                color:
+                                  activeTab === "saved"
+                                    ? "var(--accent-on-primary)"
+                                    : "var(--text-muted)",
+                              }}
+                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
+                            >
+                              {activeTab === "saved" && (
+                                <motion.div
+                                  layoutId="profile-active-section-pill"
+                                  transition={iosSwitchSpring}
+                                  style={{
+                                    background: "var(--accent-gradient)",
+                                    boxShadow: "0 4px 12px var(--accent-ring)",
+                                  }}
+                                  className="absolute inset-0 -z-[1] rounded-full"
+                                />
+                              )}
+                              <span className="inline-flex items-center justify-center gap-1.5">
+                                <span>🔖</span>
+                                <span>{t.saved}</span>
+                              </span>
+                            </button>
+                          </>
+                        )}
+                      </motion.div>
                     </div>
 
-                    {/* Grilla de Recetas con transición smooth al cambiar entre Mis Recetas y Guardadas */}
                     <AnimatePresence mode="wait" initial={false}>
-                      <motion.div
-                        key={`grid-${activeTab}`}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.22, ease: iosEase }}
-                      >
-                        {displayRecipes.length === 0 ? (
-                          <motion.div
-                            initial={{ opacity: 0, scale: 0.985 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ duration: 0.24, ease: iosEase }}
+                      {mainSection === "feed" ? (
+                        <motion.div
+                          key="feed-stream"
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.22, ease: iosEase }}
+                        >
+                          <div
                             style={{
-                              backgroundColor: "var(--bg-surface)",
                               borderColor: "var(--border-subtle)",
                             }}
-                            className="flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_4px_18px_rgba(0,0,0,0.03)]"
+                            className="border-b py-3"
                           >
-                            <div
-                              style={{ backgroundColor: "var(--bg-pill)" }}
-                              className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
-                            >
-                              {activeTab === "recipes" ? "🍳" : "🔖"}
-                            </div>
-
-                            <p className="m-0 text-[15px] font-extrabold">
-                              {activeTab === "recipes"
-                                ? t.emptyRecipesTitle ||
-                                  (language === "en"
-                                    ? "No recipes yet"
-                                    : "Aún no hay recetas")
-                                : t.emptySavedTitle ||
-                                  (language === "en"
-                                    ? "No saved recipes"
-                                    : "Sin guardadas")}
-                            </p>
-
-                            <p
-                              style={{ color: "var(--text-muted)" }}
-                              className="m-0 mt-1 text-xs font-medium"
-                            >
-                              {activeTab === "recipes"
-                                ? t.emptyRecipesSubtitle ||
-                                  (language === "en"
-                                    ? "Share your first recipe"
-                                    : "Comparte tu primera receta")
-                                : t.emptySavedSubtitle ||
-                                  (language === "en"
-                                    ? "Save recipes you like"
-                                    : "Guarda recetas que te gusten")}
-                            </p>
-                          </motion.div>
-                        ) : (
-                          <motion.div
-                            initial="hidden"
-                            animate="visible"
-                            variants={{
-                              hidden: {},
-                              visible: {
-                                transition: {
-                                  staggerChildren: 0.03,
-                                  delayChildren: 0.02,
-                                },
-                              },
-                            }}
-                            className="grid grid-cols-3 gap-2 lg:grid-cols-4 lg:gap-3"
-                          >
-                            {displayRecipes.map((recipe) => (
-                              <motion.button
-                                key={recipe.id}
-                                type="button"
-                                variants={{
-                                  hidden: { opacity: 0, y: 10, scale: 0.96 },
-                                  visible: {
-                                    opacity: 1,
-                                    y: 0,
-                                    scale: 1,
-                                    transition: iosSoftSpring,
-                                  },
-                                }}
-                                whileTap={{ scale: 0.96 }}
-                                onClick={() => setOpenRecipe(recipe)}
+                            <div className="flex items-end gap-2.5">
+                              <div
                                 style={{
                                   backgroundColor: "var(--bg-surface)",
                                   borderColor: "var(--border-subtle)",
                                 }}
-                                className="group relative aspect-square cursor-pointer overflow-hidden rounded-[20px] border p-0 shadow-[0_3px_12px_rgba(0,0,0,0.04)]"
+                                className="flex min-h-[42px] flex-1 items-end gap-2 rounded-[22px] border px-3.5 py-2 backdrop-blur-md transition-colors focus-within:border-[var(--accent-primary)]"
                               >
-                                <img
-                                  src={recipe.image}
-                                  alt={recipe.title}
-                                  draggable={false}
-                                  className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+                                <textarea
+                                  ref={composerTextareaRef}
+                                  rows={1}
+                                  value={newPostText}
+                                  maxLength={FEED_POST_MAX_LENGTH}
+                                  onChange={(e) =>
+                                    setNewPostText(
+                                      e.target.value.slice(
+                                        0,
+                                        FEED_POST_MAX_LENGTH
+                                      )
+                                    )
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (
+                                      e.key === "Enter" &&
+                                      !e.shiftKey &&
+                                      !e.nativeEvent.isComposing
+                                    ) {
+                                      e.preventDefault();
+                                      handlePublishFeedPost();
+                                    }
+                                  }}
+                                  placeholder={
+                                    lang === "en"
+                                      ? "What are you cooking?"
+                                      : "¿Qué estás cocinando?"
+                                  }
+                                  style={{ color: "var(--text-primary)" }}
+                                  className="max-h-[128px] w-full resize-none select-text bg-transparent text-[13px] font-medium leading-[1.38] outline-none placeholder:text-[13px]"
                                 />
 
-                                {recipe.is_public === false && (
-                                  <span
-                                    aria-label={
-                                      language === "en"
-                                        ? "Private recipe"
-                                        : "Receta privada"
-                                    }
-                                    className="pointer-events-none absolute right-2 top-2 z-[2] flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xs backdrop-blur-md"
-                                  >
-                                    <Lock size={12} strokeWidth={2.5} />
-                                  </span>
-                                )}
+                                <CharProgressRing
+                                  current={newPostText.length}
+                                  max={FEED_POST_MAX_LENGTH}
+                                />
+                              </div>
 
-                                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-
-                                <p className="pointer-events-none absolute inset-x-2.5 bottom-2.5 m-0 line-clamp-2 text-left text-[11px] font-extrabold leading-[1.25] text-white">
-                                  {recipe.title}
-                                </p>
+                              <motion.button
+                                type="button"
+                                aria-label={
+                                  lang === "en" ? "Send post" : "Enviar publicación"
+                                }
+                                disabled={!canSendPost}
+                                whileHover={
+                                  canSendPost ? { scale: 1.06 } : undefined
+                                }
+                                whileTap={
+                                  canSendPost ? { scale: 0.9 } : undefined
+                                }
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 500,
+                                  damping: 28,
+                                }}
+                                onClick={() => handlePublishFeedPost()}
+                                style={
+                                  canSendPost
+                                    ? {
+                                        background: "var(--accent-gradient)",
+                                        color: "var(--accent-on-primary)",
+                                        boxShadow:
+                                          "0 6px 16px var(--accent-ring)",
+                                      }
+                                    : {
+                                        backgroundColor: "var(--bg-pill)",
+                                        color: "var(--text-muted)",
+                                      }
+                                }
+                                className="flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-full border-none transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-55"
+                              >
+                                <ArrowUp size={19} strokeWidth={2.75} />
                               </motion.button>
-                            ))}
-                          </motion.div>
-                        )}
-                      </motion.div>
+                            </div>
+                          </div>
+
+                          {combinedFeedEntries.length === 0 ? (
+                            <div className="py-12 text-center">
+                              <p className="m-0 text-sm font-extrabold">
+                                {lang === "en"
+                                  ? "Nothing in your feed yet"
+                                  : "Todavía no hay nada en tu feed"}
+                              </p>
+                              <p
+                                style={{ color: "var(--text-muted)" }}
+                                className="m-0 mt-1 text-xs font-medium"
+                              >
+                                {lang === "en"
+                                  ? "Write a post above or repost a recipe"
+                                  : "Escribí algo arriba o reposteá una receta"}
+                              </p>
+                            </div>
+                          ) : (
+                            <div
+                              style={{ borderColor: "var(--border-subtle)" }}
+                              className="divide-y divide-[var(--border-subtle)]"
+                            >
+                              {combinedFeedEntries.map((entry) => {
+                                const isMenuOpen = openEntryMenuId === entry.id;
+                                const isEditingThisEntry =
+                                  editingEntryId === entry.id;
+
+                                return (
+                                  <motion.article
+                                    key={entry.id}
+                                    layout="position"
+                                    initial={{ opacity: 0, y: 8 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -6 }}
+                                    transition={iosSoftSpring}
+                                    className="relative py-4"
+                                  >
+                                    {entry.kind === "repost" && (
+                                      <div
+                                        style={{ color: "var(--text-muted)" }}
+                                        className="mb-1.5 flex items-center gap-1.5 pl-11 text-xs font-bold"
+                                      >
+                                        <Repeat2 size={14} strokeWidth={2.3} />
+                                        <span>
+                                          {lang === "en"
+                                            ? "Reposted"
+                                            : "Reposteaste"}
+                                        </span>
+                                      </div>
+                                    )}
+
+                                    <div className="flex items-start gap-3">
+                                      {entry.actor_avatar ? (
+                                        <img
+                                          src={entry.actor_avatar}
+                                          alt={entry.actor_name}
+                                          className="h-9 w-9 shrink-0 rounded-full object-cover"
+                                        />
+                                      ) : (
+                                        <div
+                                          style={{
+                                            backgroundColor: "var(--bg-pill)",
+                                            color: "var(--text-secondary)",
+                                          }}
+                                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-black"
+                                        >
+                                          {entry.actor_name
+                                            .slice(0, 1)
+                                            .toUpperCase()}
+                                        </div>
+                                      )}
+
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
+                                            <span className="truncate font-extrabold">
+                                              {entry.actor_name}
+                                            </span>
+                                            <span
+                                              style={{
+                                                color: "var(--text-muted)",
+                                              }}
+                                              className="truncate text-xs font-semibold"
+                                            >
+                                              @{entry.actor_username}
+                                            </span>
+                                            <span
+                                              style={{
+                                                color: "var(--text-muted)",
+                                              }}
+                                              className="text-xs"
+                                            >
+                                              ·
+                                            </span>
+                                            <span
+                                              style={{
+                                                color: "var(--text-muted)",
+                                              }}
+                                              className="shrink-0 text-xs font-medium"
+                                            >
+                                              {formatEntryTime(
+                                                entry.created_at,
+                                                lang
+                                              )}
+                                            </span>
+                                          </div>
+
+                                          <div className="relative">
+                                            <button
+                                              type="button"
+                                              aria-label="More options"
+                                              onClick={() =>
+                                                setOpenEntryMenuId((prev) =>
+                                                  prev === entry.id
+                                                    ? null
+                                                    : entry.id
+                                                )
+                                              }
+                                              style={{
+                                                color: "var(--text-muted)",
+                                              }}
+                                              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[var(--bg-pill)]"
+                                            >
+                                              <MoreHorizontal size={16} />
+                                            </button>
+
+                                            <AnimatePresence>
+                                              {isMenuOpen && (
+                                                <motion.div
+                                                  initial={{
+                                                    opacity: 0,
+                                                    scale: 0.92,
+                                                    y: -4,
+                                                  }}
+                                                  animate={{
+                                                    opacity: 1,
+                                                    scale: 1,
+                                                    y: 0,
+                                                  }}
+                                                  exit={{
+                                                    opacity: 0,
+                                                    scale: 0.92,
+                                                    y: -4,
+                                                  }}
+                                                  transition={{
+                                                    duration: 0.16,
+                                                    ease: iosEase,
+                                                  }}
+                                                  style={{
+                                                    backgroundColor:
+                                                      "var(--bg-surface)",
+                                                    borderColor:
+                                                      "var(--border-subtle)",
+                                                  }}
+                                                  className="absolute right-0 top-8 z-20 min-w-[142px] overflow-hidden rounded-[16px] border p-1 shadow-[0_10px_28px_rgba(0,0,0,0.16)] backdrop-blur-xl"
+                                                >
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      handleStartEditEntry(entry)
+                                                    }
+                                                    style={{
+                                                      color:
+                                                        "var(--text-primary)",
+                                                    }}
+                                                    className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] border-none bg-transparent px-3 py-2 text-left text-xs font-extrabold transition-colors hover:bg-[var(--bg-pill)]"
+                                                  >
+                                                    <Pencil size={13} />
+                                                    <span>
+                                                      {entry.kind === "repost"
+                                                        ? lang === "en"
+                                                          ? "Edit quote"
+                                                          : "Editar cita"
+                                                        : lang === "en"
+                                                          ? "Edit"
+                                                          : "Editar"}
+                                                    </span>
+                                                  </button>
+
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      handleDeleteFeedEntry(
+                                                        entry
+                                                      )
+                                                    }
+                                                    className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] border-none bg-transparent px-3 py-2 text-left text-xs font-extrabold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/10"
+                                                  >
+                                                    <Trash2 size={14} />
+                                                    <span>
+                                                      {lang === "en"
+                                                        ? "Delete"
+                                                        : "Eliminar"}
+                                                    </span>
+                                                  </button>
+                                                </motion.div>
+                                              )}
+                                            </AnimatePresence>
+                                          </div>
+                                        </div>
+
+                                        {isEditingThisEntry ? (
+                                          <div className="mt-2">
+                                            <div
+                                              style={{
+                                                backgroundColor:
+                                                  "var(--bg-surface)",
+                                                borderColor:
+                                                  "var(--border-subtle)",
+                                              }}
+                                              className="rounded-[18px] border p-2.5 transition-colors focus-within:border-[var(--accent-primary)]"
+                                            >
+                                              <textarea
+                                                rows={2}
+                                                value={editingEntryText}
+                                                maxLength={FEED_POST_MAX_LENGTH}
+                                                onChange={(e) =>
+                                                  setEditingEntryText(
+                                                    e.target.value.slice(
+                                                      0,
+                                                      FEED_POST_MAX_LENGTH
+                                                    )
+                                                  )
+                                                }
+                                                placeholder={
+                                                  entry.kind === "repost"
+                                                    ? lang === "en"
+                                                      ? "Add or edit a quote..."
+                                                      : "Escribí o editá una cita..."
+                                                    : undefined
+                                                }
+                                                style={{
+                                                  color: "var(--text-primary)",
+                                                }}
+                                                className="w-full resize-none select-text bg-transparent text-[14px] font-medium leading-[1.45] outline-none"
+                                              />
+                                              <div className="mt-2 flex items-center justify-between gap-2">
+                                                <CharProgressRing
+                                                  current={
+                                                    editingEntryText.length
+                                                  }
+                                                  max={FEED_POST_MAX_LENGTH}
+                                                />
+                                                <div className="flex items-center gap-1.5">
+                                                  <button
+                                                    type="button"
+                                                    disabled={isSavingEntryEdit}
+                                                    onClick={
+                                                      handleCancelEditEntry
+                                                    }
+                                                    style={{
+                                                      backgroundColor:
+                                                        "var(--bg-pill)",
+                                                      color:
+                                                        "var(--text-secondary)",
+                                                    }}
+                                                    className="cursor-pointer rounded-full border-none px-3 py-1.5 text-xs font-extrabold transition-opacity disabled:opacity-50"
+                                                  >
+                                                    {lang === "en"
+                                                      ? "Cancel"
+                                                      : "Cancelar"}
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    disabled={
+                                                      isSavingEntryEdit ||
+                                                      (entry.kind === "post" &&
+                                                        editingEntryText.trim()
+                                                          .length === 0)
+                                                    }
+                                                    onClick={() =>
+                                                      handleSaveEditEntry(entry)
+                                                    }
+                                                    style={{
+                                                      background:
+                                                        "var(--accent-gradient)",
+                                                      color:
+                                                        "var(--accent-on-primary)",
+                                                    }}
+                                                    className="cursor-pointer rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold transition-opacity disabled:opacity-50"
+                                                  >
+                                                    {lang === "en"
+                                                      ? "Save"
+                                                      : "Guardar"}
+                                                  </button>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ) : entry.kind === "post" ? (
+                                          <p className="m-0 mt-1 break-words text-[14.5px] font-medium leading-[1.48]">
+                                            {entry.content}
+                                          </p>
+                                        ) : (
+                                          <div className="mt-1">
+                                            {entry.quote_text && (
+                                              <p className="m-0 mb-2.5 break-words text-[14.5px] font-medium leading-[1.48]">
+                                                {entry.quote_text}
+                                              </p>
+                                            )}
+
+                                            <motion.button
+                                              type="button"
+                                              whileTap={{ scale: 0.985 }}
+                                              onClick={() =>
+                                                setOpenRecipe(entry.recipe)
+                                              }
+                                              style={{
+                                                backgroundColor:
+                                                  "var(--bg-surface)",
+                                                borderColor:
+                                                  "var(--border-subtle)",
+                                              }}
+                                              className="group flex w-full cursor-pointer items-center gap-3.5 overflow-hidden rounded-[22px] border p-2 text-left shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-colors hover:border-[var(--accent-primary)]"
+                                            >
+                                              {entry.recipe.image && (
+                                                <div className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[16px]">
+                                                  <img
+                                                    src={entry.recipe.image}
+                                                    alt={entry.recipe.title}
+                                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                                  />
+                                                </div>
+                                              )}
+                                              <div className="min-w-0 flex-1 pr-2">
+                                                <p className="m-0 truncate text-sm font-black tracking-[-0.2px]">
+                                                  {entry.recipe.title}
+                                                </p>
+                                                {entry.recipe.description && (
+                                                  <p
+                                                    style={{
+                                                      color:
+                                                        "var(--text-secondary)",
+                                                    }}
+                                                    className="m-0 mt-1 line-clamp-2 text-xs font-medium leading-[1.4]"
+                                                  >
+                                                    {entry.recipe.description}
+                                                  </p>
+                                                )}
+                                              </div>
+                                            </motion.button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </motion.article>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key={`grid-${activeTab}`}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.22, ease: iosEase }}
+                        >
+                          {displayRecipes.length === 0 ? (
+                            <motion.div
+                              initial={{ opacity: 0, scale: 0.985 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={{ duration: 0.24, ease: iosEase }}
+                              style={{
+                                backgroundColor: "var(--bg-surface)",
+                                borderColor: "var(--border-subtle)",
+                              }}
+                              className="flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_4px_18px_rgba(0,0,0,0.03)]"
+                            >
+                              <div
+                                style={{ backgroundColor: "var(--bg-pill)" }}
+                                className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
+                              >
+                                {activeTab === "recipes" ? "🍳" : "🔖"}
+                              </div>
+
+                              <p className="m-0 text-[15px] font-extrabold">
+                                {activeTab === "recipes"
+                                  ? t.emptyRecipesTitle ||
+                                    (language === "en"
+                                      ? "No recipes yet"
+                                      : "Aún no hay recetas")
+                                  : t.emptySavedTitle ||
+                                    (language === "en"
+                                      ? "No saved recipes"
+                                      : "Sin guardadas")}
+                              </p>
+
+                              <p
+                                style={{ color: "var(--text-muted)" }}
+                                className="m-0 mt-1 text-xs font-medium"
+                              >
+                                {activeTab === "recipes"
+                                  ? t.emptyRecipesSubtitle ||
+                                    (language === "en"
+                                      ? "Share your first recipe"
+                                      : "Comparte tu primera receta")
+                                  : t.emptySavedSubtitle ||
+                                    (language === "en"
+                                      ? "Save recipes you like"
+                                      : "Guarda recetas que te gusten")}
+                              </p>
+                            </motion.div>
+                          ) : (
+                            <motion.div
+                              initial="hidden"
+                              animate="visible"
+                              variants={{
+                                hidden: {},
+                                visible: {
+                                  transition: {
+                                    staggerChildren: 0.03,
+                                    delayChildren: 0.02,
+                                  },
+                                },
+                              }}
+                              className="grid grid-cols-3 gap-2 lg:grid-cols-4 lg:gap-3"
+                            >
+                              {displayRecipes.map((recipe) => (
+                                <motion.button
+                                  key={recipe.id}
+                                  type="button"
+                                  variants={{
+                                    hidden: { opacity: 0, y: 10, scale: 0.96 },
+                                    visible: {
+                                      opacity: 1,
+                                      y: 0,
+                                      scale: 1,
+                                      transition: iosSoftSpring,
+                                    },
+                                  }}
+                                  whileTap={{ scale: 0.96 }}
+                                  onClick={() => setOpenRecipe(recipe)}
+                                  style={{
+                                    backgroundColor: "var(--bg-surface)",
+                                    borderColor: "var(--border-subtle)",
+                                  }}
+                                  className="group relative aspect-square cursor-pointer overflow-hidden rounded-[20px] border p-0 shadow-[0_3px_12px_rgba(0,0,0,0.04)]"
+                                >
+                                  <img
+                                    src={recipe.image}
+                                    alt={recipe.title}
+                                    draggable={false}
+                                    className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+                                  />
+
+                                  {recipe.is_public === false && (
+                                    <span
+                                      aria-label={
+                                        language === "en"
+                                          ? "Private recipe"
+                                          : "Receta privada"
+                                      }
+                                      className="pointer-events-none absolute right-2 top-2 z-[2] flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xs backdrop-blur-md"
+                                    >
+                                      <Lock size={12} strokeWidth={2.5} />
+                                    </span>
+                                  )}
+
+                                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+
+                                  <p className="pointer-events-none absolute inset-x-2.5 bottom-2.5 m-0 line-clamp-2 text-left text-[11px] font-extrabold leading-[1.25] text-white">
+                                    {recipe.title}
+                                  </p>
+                                </motion.button>
+                              ))}
+                            </motion.div>
+                          )}
+                        </motion.div>
+                      )}
                     </AnimatePresence>
                   </motion.div>
                 )}
@@ -1793,7 +2808,6 @@ export default function ProfileTab() {
         </div>
       )}
 
-      {/* Modal de Ajustes separado */}
       <ConfigurationModal
         open={showSettings}
         onClose={() => setShowSettings(false)}

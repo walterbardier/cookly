@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import {
   motion,
   AnimatePresence,
@@ -6,6 +6,7 @@ import {
   useTransform,
   useMotionTemplate,
 } from 'framer-motion';
+import { Repeat2, X, Check, ArrowUp } from 'lucide-react';
 import type { Recipe } from '../data/mockData';
 import { CATEGORIES } from '../data/mockData';
 import { useLanguage } from '../context/LanguageContext';
@@ -26,6 +27,16 @@ import UserProfile from './UserProfile';
 import CookingModeModal from './CookingModeModal';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
+
+const iosSpring = {
+  type: 'spring',
+  stiffness: 430,
+  damping: 32,
+  mass: 0.85,
+} as const;
+
+const LONG_PRESS_MS = 450;
+const QUOTE_MAX_CHARS = 180;
 
 function getCategoryBadgeStyle(
   cat: { color: string; bgColor: string },
@@ -89,6 +100,19 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const [toastMessage, setToastMessage] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+
+  // Username actual desde Supabase profiles
+  const [dbUsername, setDbUsername] = useState<string | null>(null);
+
+  // Estados de Repost / RT citado
+  const [reposted, setReposted] = useState(false);
+  const [reposting, setReposting] = useState(false);
+  const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [quoteText, setQuoteText] = useState('');
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressTriggeredRef = useRef(false);
+  const shareResetTimerRef = useRef<number | null>(null);
 
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -107,6 +131,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const quoteBackdropRef = useRef<HTMLDivElement>(null);
   const touchStartYRef = useRef<number | null>(null);
 
   const { language } = useLanguage();
@@ -122,13 +147,11 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     container: scrollContainerRef,
   });
 
-  // Blur progresivo en la imagen al scrollear + zoom sutil
-  const heroBlurPx = useTransform(scrollY, [0, 190], [0, 16]);
+  const heroBlurPx = useTransform(scrollY, [0, 190], [0, 15]);
   const heroFilter = useMotionTemplate`blur(${heroBlurPx}px)`;
-  const heroImageScale = useTransform(scrollY, [-80, 0, 190], [1.08, 1, 1.05]);
-  const heroOverlayOpacity = useTransform(scrollY, [0, 190], [0.55, 0.72]);
+  const heroImageScale = useTransform(scrollY, [-80, 0, 190], [1.08, 1, 1.06]);
+  const heroOverlayOpacity = useTransform(scrollY, [0, 190], [0.55, 0.74]);
 
-  // Fade-out suave de título, usuario y categoría mientras scrolleás
   const heroInfoOpacity = useTransform(scrollY, [0, 130], [1, 0]);
   const heroInfoY = useTransform(scrollY, [0, 130], [0, -16]);
   const categoryBadgeOpacity = useTransform(scrollY, [0, 95], [1, 0]);
@@ -167,6 +190,50 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     '';
   const formattedUsername = rawUsername ? `@${rawUsername.replace(/^@/, '')}` : '';
 
+  const fetchCurrentUsername = useCallback(async (): Promise<string> => {
+    if (!user?.id) {
+      return language === 'en' ? 'You' : 'Vos';
+    }
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('username')
+        .eq('id', user.id)
+        .single();
+
+      if (!error && data?.username) {
+        const clean = `@${String(data.username).replace(/^@/, '')}`;
+        setDbUsername(clean);
+        return clean;
+      }
+    } catch {}
+
+    if (dbUsername) return dbUsername;
+    return (
+      (user as any)?.user_metadata?.username ||
+      user?.email?.split('@')[0] ||
+      (language === 'en' ? 'You' : 'Vos')
+    );
+  }, [dbUsername, language, user]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    supabase
+      .from('profiles')
+      .select('username')
+      .eq('id', user.id)
+      .single()
+      .then(({ data, error }) => {
+        if (active && !error && data?.username) {
+          setDbUsername(`@${String(data.username).replace(/^@/, '')}`);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
   const servingsLabel =
     (t as any).servingsShort ||
     (t as any).servings ||
@@ -187,6 +254,261 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     ? tAdd.public || (language === 'en' ? 'Public' : 'Público')
     : tAdd.private || (language === 'en' ? 'Private' : 'Privado');
 
+  const savedActiveStyle =
+    mode === 'dark'
+      ? {
+          backgroundColor: 'rgba(255, 204, 0, 0.18)',
+          color: '#FFD60A',
+          boxShadow: '0 4px 16px rgba(255, 214, 10, 0.24)',
+        }
+      : {
+          backgroundColor: 'rgba(255, 204, 0, 0.22)',
+          color: '#B87B00',
+          boxShadow: '0 4px 16px rgba(255, 204, 0, 0.28)',
+        };
+
+  const repostActiveStyle =
+    mode === 'dark'
+      ? {
+          backgroundColor: 'rgba(52, 199, 89, 0.18)',
+          color: '#34C759',
+          boxShadow: '0 4px 16px rgba(52, 199, 89, 0.24)',
+        }
+      : {
+          backgroundColor: 'rgba(52, 199, 89, 0.18)',
+          color: '#15803D',
+          boxShadow: '0 4px 16px rgba(52, 199, 89, 0.22)',
+        };
+
+  const showTemporaryToast = useCallback((message: string) => {
+    setToastMessage(message);
+    setToast(true);
+    window.setTimeout(() => setToast(false), 1800);
+  }, []);
+
+  const triggerShareTick = useCallback(() => {
+    setShareCopied(true);
+    if (shareResetTimerRef.current) {
+      window.clearTimeout(shareResetTimerRef.current);
+    }
+    shareResetTimerRef.current = window.setTimeout(() => {
+      setShareCopied(false);
+    }, 1000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (shareResetTimerRef.current) {
+        window.clearTimeout(shareResetTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Verificar si el usuario ya reposteó esta receta
+  useEffect(() => {
+    let active = true;
+    async function checkRepost() {
+      if (!user?.id) return;
+      try {
+        const { data } = await supabase
+          .from('recipe_reposts')
+          .select('id')
+          .eq('user_id', user.id)
+          .eq('recipe_id', recipe.id)
+          .limit(1);
+        if (active) {
+          setReposted(Boolean(data && data.length > 0));
+        }
+      } catch {
+        try {
+          const cached = JSON.parse(
+            localStorage.getItem(`cookly_reposts_${user.id}`) || '[]'
+          );
+          if (active && Array.isArray(cached)) {
+            setReposted(
+              cached.some(
+                (item: any) => String(item.recipe_id) === String(recipe.id)
+              )
+            );
+          }
+        } catch {}
+      }
+    }
+    checkRepost();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, recipe.id]);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) {
+        window.clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
+
+  const removeRepost = useCallback(async () => {
+    if (reposting) return;
+    setReposting(true);
+    try {
+      if (user?.id) {
+        const { error } = await supabase
+          .from('recipe_reposts')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('recipe_id', recipe.id);
+
+        if (error) throw error;
+      }
+
+      const storageKey = `cookly_reposts_${user?.id || 'guest'}`;
+      try {
+        const existing = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        if (Array.isArray(existing)) {
+          const filtered = existing.filter(
+            (item: any) => String(item.recipe_id) !== String(recipe.id)
+          );
+          localStorage.setItem(storageKey, JSON.stringify(filtered));
+        }
+      } catch {}
+
+      setReposted(false);
+      window.dispatchEvent(
+        new CustomEvent('cookly:repost-removed', {
+          detail: { recipe_id: recipe.id, user_id: user?.id || null },
+        })
+      );
+
+      showTemporaryToast(
+        language === 'en' ? 'Repost removed' : 'Reposteo eliminado'
+      );
+    } catch (err) {
+      console.error('Error al quitar reposteo:', err);
+      showTemporaryToast(
+        language === 'en'
+          ? 'Could not remove repost'
+          : 'No se pudo quitar el reposteo'
+      );
+    } finally {
+      setReposting(false);
+    }
+  }, [language, recipe.id, reposting, showTemporaryToast, user?.id]);
+
+  const persistRepost = useCallback(
+    async (quote: string | null) => {
+      if (reposting) return;
+      setReposting(true);
+      const trimmedQuote = quote?.trim().slice(0, QUOTE_MAX_CHARS) || null;
+      const actorHandle = await fetchCurrentUsername();
+
+      const newEntry = {
+        id: `repost-${Date.now()}`,
+        user_id: user?.id || 'local-user',
+        recipe_id: recipe.id,
+        quote_text: trimmedQuote,
+        created_at: new Date().toISOString(),
+        actor_username: actorHandle.replace(/^@/, ''),
+        recipe,
+      };
+
+      try {
+        if (user?.id) {
+          const { data, error } = await supabase
+            .from('recipe_reposts')
+            .insert({
+              user_id: user.id,
+              recipe_id: recipe.id,
+              quote_text: trimmedQuote,
+            })
+            .select()
+            .single();
+
+          if (error) throw error;
+          if (data) {
+            newEntry.id = data.id;
+          }
+        }
+
+        const storageKey = `cookly_reposts_${user?.id || 'guest'}`;
+        try {
+          const existing = JSON.parse(localStorage.getItem(storageKey) || '[]');
+          const nextList = [
+            newEntry,
+            ...(Array.isArray(existing) ? existing : []),
+          ];
+          localStorage.setItem(storageKey, JSON.stringify(nextList));
+        } catch {}
+
+        setReposted(true);
+        window.dispatchEvent(
+          new CustomEvent('cookly:repost-created', { detail: newEntry })
+        );
+
+        showTemporaryToast(
+          trimmedQuote
+            ? language === 'en'
+              ? `${actorHandle} quoted "${recipe.title}"`
+              : `${actorHandle} citó "${recipe.title}"`
+            : language === 'en'
+            ? `${actorHandle} reposted "${recipe.title}"`
+            : `${actorHandle} reposteó "${recipe.title}"`
+        );
+      } catch (err) {
+        console.error('Error al repostear:', err);
+        showTemporaryToast(
+          language === 'en' ? 'Could not repost' : 'No se pudo repostear'
+        );
+      } finally {
+        setReposting(false);
+      }
+    },
+    [fetchCurrentUsername, language, recipe, reposting, showTemporaryToast, user?.id]
+  );
+
+  const handleRepostPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    longPressTriggeredRef.current = false;
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+    }
+    longPressTimerRef.current = window.setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      setQuoteText('');
+      setShowQuoteModal(true);
+    }, LONG_PRESS_MS);
+  };
+
+  const handleRepostPointerUp = async (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    if (!longPressTriggeredRef.current) {
+      if (reposted) {
+        await removeRepost();
+      } else {
+        await persistRepost(null);
+      }
+    }
+  };
+
+  const handleRepostPointerLeave = () => {
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const handleSubmitQuoteRepost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quoteText.trim() || reposting) return;
+    await persistRepost(quoteText);
+    setShowQuoteModal(false);
+    setQuoteText('');
+  };
+
   useEffect(() => {
     setRecipeUrl(recipe.id);
     return () => {
@@ -194,9 +516,16 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     };
   }, [recipe.id]);
 
+  // Bloquea scroll del fondo (incluyendo modal/fondo cuando está abierto el modal de citar)
   useEffect(() => {
     const preventBackgroundScroll = (e: Event) => {
       const target = e.target as Node | null;
+      if (showQuoteModal) {
+        if (quoteBackdropRef.current && target && quoteBackdropRef.current.contains(target)) {
+          if (e.cancelable) e.preventDefault();
+        }
+        return;
+      }
       if (scrollContainerRef.current && target && scrollContainerRef.current.contains(target)) {
         return;
       }
@@ -212,7 +541,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       window.removeEventListener('wheel', preventBackgroundScroll);
       window.removeEventListener('touchmove', preventBackgroundScroll);
     };
-  }, []);
+  }, [showQuoteModal]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length > 0) {
@@ -221,6 +550,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (showQuoteModal) return;
     const el = scrollContainerRef.current;
     if (!el || touchStartYRef.current === null || e.touches.length === 0) return;
 
@@ -242,12 +572,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const handleCloseModal = () => {
     clearDeepLinkFromUrl();
     onClose();
-  };
-
-  const showTemporaryToast = (message: string) => {
-    setToastMessage(message);
-    setToast(true);
-    window.setTimeout(() => setToast(false), 1600);
   };
 
   const handleAuthorClick = (e: React.MouseEvent) => {
@@ -292,22 +616,19 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
           text: shareText,
           url: shareUrl,
         });
+        triggerShareTick();
         return;
       }
 
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
-        showTemporaryToast(
-          language === 'en' ? 'Link copied to clipboard' : 'Enlace copiado'
-        );
+        triggerShareTick();
       }
     } catch (err: any) {
       if (err?.name === 'AbortError') return;
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
-        showTemporaryToast(
-          language === 'en' ? 'Link copied to clipboard' : 'Enlace copiado'
-        );
+        triggerShareTick();
       }
     }
   };
@@ -423,14 +744,31 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     }
   }
 
+  // Cálculo del anillo circular de límite de caracteres (180)
+  const quoteLength = quoteText.length;
+  const quoteRemaining = QUOTE_MAX_CHARS - quoteLength;
+  const quoteProgress = Math.min(quoteLength / QUOTE_MAX_CHARS, 1);
+  const ringRadius = 9;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference * (1 - quoteProgress);
+  const isNearLimit = quoteRemaining <= 25 && quoteRemaining > 0;
+  const isAtLimit = quoteRemaining <= 0;
+  const canSendQuote = quoteText.trim().length > 0 && !isAtLimit && !reposting;
+
+  const ringStrokeColor = isAtLimit
+    ? '#FF3B30'
+    : isNearLimit
+    ? '#FF9500'
+    : 'var(--accent-primary)';
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.25, ease: iosEase }}
+      transition={{ duration: 0.28, ease: iosEase }}
       onClick={handleCloseModal}
-      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/45 pt-11 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/50 pt-11 backdrop-blur-md sm:items-center sm:p-4"
     >
       <motion.div
         ref={scrollContainerRef}
@@ -438,30 +776,51 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        initial={{ y: '100%', scale: 0.985 }}
-        animate={{ y: 0, scale: 1 }}
-        exit={{ y: '100%', scale: 0.985 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 34, mass: 0.85 }}
+        initial={{ y: '100%', scale: 0.97, opacity: 0.85 }}
+        animate={{ y: 0, scale: 1, opacity: 1 }}
+        exit={{ y: '100%', scale: 0.97, opacity: 0.85 }}
+        transition={{ type: 'spring', stiffness: 325, damping: 33, mass: 0.85 }}
         style={{
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] touch-pan-y overflow-y-auto overscroll-none rounded-t-[32px] shadow-[0_24px_64px_rgba(0,0,0,0.24)] sm:max-h-[88vh] sm:rounded-[34px]"
+        className={`relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] overscroll-none rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.28)] sm:max-h-[88vh] sm:rounded-[36px] ${
+          showQuoteModal ? 'overflow-hidden touch-none' : 'touch-pan-y overflow-y-auto'
+        }`}
       >
+        {/* Luz ambiental suave estilo iOS 26 */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 top-1/3 z-0 flex justify-center overflow-hidden"
+        >
+          <motion.div
+            animate={{
+              scale: [1, 1.12, 0.96, 1],
+              opacity: mode === 'dark' ? [0.12, 0.2, 0.12] : [0.09, 0.16, 0.09],
+            }}
+            transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+            style={{
+              background: 'var(--accent-gradient)',
+              filter: 'blur(78px)',
+            }}
+            className="h-52 w-52 rounded-full"
+          />
+        </div>
+
         {/* Toast iOS 26 */}
         <AnimatePresence>
           {toast && (
             <motion.div
-              initial={{ opacity: 0, y: -16, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -12, scale: 0.95 }}
-              transition={{ duration: 0.22, ease: iosEase }}
+              initial={{ opacity: 0, y: -16, scale: 0.94, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: -12, scale: 0.94, filter: 'blur(6px)' }}
+              transition={{ duration: 0.24, ease: iosEase }}
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-primary)',
                 borderColor: 'var(--border-subtle)',
               }}
-              className="fixed left-1/2 top-12 z-[99999] -translate-x-1/2 rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.14)] backdrop-blur-2xl"
+              className="fixed left-1/2 top-12 z-[99999] -translate-x-1/2 rounded-full border px-5 py-3 text-xs font-extrabold shadow-[0_12px_30px_rgba(0,0,0,0.16)] backdrop-blur-2xl"
             >
               ✨ {toastMessage}
             </motion.div>
@@ -472,7 +831,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         {isEditing ? (
           <div
             style={{ backgroundColor: 'var(--bg-app)' }}
-            className="min-h-full px-5 pb-28"
+            className="relative z-10 min-h-full px-5 pb-28"
           >
             <div
               style={{
@@ -859,14 +1218,16 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
             </Field>
           </div>
         ) : (
-          /* ================= VISTA DETALLE IOS 26 PREMIUM ================= */
-          <div className="pb-24">
-            {/* Imagen fija arriba al scrollear + difuminado progresivo + fade out de info */}
-            <div className="sticky top-0 z-0 h-[304px] w-full overflow-hidden bg-zinc-900">
+          /* ================= VISTA DETALLE IOS 26 INMERSIVA ================= */
+          <div className="relative z-10 pb-24">
+            <div className="sticky top-0 z-0 h-[312px] w-full overflow-hidden bg-zinc-900">
               <motion.img
                 src={recipe.image}
                 alt={recipe.title}
                 draggable={false}
+                initial={{ scale: 1.08, filter: 'blur(8px)' }}
+                animate={{ scale: 1, filter: 'blur(0px)' }}
+                transition={{ duration: 0.55, ease: iosEase }}
                 style={{
                   scale: heroImageScale,
                   filter: heroFilter,
@@ -876,7 +1237,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               />
               <motion.div
                 style={{ opacity: heroOverlayOpacity }}
-                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-black/15 to-black/80"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/85"
               />
 
               <div className="pointer-events-none absolute left-1/2 top-2.5 h-1 w-9 -translate-x-1/2 rounded-full bg-white/60 sm:hidden" />
@@ -884,6 +1245,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
               <div className="absolute inset-x-4 top-4 z-20 flex items-center justify-between">
                 {currentCategory && categoryBadgeStyle ? (
                   <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.94, filter: 'blur(6px)' }}
+                    animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+                    transition={{ delay: 0.1, duration: 0.42, ease: iosEase }}
                     style={{
                       opacity: categoryBadgeOpacity,
                       y: categoryBadgeY,
@@ -903,6 +1267,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 <motion.button
                   type="button"
                   aria-label="Cerrar"
+                  initial={{ opacity: 0, scale: 0.85, filter: 'blur(6px)' }}
+                  animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+                  transition={{ delay: 0.12, duration: 0.4, ease: iosEase }}
                   whileHover={{ scale: 1.06 }}
                   whileTap={{ scale: 0.9 }}
                   onClick={handleCloseModal}
@@ -931,13 +1298,21 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 }}
                 className="pointer-events-none absolute inset-x-5 bottom-11"
               >
-                <h2 className="m-0 text-[24px] font-black leading-[1.15] tracking-[-0.5px] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+                <motion.h2
+                  initial={{ opacity: 0, y: 18, filter: 'blur(8px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  transition={{ delay: 0.14, duration: 0.5, ease: iosEase }}
+                  className="m-0 text-[25px] font-black leading-[1.12] tracking-[-0.5px] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.45)]"
+                >
                   {recipe.title}
-                </h2>
+                </motion.h2>
 
                 {formattedUsername && (
-                  <button
+                  <motion.button
                     type="button"
+                    initial={{ opacity: 0, y: 14, filter: 'blur(6px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    transition={{ delay: 0.22, duration: 0.46, ease: iosEase }}
                     onClick={handleAuthorClick}
                     className="pointer-events-auto mt-2.5 inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-white/18 py-1 pl-1 pr-3 text-white backdrop-blur-xl transition-all hover:bg-white/28"
                   >
@@ -951,104 +1326,243 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     <span className="text-xs font-bold tracking-[-0.1px]">
                       {formattedUsername}
                     </span>
-                  </button>
+                  </motion.button>
                 )}
               </motion.div>
             </div>
 
-            {/* Div que se mueve por encima de la imagen fija con toda la info */}
             <div
               style={{ backgroundColor: 'var(--bg-subtle)' }}
-              className="relative z-10 -mt-7 rounded-t-[28px] px-5 pt-5"
+              className="relative z-10 -mt-7 rounded-t-[30px] px-5 pt-5 shadow-[0_-12px_32px_rgba(0,0,0,0.12)]"
             >
-              <div className="mb-4 flex flex-col gap-2.5">
-                {/* Contenedor vistoso en una sola fila: Like, Guardar, Compartir (ícono), Canasto y Cocinar */}
+              <motion.div
+                initial={{ opacity: 0, y: 14, filter: 'blur(6px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                transition={{ delay: 0.18, duration: 0.45, ease: iosEase }}
+                className="mb-4 flex flex-col gap-2.5"
+              >
                 <div
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',
-                    boxShadow: '0 10px 28px rgba(0, 0, 0, 0.08)',
+                    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.06)',
                   }}
-                  className="flex h-[54px] w-full flex-nowrap items-center justify-between gap-1.5 rounded-[26px] border px-2 shadow-md sm:h-[58px] sm:gap-2 sm:rounded-[28px] sm:px-2.5"
+                  className="flex h-[52px] w-full items-center justify-between gap-1.5 rounded-[24px] border p-1.5 backdrop-blur-xl"
                 >
-                  <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
-                    <motion.button
-                      type="button"
-                      whileHover={{ scale: 1.04 }}
-                      whileTap={{ scale: 0.92 }}
-                      onClick={handleLike}
-                      style={
-                        liked
-                          ? undefined
-                          : {
-                              backgroundColor: 'var(--bg-pill)',
-                              color: 'var(--text-primary)',
-                            }
-                      }
-                      className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[17px] border-none px-2.5 text-xs font-black transition-all duration-200 sm:h-11 sm:rounded-[18px] sm:px-3 sm:text-[13px] ${
-                        liked
-                          ? 'bg-[#FF2D55]/16 text-[#FF2D55] shadow-[0_4px_14px_rgba(255,45,85,0.2)]'
-                          : 'hover:opacity-90'
-                      }`}
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.94 }}
+                    transition={iosSpring}
+                    onClick={handleLike}
+                    style={
+                      liked
+                        ? undefined
+                        : {
+                            backgroundColor: 'var(--bg-pill)',
+                            color: 'var(--text-primary)',
+                          }
+                    }
+                    className={`flex h-full flex-1 cursor-pointer items-center justify-center gap-1 rounded-[18px] border-none px-2.5 text-xs font-black transition-colors duration-200 ${
+                      liked
+                        ? 'bg-[#FF2D55]/16 text-[#FF2D55] shadow-[0_4px_14px_rgba(255,45,85,0.2)]'
+                        : 'hover:opacity-90'
+                    }`}
+                  >
+                    <motion.svg
+                      key={liked ? 'liked' : 'unliked'}
+                      initial={{ scale: 0.78 }}
+                      animate={{ scale: 1 }}
+                      transition={iosSpring}
+                      className="h-[18px] w-[18px] shrink-0"
+                      viewBox="0 0 24 24"
+                      fill={liked ? '#FF2D55' : 'none'}
+                      stroke={liked ? '#FF2D55' : 'currentColor'}
+                      strokeWidth="2.4"
                     >
-                      <svg
-                        className="h-5 w-5 shrink-0 sm:h-[22px] sm:w-[22px]"
-                        viewBox="0 0 24 24"
-                        fill={liked ? '#FF2D55' : 'none'}
-                        stroke={liked ? '#FF2D55' : 'currentColor'}
-                        strokeWidth="2.4"
-                      >
-                        <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
-                      </svg>
-                      <span className="leading-none">{likes}</span>
-                    </motion.button>
+                      <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+                    </motion.svg>
+                    <span className="leading-none tabular-nums">{likes}</span>
+                  </motion.button>
 
-                    <motion.button
-                      type="button"
-                      aria-label="Save"
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.92 }}
-                      onClick={handleSave}
-                      style={
-                        saved
-                          ? undefined
-                          : {
-                              backgroundColor: 'var(--bg-pill)',
-                              color: 'var(--text-primary)',
-                            }
-                      }
-                      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[17px] border-none transition-all duration-200 sm:h-11 sm:w-11 sm:rounded-[18px] ${
-                        saved
-                          ? 'bg-[#FF2D55]/16 text-[#FF2D55] shadow-[0_4px_14px_rgba(255,45,85,0.18)]'
-                          : 'hover:opacity-90'
-                      }`}
+                  <motion.button
+                    type="button"
+                    aria-label={language === 'en' ? 'Repost' : 'Repostear'}
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.92 }}
+                    transition={iosSpring}
+                    onPointerDown={handleRepostPointerDown}
+                    onPointerUp={handleRepostPointerUp}
+                    onPointerLeave={handleRepostPointerLeave}
+                    onPointerCancel={handleRepostPointerLeave}
+                    style={
+                      reposted
+                        ? repostActiveStyle
+                        : {
+                            backgroundColor: 'var(--bg-pill)',
+                            color: 'var(--text-primary)',
+                          }
+                    }
+                    className="flex h-full w-11 shrink-0 cursor-pointer items-center justify-center rounded-[18px] border-none transition-all duration-200 hover:opacity-95"
+                  >
+                    <motion.span
+                      key={reposted ? 'reposted' : 'idle-repost'}
+                      initial={{ scale: 0.75, rotate: reposted ? -18 : 0 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={iosSpring}
+                      className="flex items-center justify-center"
                     >
+                      <Repeat2 size={19} strokeWidth={2.45} />
+                    </motion.span>
+                  </motion.button>
+
+                  <motion.button
+                    type="button"
+                    aria-label="Save"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.94 }}
+                    transition={iosSpring}
+                    onClick={handleSave}
+                    style={
+                      saved
+                        ? savedActiveStyle
+                        : {
+                            backgroundColor: 'var(--bg-pill)',
+                            color: 'var(--text-primary)',
+                          }
+                    }
+                    className="flex h-full flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[18px] border-none px-2.5 text-xs font-black transition-all duration-200 hover:opacity-95"
+                  >
+                    <motion.svg
+                      key={saved ? 'saved' : 'unsaved'}
+                      initial={{ scale: 0.76, rotate: saved ? -8 : 0 }}
+                      animate={{ scale: 1, rotate: 0 }}
+                      transition={iosSpring}
+                      className="h-[18px] w-[18px] shrink-0"
+                      viewBox="0 0 24 24"
+                      fill={saved ? 'currentColor' : 'none'}
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                    >
+                      <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
+                    </motion.svg>
+                    <span className="truncate leading-none">
+                      {saved
+                        ? language === 'en'
+                          ? 'Saved'
+                          : 'Guardado'
+                        : language === 'en'
+                        ? 'Save'
+                        : 'Guardar'}
+                    </span>
+                  </motion.button>
+
+                  <motion.button
+                    type="button"
+                    aria-label={shareLabel}
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.93 }}
+                    transition={iosSpring}
+                    onClick={handleShare}
+                    style={
+                      shareCopied
+                        ? {
+                            backgroundColor: 'rgba(52, 199, 89, 0.18)',
+                            color: mode === 'dark' ? '#34C759' : '#15803D',
+                          }
+                        : {
+                            backgroundColor: 'var(--bg-pill)',
+                            color: 'var(--text-primary)',
+                          }
+                    }
+                    className="flex h-full w-11 shrink-0 cursor-pointer items-center justify-center rounded-[18px] border-none transition-all duration-200 hover:opacity-90"
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      {shareCopied ? (
+                        <motion.span
+                          key="share-tick"
+                          initial={{ scale: 0.4, rotate: -25, opacity: 0 }}
+                          animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                          exit={{ scale: 0.5, rotate: 20, opacity: 0 }}
+                          transition={iosSpring}
+                          className="flex items-center justify-center"
+                        >
+                          <Check size={18} strokeWidth={2.8} />
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="share-icon"
+                          initial={{ scale: 0.6, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.6, opacity: 0 }}
+                          transition={{ duration: 0.16, ease: iosEase }}
+                          className="flex items-center justify-center"
+                        >
+                          <svg
+                            className="h-[18px] w-[18px] shrink-0"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                            <polyline points="16 6 12 2 8 6" />
+                            <line x1="12" y1="2" x2="12" y2="15" />
+                          </svg>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </motion.button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <motion.button
+                    type="button"
+                    aria-label={
+                      isAllIngredientsInBasket
+                        ? language === 'en'
+                          ? 'Ingredients added to shopping basket'
+                          : 'Ingredientes agregados al canasto'
+                        : language === 'en'
+                        ? 'Add ingredients to shopping basket'
+                        : 'Agregar ingredientes al canasto'
+                    }
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={iosSpring}
+                    onClick={handleAddToBasket}
+                    style={
+                      isAllIngredientsInBasket
+                        ? {
+                            borderColor: 'var(--accent-primary)',
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-text)',
+                          }
+                        : {
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }
+                    }
+                    className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[20px] border px-3.5 text-[13px] font-black tracking-[-0.15px] shadow-[0_4px_14px_rgba(0,0,0,0.04)] transition-all duration-200 hover:opacity-95"
+                  >
+                    {isAllIngredientsInBasket ? (
                       <svg
-                        className="h-5 w-5 shrink-0 sm:h-[22px] sm:w-[22px]"
+                        className="h-[18px] w-[18px] shrink-0"
                         viewBox="0 0 24 24"
-                        fill={saved ? 'currentColor' : 'none'}
+                        fill="none"
                         stroke="currentColor"
-                        strokeWidth="2.4"
+                        strokeWidth="2.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       >
-                        <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
+                        <polyline points="20 6 9 17 4 12" />
                       </svg>
-                    </motion.button>
-
-                    <motion.button
-                      type="button"
-                      aria-label={shareLabel}
-                      title={shareLabel}
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.92 }}
-                      onClick={handleShare}
-                      style={{
-                        backgroundColor: 'var(--bg-pill)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[17px] border-none transition-all duration-200 hover:opacity-90 sm:h-11 sm:w-11 sm:rounded-[18px]"
-                    >
+                    ) : (
                       <svg
-                        className="h-5 w-5 shrink-0 sm:h-[22px] sm:w-[22px]"
+                        className="h-[18px] w-[18px] shrink-0"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -1056,108 +1570,48 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
-                        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-                        <polyline points="16 6 12 2 8 6" />
-                        <line x1="12" y1="2" x2="12" y2="15" />
+                        <circle cx="9" cy="21" r="1" />
+                        <circle cx="20" cy="21" r="1" />
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
                       </svg>
-                    </motion.button>
-                  </div>
+                    )}
+                    <span className="truncate leading-none">
+                      {isAllIngredientsInBasket
+                        ? language === 'en'
+                          ? 'Added'
+                          : 'Agregado'
+                        : language === 'en'
+                        ? 'Basket'
+                        : 'Canasto'}
+                    </span>
+                  </motion.button>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <motion.button
-                      type="button"
-                      aria-label={
-                        isAllIngredientsInBasket
-                          ? language === 'en'
-                            ? 'Ingredients added to shopping basket'
-                            : 'Ingredientes agregados al canasto'
-                          : language === 'en'
-                          ? 'Add ingredients to shopping basket'
-                          : 'Agregar ingredientes al canasto'
-                      }
-                      whileHover={{ scale: 1.03 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={handleAddToBasket}
-                      style={
-                        isAllIngredientsInBasket
-                          ? {
-                              borderColor: 'var(--accent-primary)',
-                              backgroundColor: 'var(--accent-soft)',
-                              color: 'var(--accent-text)',
-                            }
-                          : {
-                              backgroundColor: 'var(--bg-pill)',
-                              color: 'var(--text-primary)',
-                            }
-                      }
-                      className={`flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[17px] px-2.5 text-xs font-black tracking-[-0.15px] transition-all duration-200 sm:h-11 sm:rounded-[18px] sm:px-3 sm:text-[13px] ${
-                        isAllIngredientsInBasket ? 'border shadow-xs' : 'border-none hover:opacity-90'
-                      }`}
+                  <motion.button
+                    type="button"
+                    aria-label={cookLabel}
+                    whileHover={{ scale: 1.025 }}
+                    whileTap={{ scale: 0.96 }}
+                    transition={iosSpring}
+                    onClick={handleStartCooking}
+                    style={{
+                      background: 'var(--accent-gradient)',
+                      color: 'var(--accent-on-primary)',
+                      boxShadow: '0 10px 24px var(--accent-ring)',
+                    }}
+                    className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[20px] border-none px-4 text-[13px] font-black tracking-[-0.15px] transition-all duration-200 hover:brightness-105"
+                  >
+                    <svg
+                      className="h-[17px] w-[17px] shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
                     >
-                      {isAllIngredientsInBasket ? (
-                        <svg
-                          className="h-[19px] w-[19px] shrink-0 sm:h-[21px] sm:w-[21px]"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.9"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                      ) : (
-                        <svg
-                          className="h-[19px] w-[19px] shrink-0 sm:h-[21px] sm:w-[21px]"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.4"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <circle cx="9" cy="21" r="1" />
-                          <circle cx="20" cy="21" r="1" />
-                          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
-                        </svg>
-                      )}
-                      <span className="leading-none">
-                        {isAllIngredientsInBasket
-                          ? language === 'en'
-                            ? 'Added'
-                            : 'Agregado'
-                          : language === 'en'
-                          ? 'Basket'
-                          : 'Canasto'}
-                      </span>
-                    </motion.button>
-
-                    <motion.button
-                      type="button"
-                      aria-label={cookLabel}
-                      whileHover={{ scale: 1.04 }}
-                      whileTap={{ scale: 0.94 }}
-                      onClick={handleStartCooking}
-                      style={{
-                        background: 'var(--accent-gradient)',
-                        color: 'var(--accent-on-primary)',
-                        boxShadow: '0 8px 22px var(--accent-ring)',
-                      }}
-                      className="flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-[17px] border-none px-3 text-xs font-black tracking-[-0.15px] transition-all duration-200 hover:brightness-105 sm:h-11 sm:rounded-[18px] sm:px-3.5 sm:text-[13px]"
-                    >
-                      <svg
-                        className="h-[17px] w-[17px] shrink-0 sm:h-[19px] sm:w-[19px]"
-                        viewBox="0 0 24 24"
-                        fill="currentColor"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinejoin="round"
-                      >
-                        <polygon points="6 4 20 12 6 20 6 4" />
-                      </svg>
-                      <span className="leading-none">{cookLabel}</span>
-                    </motion.button>
-                  </div>
+                      <polygon points="6 4 20 12 6 20 6 4" />
+                    </svg>
+                    <span className="truncate leading-none">{cookLabel}</span>
+                  </motion.button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
@@ -1207,15 +1661,18 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     </div>
                   </div>
                 </div>
-              </div>
+              </motion.div>
 
               {recipe.description && (
-                <div
+                <motion.div
+                  initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  transition={{ delay: 0.24, duration: 0.44, ease: iosEase }}
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',
                   }}
-                  className="mb-5 rounded-[20px] border px-4 py-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                  className="mb-5 rounded-[22px] border px-4 py-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
                 >
                   <p
                     style={{ color: 'var(--text-secondary)' }}
@@ -1223,10 +1680,13 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   >
                     {recipe.description}
                   </p>
-                </div>
+                </motion.div>
               )}
 
-              <div
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.28, duration: 0.4, ease: iosEase }}
                 style={{ backgroundColor: 'var(--bg-pill)' }}
                 className="relative mb-4 grid grid-cols-2 rounded-full p-1"
               >
@@ -1256,16 +1716,16 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     </button>
                   );
                 })}
-              </div>
+              </motion.div>
 
               <AnimatePresence mode="wait">
                 {activeTab === 'ingredients' ? (
                   <motion.div
                     key="ingredients"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.22, ease: iosEase }}
+                    initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    exit={{ opacity: 0, y: -8, filter: 'blur(4px)' }}
+                    transition={{ duration: 0.25, ease: iosEase }}
                     className="mb-6 flex flex-col gap-2"
                   >
                     {recipe.ingredients?.map((ingredient, i) => (
@@ -1295,10 +1755,10 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 ) : (
                   <motion.div
                     key="steps"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.22, ease: iosEase }}
+                    initial={{ opacity: 0, y: 10, filter: 'blur(4px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    exit={{ opacity: 0, y: -8, filter: 'blur(4px)' }}
+                    transition={{ duration: 0.25, ease: iosEase }}
                     className="mb-6 flex flex-col gap-2.5"
                   >
                     {recipe.steps?.map((step, i) => (
@@ -1436,6 +1896,210 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
             </div>
           </div>
         )}
+
+        {/* ================= MODAL DE CITAR CENTRADO ESTILO IMESSAGE + LÍMITE 180 ================= */}
+        <AnimatePresence>
+          {showQuoteModal && (
+            <motion.div
+              ref={quoteBackdropRef}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2, ease: iosEase }}
+              onClick={() => setShowQuoteModal(false)}
+              className="fixed inset-0 z-[9999] flex touch-none items-center justify-center overscroll-none bg-black/60 p-4 backdrop-blur-md"
+            >
+              <motion.form
+                onSubmit={handleSubmitQuoteRepost}
+                onClick={(e) => e.stopPropagation()}
+                initial={{ opacity: 0, y: 18, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 14, scale: 0.95 }}
+                transition={iosSpring}
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+                className="w-full max-w-[388px] overflow-hidden rounded-[30px] border p-4 shadow-[0_24px_64px_rgba(0,0,0,0.36)] backdrop-blur-2xl"
+              >
+                {/* Header limpio con solo X arriba */}
+                <div className="mb-3 flex items-center justify-between px-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#34C759]/16 text-[#34C759]">
+                      <Repeat2 size={15} strokeWidth={2.5} />
+                    </span>
+                    <span className="text-[14px] font-black tracking-[-0.2px]">
+                      {language === 'en' ? 'Quote recipe' : 'Citar receta'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={language === 'en' ? 'Close' : 'Cerrar'}
+                    onClick={() => setShowQuoteModal(false)}
+                    style={{
+                      backgroundColor: 'var(--bg-pill)',
+                      color: 'var(--text-secondary)',
+                    }}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-none transition-opacity hover:opacity-80"
+                  >
+                    <X size={15} strokeWidth={2.5} />
+                  </button>
+                </div>
+
+                {/* Card dinámica del post con foto destacada */}
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                  className="mb-3.5 overflow-hidden rounded-[22px] border shadow-[0_6px_18px_rgba(0,0,0,0.06)]"
+                >
+                  <div className="relative h-32 w-full overflow-hidden bg-zinc-900">
+                    {recipe.image ? (
+                      <img
+                        src={recipe.image}
+                        alt={recipe.title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        style={{ background: 'var(--accent-gradient)' }}
+                        className="flex h-full w-full items-center justify-center text-3xl"
+                      >
+                        🍽
+                      </div>
+                    )}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+
+                    <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
+                      {currentCategory && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/50 px-2.5 py-1 text-[10px] font-extrabold text-white backdrop-blur-md">
+                          <span>{currentCategory.emoji}</span>
+                          <span>{currentCategory.name[language]}</span>
+                        </span>
+                      )}
+
+                      {recipe.duration ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/50 px-2.5 py-1 text-[10px] font-extrabold text-white backdrop-blur-md">
+                          <span>⏱</span>
+                          <span>
+                            {recipe.duration} {minutesLabel}
+                          </span>
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="absolute inset-x-3 bottom-2.5 flex items-end justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="m-0 truncate text-[14px] font-black leading-tight text-white drop-shadow-xs">
+                          {recipe.title}
+                        </p>
+                        {formattedUsername && (
+                          <p className="m-0 mt-0.5 truncate text-[11px] font-bold text-white/85">
+                            {formattedUsername}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Campo de texto compactado (13px) + círculo de 180 chars + botón enviar estilo iMessage */}
+                <div
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    borderColor: isAtLimit ? '#FF3B30' : 'var(--border-subtle)',
+                  }}
+                  className="flex items-end gap-2 rounded-[22px] border p-2 pl-3.5 transition-colors focus-within:border-[var(--accent-primary)]"
+                >
+                  <textarea
+                    value={quoteText}
+                    onChange={(e) =>
+                      setQuoteText(e.target.value.slice(0, QUOTE_MAX_CHARS))
+                    }
+                    rows={2}
+                    maxLength={QUOTE_MAX_CHARS}
+                    autoFocus
+                    placeholder={
+                      language === 'en'
+                        ? 'Add your thought...'
+                        : 'Escribí tu comentario...'
+                    }
+                    style={{ color: 'var(--text-primary)' }}
+                    className="max-h-24 min-h-[42px] flex-1 resize-none border-none bg-transparent py-1 text-[13px] font-medium leading-[1.45] outline-none placeholder:text-[var(--text-muted)]"
+                  />
+
+                  <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
+                    {/* Indicador circular de límite 180 */}
+                    <div className="relative flex h-6 w-6 items-center justify-center">
+                      <svg
+                        width="22"
+                        height="22"
+                        viewBox="0 0 22 22"
+                        className="-rotate-90"
+                      >
+                        <circle
+                          cx="11"
+                          cy="11"
+                          r={ringRadius}
+                          fill="none"
+                          stroke="var(--bg-pill)"
+                          strokeWidth="2.2"
+                        />
+                        <circle
+                          cx="11"
+                          cy="11"
+                          r={ringRadius}
+                          fill="none"
+                          stroke={ringStrokeColor}
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeDasharray={ringCircumference}
+                          strokeDashoffset={ringDashOffset}
+                          className="transition-all duration-150"
+                        />
+                      </svg>
+                      {isNearLimit && (
+                        <span
+                          style={{ color: isAtLimit ? '#FF3B30' : '#FF9500' }}
+                          className="absolute text-[8px] font-black tabular-nums"
+                        >
+                          {quoteRemaining}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Botón enviar circular solo icono estilo iMessage */}
+                    <motion.button
+                      type="submit"
+                      disabled={!canSendQuote}
+                      aria-label={language === 'en' ? 'Send quote' : 'Enviar cita'}
+                      whileTap={canSendQuote ? { scale: 0.9 } : undefined}
+                      style={
+                        canSendQuote
+                          ? {
+                              background: 'var(--accent-gradient)',
+                              color: 'var(--accent-on-primary)',
+                              boxShadow: '0 4px 12px var(--accent-ring)',
+                            }
+                          : {
+                              backgroundColor: 'var(--bg-pill)',
+                              color: 'var(--text-muted)',
+                            }
+                      }
+                      className={`flex h-8 w-8 items-center justify-center rounded-full border-none transition-all duration-150 ${
+                        canSendQuote ? 'cursor-pointer' : 'cursor-default opacity-60'
+                      }`}
+                    >
+                      <ArrowUp size={16} strokeWidth={2.75} />
+                    </motion.button>
+                  </div>
+                </div>
+              </motion.form>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {showDeleteModal && (

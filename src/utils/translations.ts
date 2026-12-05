@@ -62,7 +62,7 @@ export const translations = {
       noResultsSubtitle: "Prueba con otros términos",
     },
     friends: {
-      title: "Amigos",
+      title: "Comunidad",
       suggestions: "Personas que quizás conozcas",
       recentActivity: "Actividad reciente",
       follow: "Seguir",
@@ -140,10 +140,10 @@ export const translations = {
         deleteRecipeDescription: "¿Seguro que deseas eliminar esta receta? Esta acción no se puede deshacer.",
         cancel: "Cancelar",
         confirmDelete: "Sí, eliminar",
-        recipeDeleted: "Receta eliminada correctamente",
+        recipeDeleted: "Receta eliminada",
 
         editRecipe: "Editar receta",
-        recipeUpdated: "Receta actualizada correctamente",
+        recipeUpdated: "Receta actualizada",
         saveChanges: "Guardar cambios"
     },
 
@@ -231,7 +231,7 @@ export const translations = {
       noResultsSubtitle: "Try other search terms"
     },
     friends: {
-      title: "Friends",
+      title: "Community",
       suggestions: "People you may know",
       recentActivity: "Recent activity",
       follow: "Follow",
@@ -309,10 +309,10 @@ export const translations = {
       deleteRecipeDescription: "Are you sure you want to delete this recipe? This action cannot be undone.",
       cancel: "Cancel",
       confirmDelete: "Yes, delete",
-      recipeDeleted: "Recipe deleted successfully",
+      recipeDeleted: "Recipe deleted",
 
       editRecipe: "Edit recipe",
-      recipeUpdated: "Recipe updated successfully",
+      recipeUpdated: "Recipe updated",
       saveChanges: "Save changes"
     },
 
