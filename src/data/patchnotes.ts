@@ -25,8 +25,8 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
     },
     date: "2026-12-04",
     summary: {
-      es: "Corregimos la actualización de recetas al publicar para que aparezcan al instante en tu perfil y en el feed, sumamos refresco al tocar Home o Perfil y agregamos un skeleton de carga en el perfil mientras llegan los datos.",
-      en: "Fixed recipe updates on publish so new recipes appear right away on your profile and feed, added refresh when tapping Home or Profile, and introduced a loading skeleton on Profile while data loads.",
+      es: "Corregimos la actualización de recetas al publicar para que aparezcan al instante en tu perfil y en el feed, sumamos refresco al tocar Home o Perfil, agregamos un skeleton de carga en el perfil y mejoramos el desplazamiento en novedades y misiones.",
+      en: "Fixed recipe updates on publish so new recipes appear right away on your profile and feed, added refresh when tapping Home or Profile, introduced a loading skeleton on Profile, and smoothed scrolling in news and missions.",
     },
     sections: [
       {
@@ -62,6 +62,30 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
           {
             es: "Mientras se cargan los datos del perfil desde la base de datos, ahora se muestra un skeleton visual en lugar de datos incompletos o vacíos.",
             en: "While profile data loads from the database, a skeleton placeholder is now displayed instead of incomplete or empty fields.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Desplazamiento Más Cuidado en Novedades y Misiones",
+          en: "Smoother Scrolling in News & Missions",
+        },
+        paragraphs: [
+          {
+            es: "Ajustamos el desplazamiento en el celular dentro de Novedades, Misiones e Insignias para que la pantalla no se pase de largo ni deje espacios vacíos arriba o abajo al llegar al final.",
+            en: "We refined mobile scrolling inside News, Missions, and Badges so the view doesn't pull past the edges or leave empty gaps at the top or bottom.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Progreso Semanal e Insignias a un Toque",
+          en: "Weekly Progress & Badges at a Tap",
+        },
+        paragraphs: [
+          {
+            es: "En la pestaña de misiones semanales podés ver de un vistazo cuántos puntos llevás, cuándo se reinicia la semana y abrir la ventana de metas e insignias para reclamar las que ya alcanzaste.",
+            en: "In the weekly missions tab, you can see your points at a glance, check when the week resets, and open the milestones & badges window to claim the ones you've reached.",
           },
         ],
       },
