@@ -20,8 +20,8 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
     id: "patch-0-6-1",
     version: "0.6.1",
     title: {
-      es: "Publicación Instantánea, Actualización al Tocar Home y Perfil, y Skeleton de Carga",
-      en: "Instant Recipe Publishing, Tap-to-Refresh on Home & Profile, and Loading Skeleton",
+      es: "Publicación Instantánea, Actualización al Tocar Home y Perfil, y Pantallas de Carga",
+      en: "Instant Recipe Publishing, Tap-to-Refresh on Home & Profile, and Loading Screens",
     },
     date: "2026-12-04",
     summary: {
@@ -55,8 +55,8 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
       },
       {
         heading: {
-          es: "Skeleton de Carga en el Perfil",
-          en: "Profile Loading Skeleton",
+          es: "Pantalla de Carga en el Perfil",
+          en: "Profile Loading Screen",
         },
         paragraphs: [
           {
