@@ -1,4 +1,3 @@
-// Es el motor de misiones y recompensas que desbloquea los marcos e insignias
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -9,7 +8,6 @@ import {
   Check,
   ArrowLeft,
   ChevronLeft,
-  BookOpen,
   RefreshCw,
   Award,
   CalendarClock,
@@ -18,16 +16,31 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
-import { PATCH_NOTES, PatchNoteArticle, LocalizedText } from "../data/patchnotes";
+import { PATCH_NOTES, PatchNoteArticle } from "../data/patchnotes";
 import {
   FrameId,
   getFrameDefinition,
   getFrameName,
 } from "../data/profileFrames";
+import { BADGE_MILESTONES, BadgeMilestone } from "../data/profileBadges";
 import {
-  BADGE_MILESTONES,
-  BadgeMilestone,
-} from "../data/profileBadges";
+  ACTIVE_MISSIONS,
+  WEEKLY_MISSIONS,
+  WEEKLY_POINTS_PER_MISSION,
+  WEEKLY_MAX_POINTS,
+  MissionItem,
+  WeeklyMissionItem,
+  MissionMetricKey,
+  getCurrentMondayDate,
+  getCurrentMondayWeekKey,
+  getNextMondayLabel,
+} from "../data/missionsConfig";
+import {
+  clampScrollBounds,
+  useStrictScrollGuard,
+} from "../hooks/useStrictScrollGuard";
+import BadgesMilestoneModal from "./patch-notes/BadgesMilestoneModal";
+import PatchNotesArticleView from "./patch-notes/PatchNotesArticleView";
 
 export type { FrameId, FrameShapeKind, FrameDefinition } from "../data/profileFrames";
 export {
@@ -39,6 +52,17 @@ export {
 } from "../data/profileFrames";
 export { BADGE_MILESTONES, getBadgeById } from "../data/profileBadges";
 export type { BadgeMilestone } from "../data/profileBadges";
+export {
+  ACTIVE_MISSIONS,
+  WEEKLY_MISSIONS,
+  WEEKLY_POINTS_PER_MISSION,
+  WEEKLY_MAX_POINTS,
+} from "../data/missionsConfig";
+export type {
+  MissionItem,
+  WeeklyMissionItem,
+  MissionMetricKey,
+} from "../data/missionsConfig";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const iosSpring = { type: "spring", stiffness: 360, damping: 32, mass: 0.9 } as const;
@@ -51,215 +75,6 @@ const iosSwitchSpring = {
 const MODAL_HEIGHT = "91dvh";
 
 type ScrollViewKey = "news" | "frames" | "weekly";
-
-export type MissionMetricKey =
-  | "publicRecipes"
-  | "likesGiven"
-  | "followingCount"
-  | "followersCount"
-  | "savedCount";
-
-export type MissionItem = {
-  id: string;
-  title: LocalizedText;
-  description: LocalizedText;
-  goal: number;
-  metricKey: MissionMetricKey;
-  rewardFrameId: FrameId;
-};
-
-export type WeeklyMissionItem = {
-  id: string;
-  title: LocalizedText;
-  description: LocalizedText;
-  goal: number;
-  metricKey: MissionMetricKey;
-  points: number;
-  icon: string;
-};
-
-export const WEEKLY_POINTS_PER_MISSION = 10;
-export const WEEKLY_MAX_POINTS = WEEKLY_POINTS_PER_MISSION * 3;
-
-export const WEEKLY_MISSIONS: WeeklyMissionItem[] = [
-  {
-    id: "weekly-cook-share-2",
-    title: {
-      es: "Publicá 1 receta esta semana",
-      en: "Publish 1 recipe this week",
-    },
-    description: {
-      es: "Compartí 1 receta pública durante esta semana.",
-      en: "Share 1 public recipe this week.",
-    },
-    goal: 1,
-    metricKey: "publicRecipes",
-    points: WEEKLY_POINTS_PER_MISSION,
-    icon: "🍳",
-  },
-  {
-    id: "weekly-community-likes-8",
-    title: {
-      es: "Dale me gusta a 8 recetas",
-      en: "Like 8 recipes",
-    },
-    description: {
-      es: "Apoyá a la comunidad dando 8 me gusta esta semana.",
-      en: "Support the community with 8 likes this week.",
-    },
-    goal: 8,
-    metricKey: "likesGiven",
-    points: WEEKLY_POINTS_PER_MISSION,
-    icon: "❤️",
-  },
-  {
-    id: "weekly-save-5",
-    title: {
-      es: "Guardá 5 recetas para cocinar",
-      en: "Save 5 recipes to cook",
-    },
-    description: {
-      es: "Guardá 5 recetas en tu colección esta semana.",
-      en: "Save 5 recipes to your collection this week.",
-    },
-    goal: 5,
-    metricKey: "savedCount",
-    points: WEEKLY_POINTS_PER_MISSION,
-    icon: "🔖",
-  },
-];
-
-function getCurrentMondayDate(date = new Date()): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay(); // 0 = domingo, 1 = lunes
-  const diffToMonday = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diffToMonday);
-  return d;
-}
-
-function getCurrentMondayWeekKey(date = new Date()): string {
-  const d = getCurrentMondayDate(date);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const dayOfMonth = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${dayOfMonth}`;
-}
-
-function getNextMondayLabel(lang: "es" | "en", date = new Date()): string {
-  const nextMonday = new Date(date);
-  nextMonday.setHours(0, 0, 0, 0);
-  const day = nextMonday.getDay();
-  const daysUntilMonday = day === 0 ? 1 : 8 - day;
-  nextMonday.setDate(nextMonday.getDate() + daysUntilMonday);
-
-  return nextMonday.toLocaleDateString(lang === "en" ? "en-US" : "es-UY", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-}
-
-export const ACTIVE_MISSIONS: MissionItem[] = [
-  {
-    id: "public-recipes-3",
-    title: {
-      es: "3 recetas públicas",
-      en: "3 public recipes",
-    },
-    description: {
-      es: "Tené al menos 3 recetas públicas para reclamar este marco.",
-      en: "Publish at least 3 public recipes to claim this frame.",
-    },
-    goal: 3,
-    metricKey: "publicRecipes",
-    rewardFrameId: "chef-publico-3",
-  },
-  {
-    id: "likes-given-10",
-    title: {
-      es: "Dar 10 me gusta",
-      en: "Give 10 likes",
-    },
-    description: {
-      es: "Dale me gusta a 10 recetas para reclamar el marco tema Lima.",
-      en: "Like 10 recipes to claim the Lime theme frame.",
-    },
-    goal: 10,
-    metricKey: "likesGiven",
-    rewardFrameId: "chef-lima-10",
-  },
-  {
-    id: "following-10",
-    title: {
-      es: "Seguir a 10 personas",
-      en: "Follow 10 people",
-    },
-    description: {
-      es: "Seguí a 10 personas en la comunidad para reclamar el marco tema Limón.",
-      en: "Follow 10 people in the community to claim the Lemon theme frame.",
-    },
-    goal: 10,
-    metricKey: "followingCount",
-    rewardFrameId: "chef-limon-10",
-  },
-  {
-    id: "popular-5",
-    title: {
-      es: "Popular",
-      en: "Popular",
-    },
-    description: {
-      es: "Conseguí 5 seguidores para desbloquear el marco luminoso Aura Popular.",
-      en: "Gain 5 followers to unlock the glowing Popular Aura frame.",
-    },
-    goal: 5,
-    metricKey: "followersCount",
-    rewardFrameId: "popular-5",
-  },
-  {
-    id: "sabor-15",
-    title: {
-      es: "Maestro del Sabor",
-      en: "Flavor Master",
-    },
-    description: {
-      es: "Publicá 15 recetas públicas para desbloquear el marco luminoso Pulso Esmeralda.",
-      en: "Publish 15 public recipes to unlock the glowing Emerald Pulse frame.",
-    },
-    goal: 15,
-    metricKey: "publicRecipes",
-    rewardFrameId: "sabor-15",
-  },
-  {
-    id: "corona-25",
-    title: {
-      es: "Realeza de la Cocina",
-      en: "Kitchen Royalty",
-    },
-    description: {
-      es: "Alcanzá 25 seguidores para desbloquear la Corona Real con luz dorada.",
-      en: "Reach 25 followers to unlock the glowing Royal Crown frame.",
-    },
-    goal: 25,
-    metricKey: "followersCount",
-    rewardFrameId: "corona-25",
-  },
-  {
-    id: "hojas-10-guardadas",
-    title: {
-      es: "Coleccionista Verde",
-      en: "Green Collector",
-    },
-    description: {
-      es: "Guardá 10 recetas para desbloquear el marco Hojas Botánicas con brillo natural.",
-      en: "Save 10 recipes to unlock the glowing Botanical Leaves frame.",
-    },
-    goal: 10,
-    metricKey: "savedCount",
-    rewardFrameId: "hojas-10-guardadas",
-  },
-];
 
 type Props = {
   open: boolean;
@@ -291,9 +106,6 @@ export default function PatchNotesAndMissionsModal({
   const [badgesModalOpen, setBadgesModalOpen] = useState(false);
 
   const modalScrollRef = useRef<HTMLDivElement | null>(null);
-  const badgesScrollRef = useRef<HTMLDivElement | null>(null);
-  const touchStartYRef = useRef<number | null>(null);
-  const badgesTouchStartYRef = useRef<number | null>(null);
   const activeScrollKeyRef = useRef<ScrollViewKey>("news");
   const scrollPositionsRef = useRef<Record<ScrollViewKey, number>>({
     news: 0,
@@ -301,60 +113,12 @@ export default function PatchNotesAndMissionsModal({
     weekly: 0,
   });
 
-  const clampScrollBounds = useCallback((el: HTMLElement | null) => {
-    if (!el) return;
-    const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
-    if (el.scrollTop < 0) {
-      el.scrollTop = 0;
-    } else if (el.scrollTop > maxScrollTop) {
-      el.scrollTop = maxScrollTop;
-    }
-  }, []);
-
-  const currentScrollKey: ScrollViewKey = useMemo(() => {
-    if (tab === "news") return "news";
-    return missionCategory;
-  }, [tab, missionCategory]);
-
-  const handleSelectScrollView = useCallback(
-    (nextKey: ScrollViewKey) => {
-      const container = modalScrollRef.current;
-      if (container) {
-        clampScrollBounds(container);
-        scrollPositionsRef.current[activeScrollKeyRef.current] =
-          container.scrollTop;
-      }
-
-      if (nextKey === "news") {
-        setTab("news");
-      } else {
-        setTab("missions");
-        setMissionCategory(nextKey);
-      }
-
-      activeScrollKeyRef.current = nextKey;
-
-      requestAnimationFrame(() => {
-        const el = modalScrollRef.current;
-        if (!el) return;
-        const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
-        const targetTop = Math.min(
-          maxScrollTop,
-          Math.max(0, scrollPositionsRef.current[nextKey] ?? 0)
-        );
-        el.scrollTop = targetTop;
-      });
-    },
-    [clampScrollBounds]
-  );
-
   const [selectedArticle, setSelectedArticle] =
     useState<PatchNoteArticle | null>(initialArticle);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [claimingWeeklyId, setClaimingWeeklyId] = useState<string | null>(null);
   const [claimingBadgeId, setClaimingBadgeId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
-
   const [iosToast, setIosToast] = useState<string | null>(null);
 
   const [localClaimedIds, setLocalClaimedIds] = useState<Set<string>>(
@@ -370,7 +134,6 @@ export default function PatchNotesAndMissionsModal({
     () => new Set()
   );
 
-  // Métricas totales (para misiones permanentes de marcos)
   const [metrics, setMetrics] = useState<Record<MissionMetricKey, number>>({
     publicRecipes: publicRecipesCount,
     likesGiven: 0,
@@ -379,7 +142,6 @@ export default function PatchNotesAndMissionsModal({
     savedCount: 0,
   });
 
-  // Métricas estrictamente desde el lunes 00:00:00 de la semana actual
   const [weeklyMetrics, setWeeklyMetrics] = useState<
     Record<MissionMetricKey, number>
   >({
@@ -389,6 +151,46 @@ export default function PatchNotesAndMissionsModal({
     followersCount: 0,
     savedCount: 0,
   });
+
+  useStrictScrollGuard(open && !badgesModalOpen, modalScrollRef, [
+    tab,
+    missionCategory,
+    selectedArticle,
+  ]);
+
+  const currentScrollKey: ScrollViewKey = useMemo(() => {
+    if (tab === "news") return "news";
+    return missionCategory;
+  }, [tab, missionCategory]);
+
+  const handleSelectScrollView = useCallback((nextKey: ScrollViewKey) => {
+    const container = modalScrollRef.current;
+    if (container) {
+      clampScrollBounds(container);
+      scrollPositionsRef.current[activeScrollKeyRef.current] =
+        container.scrollTop;
+    }
+
+    if (nextKey === "news") {
+      setTab("news");
+    } else {
+      setTab("missions");
+      setMissionCategory(nextKey);
+    }
+
+    activeScrollKeyRef.current = nextKey;
+
+    requestAnimationFrame(() => {
+      const el = modalScrollRef.current;
+      if (!el) return;
+      const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+      const targetTop = Math.min(
+        maxScrollTop,
+        Math.max(0, scrollPositionsRef.current[nextKey] ?? 0)
+      );
+      el.scrollTop = targetTop;
+    });
+  }, []);
 
   const weeklyStorageKey = useMemo(() => {
     const uid = user?.id || "guest";
@@ -415,7 +217,6 @@ export default function PatchNotesAndMissionsModal({
     return () => window.clearTimeout(timer);
   }, [iosToast]);
 
-  // Revisar periódicamente si cambió el lunes para reiniciar las misiones semanales
   useEffect(() => {
     const checkMondayReset = () => {
       const currentKey = getCurrentMondayWeekKey();
@@ -440,7 +241,6 @@ export default function PatchNotesAndMissionsModal({
     return () => window.clearInterval(intervalId);
   }, []);
 
-  // Cargar estado semanal, puntos e insignias locales como respaldo rápido
   useEffect(() => {
     if (!open) return;
 
@@ -448,9 +248,7 @@ export default function PatchNotesAndMissionsModal({
       const savedWeekly = localStorage.getItem(weeklyStorageKey);
       if (savedWeekly) {
         const parsed = JSON.parse(savedWeekly);
-        if (Array.isArray(parsed)) {
-          setWeeklyClaimedIds(new Set(parsed));
-        }
+        setWeeklyClaimedIds(Array.isArray(parsed) ? new Set(parsed) : new Set());
       } else {
         setWeeklyClaimedIds(new Set());
       }
@@ -462,9 +260,7 @@ export default function PatchNotesAndMissionsModal({
       const savedPts = localStorage.getItem(pointsStorageKey);
       if (savedPts !== null) {
         const num = Number(savedPts);
-        if (!Number.isNaN(num)) {
-          setTotalPoints(num);
-        }
+        if (!Number.isNaN(num)) setTotalPoints(num);
       }
     } catch {
       // ignorar error de storage
@@ -474,9 +270,7 @@ export default function PatchNotesAndMissionsModal({
       const savedBadges = localStorage.getItem(badgesStorageKey);
       if (savedBadges) {
         const parsed = JSON.parse(savedBadges);
-        if (Array.isArray(parsed)) {
-          setUnlockedBadgeIds(new Set(parsed));
-        }
+        if (Array.isArray(parsed)) setUnlockedBadgeIds(new Set(parsed));
       }
     } catch {
       // ignorar error de storage
@@ -498,14 +292,14 @@ export default function PatchNotesAndMissionsModal({
         { data: claimsData, error: claimsError },
         { data: weeklyClaimsData, error: weeklyClaimsError },
         { data: badgeClaimsData, error: badgeClaimsError },
-        { count: publicRecipesDbCount, error: publicRecipesError },
-        { count: weeklyPublicRecipesCount, error: weeklyPublicRecipesError },
-        { count: likesCount, error: likesError },
-        { count: weeklyLikesCount, error: weeklyLikesError },
-        { count: followsCount, error: followsError },
-        { count: followersCount, error: followersError },
-        { count: savedCount, error: savedError },
-        { count: weeklySavedCount, error: weeklySavedError },
+        { count: publicRecipesDbCount },
+        { count: weeklyPublicRecipesCount },
+        { count: likesCount },
+        { count: weeklyLikesCount },
+        { count: followsCount },
+        { count: followersCount },
+        { count: savedCount },
+        { count: weeklySavedCount },
       ] = await Promise.all([
         supabase
           .from("mission_claims")
@@ -559,7 +353,6 @@ export default function PatchNotesAndMissionsModal({
       ]);
 
       if (claimsError) {
-        console.error("Error consultando mission_claims:", claimsError);
         setLocalClaimedIds(new Set(claimedMissionIds));
       } else {
         const dbClaimed = new Set<string>();
@@ -604,53 +397,20 @@ export default function PatchNotesAndMissionsModal({
         });
         setUnlockedBadgeIds(dbBadges);
         try {
-          localStorage.setItem(badgesStorageKey, JSON.stringify(Array.from(dbBadges)));
+          localStorage.setItem(
+            badgesStorageKey,
+            JSON.stringify(Array.from(dbBadges))
+          );
         } catch {
           // ignorar error de storage
         }
       }
 
-      if (publicRecipesError) {
-        console.error("Error consultando recetas públicas:", publicRecipesError);
-      }
-      if (weeklyPublicRecipesError) {
-        console.error(
-          "Error consultando recetas públicas de la semana:",
-          weeklyPublicRecipesError
-        );
-      }
-      if (likesError) {
-        console.error("Error consultando liked_recipes:", likesError);
-      }
-      if (weeklyLikesError) {
-        console.error(
-          "Error consultando liked_recipes de la semana:",
-          weeklyLikesError
-        );
-      }
-      if (followsError) {
-        console.error("Error consultando follows:", followsError);
-      }
-      if (followersError) {
-        console.error("Error consultando seguidores:", followersError);
-      }
-      if (savedError) {
-        console.error("Error consultando saved_recipes:", savedError);
-      }
-      if (weeklySavedError) {
-        console.error(
-          "Error consultando saved_recipes de la semana:",
-          weeklySavedError
-        );
-      }
-
-      const resolvedPublicRecipes =
-        typeof publicRecipesDbCount === "number"
-          ? publicRecipesDbCount
-          : publicRecipesCount;
-
       setMetrics({
-        publicRecipes: resolvedPublicRecipes,
+        publicRecipes:
+          typeof publicRecipesDbCount === "number"
+            ? publicRecipesDbCount
+            : publicRecipesCount,
         likesGiven: likesCount || 0,
         followingCount: followsCount || 0,
         followersCount: followersCount || 0,
@@ -698,7 +458,6 @@ export default function PatchNotesAndMissionsModal({
     }
   }, [open]);
 
-  // Bloquear scroll del fondo mientras está abierto
   useEffect(() => {
     if (!open) return;
     const scrollY = window.scrollY;
@@ -730,93 +489,23 @@ export default function PatchNotesAndMissionsModal({
     };
   }, [open]);
 
-  // Listeners nativos { passive: false } para evitar overscroll / rebote más allá de los límites en mobile
-  useEffect(() => {
-    if (!open) return;
-
-    const attachStrictScrollGuard = (
-      el: HTMLElement | null,
-      startYRef: { current: number | null }
-    ) => {
-      if (!el) return () => {};
-
-      const handleTouchStart = (e: TouchEvent) => {
-        startYRef.current = e.touches[0]?.clientY ?? null;
-      };
-
-      const handleTouchMove = (e: TouchEvent) => {
-        const startY = startYRef.current;
-        const currentY = e.touches[0]?.clientY;
-        if (startY === null || currentY === undefined) return;
-
-        const deltaY = currentY - startY;
-        const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
-
-        if (maxScrollTop <= 0) {
-          el.scrollTop = 0;
-          if (e.cancelable) e.preventDefault();
-          return;
-        }
-
-        if (deltaY > 0 && el.scrollTop <= 0) {
-          el.scrollTop = 0;
-          if (e.cancelable) e.preventDefault();
-        } else if (deltaY < 0 && el.scrollTop >= maxScrollTop) {
-          el.scrollTop = maxScrollTop;
-          if (e.cancelable) e.preventDefault();
-        }
-      };
-
-      el.addEventListener("touchstart", handleTouchStart, { passive: true });
-      el.addEventListener("touchmove", handleTouchMove, { passive: false });
-
-      return () => {
-        el.removeEventListener("touchstart", handleTouchStart);
-        el.removeEventListener("touchmove", handleTouchMove);
-      };
-    };
-
-    const cleanupModal = attachStrictScrollGuard(
-      modalScrollRef.current,
-      touchStartYRef
-    );
-    const cleanupBadges = badgesModalOpen
-      ? attachStrictScrollGuard(badgesScrollRef.current, badgesTouchStartYRef)
-      : () => {};
-
-    return () => {
-      cleanupModal();
-      cleanupBadges();
-    };
-  }, [open, badgesModalOpen, tab, missionCategory, selectedArticle]);
-
-  // Inserta una única notificación al reclamar el marco o la insignia
   const insertRewardNotification = useCallback(
     async (patchKey: string) => {
       if (!user) return;
-      const { error } = await supabase.from("notifications").insert({
+      await supabase.from("notifications").insert({
         recipient_id: user.id,
         sender_id: user.id,
         type: "reward_unlocked",
         read: false,
         patch_id: patchKey,
       });
-
-      if (error) {
-        console.error("Error insertando notificación de recompensa:", error);
-      }
     },
     [user]
   );
 
-  const isMissionClaimed = (missionId: string) => localClaimedIds.has(missionId);
-
   const handleClaimMission = async (mission: MissionItem) => {
-    if (!user) return;
-    if (isMissionClaimed(mission.id)) return;
-
-    const currentValue = metrics[mission.metricKey] || 0;
-    if (currentValue < mission.goal) return;
+    if (!user || localClaimedIds.has(mission.id)) return;
+    if ((metrics[mission.metricKey] || 0) < mission.goal) return;
 
     setClaimingId(mission.id);
     try {
@@ -826,29 +515,19 @@ export default function PatchNotesAndMissionsModal({
         reward_frame_id: mission.rewardFrameId,
         claimed_at: new Date().toISOString(),
       });
-
       if (error) throw error;
 
       await insertRewardNotification(`reward:frame:${mission.rewardFrameId}`);
-
-      setLocalClaimedIds((prev) => {
-        const next = new Set(prev);
-        next.add(mission.id);
-        return next;
-      });
+      setLocalClaimedIds((prev) => new Set(prev).add(mission.id));
       onMissionClaimed(mission.id, mission.rewardFrameId);
-    } catch (err) {
-      console.error("Error al reclamar misión:", err);
     } finally {
       setClaimingId(null);
     }
   };
 
   const handleClaimWeeklyMission = async (mission: WeeklyMissionItem) => {
-    if (!user) return;
-    if (weeklyClaimedIds.has(mission.id)) return;
-    const currentValue = weeklyMetrics[mission.metricKey] || 0;
-    if (currentValue < mission.goal) return;
+    if (!user || weeklyClaimedIds.has(mission.id)) return;
+    if ((weeklyMetrics[mission.metricKey] || 0) < mission.goal) return;
 
     setClaimingWeeklyId(mission.id);
     try {
@@ -859,17 +538,11 @@ export default function PatchNotesAndMissionsModal({
         points_earned: mission.points,
         claimed_at: new Date().toISOString(),
       });
+      if (error) return;
 
-      if (error) {
-        console.error("Error guardando misión semanal en Supabase:", error);
-        return;
-      }
-
-      const nextSet = new Set(weeklyClaimedIds);
-      nextSet.add(mission.id);
-      setWeeklyClaimedIds(nextSet);
-
+      const nextSet = new Set(weeklyClaimedIds).add(mission.id);
       const nextPoints = totalPoints + mission.points;
+      setWeeklyClaimedIds(nextSet);
       setTotalPoints(nextPoints);
 
       try {
@@ -884,8 +557,7 @@ export default function PatchNotesAndMissionsModal({
   };
 
   const handleClaimBadgeMilestone = async (milestone: BadgeMilestone) => {
-    if (!user) return;
-    if (unlockedBadgeIds.has(milestone.badgeId)) return;
+    if (!user || unlockedBadgeIds.has(milestone.badgeId)) return;
     if (totalPoints < milestone.points) return;
 
     setClaimingBadgeId(milestone.badgeId);
@@ -896,20 +568,17 @@ export default function PatchNotesAndMissionsModal({
         points_required: milestone.points,
         claimed_at: new Date().toISOString(),
       });
-
-      if (error) {
-        console.error("Error guardando insignia en Supabase:", error);
-        return;
-      }
+      if (error) return;
 
       await insertRewardNotification(`reward:badge:${milestone.badgeId}`);
-
-      const nextBadges = new Set(unlockedBadgeIds);
-      nextBadges.add(milestone.badgeId);
+      const nextBadges = new Set(unlockedBadgeIds).add(milestone.badgeId);
       setUnlockedBadgeIds(nextBadges);
 
       try {
-        localStorage.setItem(badgesStorageKey, JSON.stringify(Array.from(nextBadges)));
+        localStorage.setItem(
+          badgesStorageKey,
+          JSON.stringify(Array.from(nextBadges))
+        );
       } catch {
         // ignorar error de storage
       }
@@ -926,15 +595,11 @@ export default function PatchNotesAndMissionsModal({
 
   const topFadeMask =
     "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 52%, rgba(0,0,0,0) 100%)";
-
-  const bottomFadeMask =
-    "linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 55%, rgba(0,0,0,0) 100%)";
-
   const horizontalEdgeFadeMask =
     "linear-gradient(to right, rgba(0,0,0,0) 0%, rgba(0,0,0,1) 7%, rgba(0,0,0,1) 93%, rgba(0,0,0,0) 100%)";
 
   const closeAriaLabel = lang === "en" ? "Close" : "Cerrar";
-  const maxMilestone = BADGE_MILESTONES[BADGE_MILESTONES.length - 1].points; // 1000
+  const maxMilestone = BADGE_MILESTONES[BADGE_MILESTONES.length - 1].points;
   const milestoneBarPct =
     totalPoints <= 0
       ? 0
@@ -953,7 +618,6 @@ export default function PatchNotesAndMissionsModal({
           onClick={onClose}
           className="fixed inset-0 z-[120] flex touch-none items-end justify-center overscroll-none bg-black/50 backdrop-blur-md sm:items-center sm:p-4"
         >
-          {/* Mensaje emergente arriba estilo iOS al desbloquear insignia */}
           <AnimatePresence>
             {iosToast && (
               <motion.div
@@ -994,26 +658,6 @@ export default function PatchNotesAndMissionsModal({
                 e.preventDefault();
               }
             }}
-            onTouchStart={(e) => {
-              touchStartYRef.current = e.touches[0]?.clientY ?? null;
-            }}
-            onTouchMove={(e) => {
-              const el = e.currentTarget;
-              const currentY = e.touches[0]?.clientY;
-              const startY = touchStartYRef.current;
-              if (currentY === undefined || startY === null) return;
-
-              const deltaY = currentY - startY;
-              const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
-
-              if (deltaY > 0 && el.scrollTop <= 0) {
-                el.scrollTop = 0;
-                if (e.cancelable) e.preventDefault();
-              } else if (deltaY < 0 && el.scrollTop >= maxScrollTop) {
-                el.scrollTop = maxScrollTop;
-                if (e.cancelable) e.preventDefault();
-              }
-            }}
             onClick={(e) => e.stopPropagation()}
             initial={{ y: "100%", scale: 0.98 }}
             animate={{ y: 0, scale: 1 }}
@@ -1027,7 +671,6 @@ export default function PatchNotesAndMissionsModal({
             }}
             className="flex w-full max-w-[480px] touch-pan-y flex-col overflow-y-auto overscroll-none rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.28)] sm:rounded-[34px]"
           >
-            {/* Header sticky: fondo con blur y máscara 100% -> 0% atrás, controles al 100% delante */}
             <div className="sticky top-0 z-20 shrink-0 rounded-t-[34px] px-5 pb-6 pt-3">
               <div
                 aria-hidden="true"
@@ -1045,14 +688,7 @@ export default function PatchNotesAndMissionsModal({
               <div className="relative z-10 mx-auto mb-2.5 h-1 w-9 rounded-full bg-black/15 sm:hidden" />
 
               {selectedArticle ? (
-                <motion.div
-                  key="article-header"
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.22, ease: iosEase }}
-                  className="relative z-10 flex items-center justify-between gap-2 opacity-100"
-                >
+                <div className="relative z-10 flex items-center justify-between gap-2">
                   <motion.button
                     type="button"
                     aria-label={
@@ -1060,14 +696,13 @@ export default function PatchNotesAndMissionsModal({
                     }
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.9 }}
-                    transition={iosSpring}
                     onClick={() => setSelectedArticle(null)}
                     style={{
                       backgroundColor: "var(--bg-surface)",
                       color: "var(--text-primary)",
                       borderColor: "var(--border-subtle)",
                     }}
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border opacity-100 shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
                   >
                     <ArrowLeft size={16} strokeWidth={2.4} />
                   </motion.button>
@@ -1077,29 +712,21 @@ export default function PatchNotesAndMissionsModal({
                     aria-label={closeAriaLabel}
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.9 }}
-                    transition={iosSpring}
                     onClick={onClose}
                     style={{
                       backgroundColor: "var(--bg-surface)",
                       color: "var(--text-secondary)",
                       borderColor: "var(--border-subtle)",
                     }}
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border opacity-100 shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
                   >
                     <X size={16} strokeWidth={2.4} />
                   </motion.button>
-                </motion.div>
+                </div>
               ) : (
-                <motion.div
-                  key="main-header"
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.22, ease: iosEase }}
-                  className="relative z-10 opacity-100"
-                >
-                  <div className="mb-3 flex items-center justify-between opacity-100">
-                    <div className="flex items-center gap-2 opacity-100">
+                <div className="relative z-10">
+                  <div className="mb-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
                       <Sparkles
                         size={19}
                         style={{ color: "var(--accent-text)" }}
@@ -1127,21 +754,20 @@ export default function PatchNotesAndMissionsModal({
                       aria-label={closeAriaLabel}
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.9 }}
-                      transition={iosSpring}
                       onClick={onClose}
                       style={{
                         backgroundColor: "var(--bg-surface)",
                         color: "var(--text-secondary)",
                         borderColor: "var(--border-subtle)",
                       }}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border text-xs font-extrabold opacity-100 shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border text-xs font-extrabold shadow-[0_2px_10px_rgba(0,0,0,0.08)]"
                     >
                       <X size={16} strokeWidth={2.4} />
                     </motion.button>
                   </div>
 
-                  <div className="flex flex-col opacity-100">
-                    <div className="flex items-center opacity-100">
+                  <div className="flex flex-col">
+                    <div className="flex items-center">
                       <AnimatePresence initial={false}>
                         {tab === "missions" && (
                           <motion.button
@@ -1203,10 +829,8 @@ export default function PatchNotesAndMissionsModal({
                             <button
                               type="button"
                               onClick={() => handleSelectScrollView("news")}
-                              style={{
-                                color: "var(--accent-on-primary)",
-                              }}
-                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold transition-colors duration-200"
+                              style={{ color: "var(--accent-on-primary)" }}
+                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
                             >
                               <motion.div
                                 layoutId="patch-modal-active-tab"
@@ -1223,35 +847,18 @@ export default function PatchNotesAndMissionsModal({
                             <button
                               type="button"
                               onClick={() => handleSelectScrollView("frames")}
-                              style={{
-                                color: "var(--text-muted)",
-                              }}
-                              className="relative z-[1] flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold transition-colors duration-200"
+                              style={{ color: "var(--text-muted)" }}
+                              className="relative z-[1] flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
                             >
-                              <span className="relative z-[1] inline-flex items-center gap-1.5">
-                                <span>
-                                  {lang === "en" ? "Missions" : "Misiones"}
-                                </span>
-
-                                <motion.span
-                                  animate={{
-                                    scale: [1, 1.06, 1],
-                                    opacity: [0.9, 1, 0.9],
-                                  }}
-                                  transition={{
-                                    duration: 2.2,
-                                    repeat: Infinity,
-                                    ease: "easeInOut",
-                                  }}
-                                  style={{
-                                    backgroundColor: "var(--accent-soft)",
-                                    color: "var(--accent-text)",
-                                    boxShadow: "0 0 10px var(--accent-ring)",
-                                  }}
-                                  className="rounded-full px-1.5 py-[1px] text-[9px] font-black uppercase tracking-wider"
-                                >
-                                  {lang === "en" ? "New" : "Nuevo"}
-                                </motion.span>
+                              <span>{lang === "en" ? "Missions" : "Misiones"}</span>
+                              <span
+                                style={{
+                                  backgroundColor: "var(--accent-soft)",
+                                  color: "var(--accent-text)",
+                                }}
+                                className="rounded-full px-1.5 py-[1px] text-[9px] font-black uppercase tracking-wider"
+                              >
+                                {lang === "en" ? "New" : "Nuevo"}
                               </span>
                             </button>
                           </>
@@ -1266,7 +873,7 @@ export default function PatchNotesAndMissionsModal({
                                     ? "var(--accent-on-primary)"
                                     : "var(--text-muted)",
                               }}
-                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold transition-colors duration-200"
+                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
                             >
                               {missionCategory === "frames" && (
                                 <motion.div
@@ -1291,7 +898,7 @@ export default function PatchNotesAndMissionsModal({
                                     ? "var(--accent-on-primary)"
                                     : "var(--text-muted)",
                               }}
-                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold transition-colors duration-200"
+                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
                             >
                               {missionCategory === "weekly" && (
                                 <motion.div
@@ -1311,792 +918,417 @@ export default function PatchNotesAndMissionsModal({
                       </motion.div>
                     </div>
 
-                    {/* Píldora de metas visible únicamente en Semanales */}
-                    <AnimatePresence initial={false}>
-                      {tab === "missions" && missionCategory === "weekly" && (
-                        <motion.div
-                          key="weekly-milestones-pill-wrapper"
-                          initial={{ opacity: 0, y: -6, height: 0, marginTop: 0 }}
-                          animate={{ opacity: 1, y: 0, height: "auto", marginTop: 14 }}
-                          exit={{ opacity: 0, y: -6, height: 0, marginTop: 0 }}
-                          transition={iosSwitchSpring}
-                          className="overflow-hidden"
+                    {tab === "missions" && missionCategory === "weekly" && (
+                      <div className="mt-3.5">
+                        <motion.button
+                          type="button"
+                          whileTap={{ scale: 0.985 }}
+                          onClick={() => setBadgesModalOpen(true)}
+                          style={{
+                            backgroundColor: "var(--bg-surface)",
+                            borderColor: "var(--border-subtle)",
+                            color: "var(--text-primary)",
+                          }}
+                          className="flex w-full cursor-pointer items-center gap-3 rounded-full border px-4 py-3.5 text-left shadow-[0_6px_18px_rgba(0,0,0,0.06)]"
                         >
-                          <motion.button
-                            type="button"
-                            whileTap={{ scale: 0.985 }}
-                            onClick={() => setBadgesModalOpen(true)}
-                            style={{
-                              backgroundColor: "var(--bg-surface)",
-                              borderColor: "var(--border-subtle)",
-                              color: "var(--text-primary)",
-                            }}
-                            className="flex w-full cursor-pointer items-center gap-3 rounded-full border px-4 py-3.5 text-left shadow-[0_6px_18px_rgba(0,0,0,0.06)]"
-                          >
-                            <div className="flex shrink-0 items-center gap-1.5 pr-1">
-                              <span
-                                style={{
-                                  backgroundColor: "var(--accent-soft)",
-                                  color: "var(--accent-text)",
-                                }}
-                                className="flex h-7 w-7 items-center justify-center rounded-full"
-                              >
-                                <Award size={15} strokeWidth={2.5} />
-                              </span>
-                              <span className="text-xs font-black tracking-[-0.2px]">
-                                {totalPoints} pts
-                              </span>
-                            </div>
-
-                            <div
+                          <div className="flex shrink-0 items-center gap-1.5 pr-1">
+                            <span
                               style={{
-                                WebkitMaskImage: horizontalEdgeFadeMask,
-                                maskImage: horizontalEdgeFadeMask,
+                                backgroundColor: "var(--accent-soft)",
+                                color: "var(--accent-text)",
                               }}
-                              className="min-w-0 flex-1 overflow-x-auto px-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                              className="flex h-7 w-7 items-center justify-center rounded-full"
                             >
-                              <div className="flex min-w-[440px] flex-col gap-2 px-3">
+                              <Award size={15} strokeWidth={2.5} />
+                            </span>
+                            <span className="text-xs font-black tracking-[-0.2px]">
+                              {totalPoints} pts
+                            </span>
+                          </div>
+
+                          <div
+                            style={{
+                              WebkitMaskImage: horizontalEdgeFadeMask,
+                              maskImage: horizontalEdgeFadeMask,
+                            }}
+                            className="min-w-0 flex-1 overflow-x-auto px-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                          >
+                            <div className="flex min-w-[440px] flex-col gap-2 px-3">
+                              <div
+                                style={{ backgroundColor: "var(--bg-pill)" }}
+                                className="h-2.5 w-full overflow-hidden rounded-full"
+                              >
                                 <div
-                                  style={{ backgroundColor: "var(--bg-pill)" }}
-                                  className="h-2.5 w-full overflow-hidden rounded-full"
-                                >
-                                  <div
-                                    style={{
-                                      width: `${milestoneBarPct}%`,
-                                      background: "var(--accent-gradient)",
-                                    }}
-                                    className="h-full rounded-full transition-all duration-300"
-                                  />
-                                </div>
-                                <div className="flex items-center justify-between gap-3 text-[11px] font-extrabold">
-                                  {BADGE_MILESTONES.map((m) => {
-                                    const reached = totalPoints >= m.points;
-                                    return (
-                                      <span
-                                        key={m.points}
-                                        style={{
-                                          color: reached
-                                            ? "var(--accent-text)"
-                                            : "var(--text-muted)",
-                                        }}
-                                        className="shrink-0"
-                                      >
-                                        {m.emoji} {m.points}
-                                      </span>
-                                    );
-                                  })}
-                                </div>
+                                  style={{
+                                    width: `${milestoneBarPct}%`,
+                                    background: "var(--accent-gradient)",
+                                  }}
+                                  className="h-full rounded-full transition-all duration-300"
+                                />
+                              </div>
+                              <div className="flex items-center justify-between gap-3 text-[11px] font-extrabold">
+                                {BADGE_MILESTONES.map((m) => {
+                                  const reached = totalPoints >= m.points;
+                                  return (
+                                    <span
+                                      key={m.points}
+                                      style={{
+                                        color: reached
+                                          ? "var(--accent-text)"
+                                          : "var(--text-muted)",
+                                      }}
+                                      className="shrink-0"
+                                    >
+                                      {m.emoji} {m.points}
+                                    </span>
+                                  );
+                                })}
                               </div>
                             </div>
-                          </motion.button>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                          </div>
+                        </motion.button>
+                      </div>
+                    )}
                   </div>
-                </motion.div>
+                </div>
               )}
             </div>
 
-            <div className="flex-1 px-5 pt-2 pb-8">
-              <AnimatePresence mode="wait" initial={false}>
-                {selectedArticle ? (
-                  <motion.article
-                    key={`article-${selectedArticle.id}-${lang}`}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.25, ease: iosEase }}
-                    className="flex flex-col gap-4"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
+            <div className="flex-1 px-5 pb-8 pt-2">
+              {selectedArticle ? (
+                <PatchNotesArticleView article={selectedArticle} lang={lang} />
+              ) : tab === "news" ? (
+                <div className="flex flex-col gap-3">
+                  {PATCH_NOTES.map((note) => (
+                    <motion.button
+                      key={note.id}
+                      type="button"
+                      whileHover={{ y: -1 }}
+                      whileTap={{ scale: 0.985 }}
+                      onClick={() => setSelectedArticle(note)}
+                      style={{
+                        backgroundColor: "var(--bg-surface)",
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-primary)",
+                      }}
+                      className="flex w-full cursor-pointer flex-col items-start rounded-[24px] border p-4 text-left shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
                         <span
                           style={{
                             backgroundColor: "var(--accent-soft)",
                             color: "var(--accent-text)",
                           }}
-                          className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black"
+                          className="rounded-full px-2.5 py-0.5 text-[11px] font-black"
                         >
-                          <BookOpen size={12} />v{selectedArticle.version}
+                          v{note.version}
                         </span>
                         <span
                           style={{ color: "var(--text-muted)" }}
-                          className="text-xs font-semibold"
+                          className="text-[11px] font-semibold"
                         >
-                          {selectedArticle.date}
+                          {note.date}
                         </span>
                       </div>
 
-                      <h1 className="m-0 mt-2.5 text-[24px] font-black leading-tight tracking-[-0.4px]">
-                        {selectedArticle.title[lang]}
-                      </h1>
-                    </div>
+                      <h3 className="m-0 mt-2 text-base font-black">
+                        {note.title[lang]}
+                      </h3>
+                      <p
+                        style={{ color: "var(--text-secondary)" }}
+                        className="m-0 mt-1 line-clamp-2 text-xs leading-relaxed"
+                      >
+                        {note.summary[lang]}
+                      </p>
 
-                    <p
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--text-secondary)",
-                      }}
-                      className="m-0 rounded-[22px] border p-4 text-sm font-semibold leading-relaxed"
-                    >
-                      {selectedArticle.summary[lang]}
-                    </p>
+                      <span
+                        style={{ color: "var(--accent-text)" }}
+                        className="mt-2.5 text-xs font-extrabold"
+                      >
+                        {lang === "en" ? "Read article →" : "Leer artículo →"}
+                      </span>
+                    </motion.button>
+                  ))}
+                </div>
+              ) : missionCategory === "frames" ? (
+                <div className="flex flex-col gap-3">
+                  {ACTIVE_MISSIONS.map((mission) => {
+                    const isClaimed = localClaimedIds.has(mission.id);
+                    const rawCount = metrics[mission.metricKey] || 0;
+                    const progress = Math.min(rawCount, mission.goal);
+                    const canClaim = !isClaimed && rawCount >= mission.goal;
+                    const pct = Math.round((progress / mission.goal) * 100);
+                    const rewardFrame = getFrameDefinition(
+                      mission.rewardFrameId
+                    );
+                    const frameColor = rewardFrame?.color || "#FF6B35";
+                    const frameLabel = getFrameName(rewardFrame, lang);
+                    const useDarkTextOnFrame = Boolean(
+                      rewardFrame?.lightTextOnBadge ||
+                        frameColor === "#D9F99D" ||
+                        frameColor === "#A3E635"
+                    );
 
-                    {selectedArticle.sections.map((sec, i) => (
-                      <motion.div
-                        key={i}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: 0.24,
-                          ease: iosEase,
-                          delay: Math.min(i * 0.04, 0.16),
-                        }}
+                    return (
+                      <div
+                        key={mission.id}
                         style={{
                           backgroundColor: "var(--bg-surface)",
                           borderColor: "var(--border-subtle)",
                         }}
-                        className="rounded-[22px] border p-4"
+                        className="rounded-[24px] border p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
                       >
-                        <h3 className="m-0 mb-2 text-base font-extrabold">
-                          {sec.heading[lang]}
-                        </h3>
-                        <div className="flex flex-col gap-2">
-                          {sec.paragraphs.map((p, j) => (
-                            <p
-                              key={j}
-                              style={{ color: "var(--text-secondary)" }}
-                              className="m-0 text-sm leading-relaxed"
-                            >
-                              {p[lang]}
-                            </p>
-                          ))}
-                        </div>
-                      </motion.div>
-                    ))}
-                  </motion.article>
-                ) : tab === "news" ? (
-                  <motion.div
-                    key={`tab-news-${lang}`}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.22, ease: iosEase }}
-                    className="flex flex-col gap-3"
-                  >
-                    {PATCH_NOTES.map((note, idx) => (
-                      <motion.button
-                        key={note.id}
-                        type="button"
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: 0.22,
-                          ease: iosEase,
-                          delay: Math.min(idx * 0.03, 0.15),
-                        }}
-                        whileHover={{ y: -1 }}
-                        whileTap={{ scale: 0.985 }}
-                        onClick={() => setSelectedArticle(note)}
-                        style={{
-                          backgroundColor: "var(--bg-surface)",
-                          borderColor: "var(--border-subtle)",
-                          color: "var(--text-primary)",
-                        }}
-                        className="flex w-full cursor-pointer flex-col items-start rounded-[24px] border p-4 text-left shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
-                      >
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <span
-                            style={{
-                              backgroundColor: "var(--accent-soft)",
-                              color: "var(--accent-text)",
-                            }}
-                            className="rounded-full px-2.5 py-0.5 text-[11px] font-black"
-                          >
-                            v{note.version}
-                          </span>
-                          <span
-                            style={{ color: "var(--text-muted)" }}
-                            className="text-[11px] font-semibold"
-                          >
-                            {note.date}
-                          </span>
-                        </div>
-
-                        <h3 className="m-0 mt-2 text-base font-black">
-                          {note.title[lang]}
-                        </h3>
-                        <p
-                          style={{ color: "var(--text-secondary)" }}
-                          className="m-0 mt-1 line-clamp-2 text-xs leading-relaxed"
-                        >
-                          {note.summary[lang]}
-                        </p>
-
-                        <span
-                          style={{ color: "var(--accent-text)" }}
-                          className="mt-2.5 text-xs font-extrabold"
-                        >
-                          {lang === "en" ? "Read article →" : "Leer artículo →"}
-                        </span>
-                      </motion.button>
-                    ))}
-                  </motion.div>
-                ) : missionCategory === "frames" ? (
-                  <motion.div
-                    key={`tab-missions-frames-${lang}`}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.22, ease: iosEase }}
-                    className="flex flex-col gap-3"
-                  >
-                    {ACTIVE_MISSIONS.map((mission, idx) => {
-                      const isClaimed = isMissionClaimed(mission.id);
-                      const rawCount = metrics[mission.metricKey] || 0;
-                      const progress = Math.min(rawCount, mission.goal);
-                      const canClaim = !isClaimed && rawCount >= mission.goal;
-                      const pct = Math.round((progress / mission.goal) * 100);
-                      const rewardFrame = getFrameDefinition(
-                        mission.rewardFrameId
-                      );
-                      const frameColor = rewardFrame?.color || "#FF6B35";
-                      const frameLabel = getFrameName(rewardFrame, lang);
-                      const useDarkTextOnFrame = Boolean(
-                        rewardFrame?.lightTextOnBadge ||
-                          frameColor === "#D9F99D" ||
-                          frameColor === "#A3E635"
-                      );
-
-                      return (
-                        <motion.div
-                          key={mission.id}
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            duration: 0.22,
-                            ease: iosEase,
-                            delay: Math.min(idx * 0.04, 0.16),
-                          }}
-                          style={{
-                            backgroundColor: "var(--bg-surface)",
-                            borderColor: "var(--border-subtle)",
-                            boxShadow: canClaim
-                              ? `0 6px 24px ${frameColor}28`
-                              : "0 2px 10px rgba(0,0,0,0.03)",
-                          }}
-                          className="rounded-[24px] border p-4 transition-shadow"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  style={{
-                                    background:
-                                      rewardFrame?.badgeGradient || frameColor,
-                                    boxShadow: `0 0 10px ${frameColor}88`,
-                                  }}
-                                  className="inline-block h-2.5 w-2.5 rounded-full"
-                                />
-                                <Trophy
-                                  size={14}
-                                  style={{ color: frameColor }}
-                                />
-                                <span
-                                  style={{ color: frameColor }}
-                                  className="text-[11px] font-extrabold uppercase tracking-wider"
-                                >
-                                  {frameLabel}
-                                </span>
-                              </div>
-
-                              <h3 className="m-0 mt-1 text-base font-black">
-                                {mission.title[lang]}
-                              </h3>
-                              <p
-                                style={{ color: "var(--text-secondary)" }}
-                                className="m-0 mt-1 text-xs leading-relaxed"
-                              >
-                                {mission.description[lang]}
-                              </p>
-                            </div>
-
-                            {isClaimed ? (
-                              <motion.span
-                                initial={{ scale: 0.92, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                transition={iosSpring}
-                                style={{
-                                  backgroundColor: "rgba(52, 199, 89, 0.14)",
-                                  color: "#34C759",
-                                }}
-                                className="inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-2 text-xs font-black"
-                              >
-                                <Check size={14} />
-                                {lang === "en" ? "Claimed" : "Reclamado"}
-                              </motion.span>
-                            ) : canClaim ? (
-                              <motion.button
-                                type="button"
-                                whileHover={{ scale: 1.04 }}
-                                whileTap={{ scale: 0.94 }}
-                                transition={iosSpring}
-                                disabled={claimingId === mission.id}
-                                onClick={() => handleClaimMission(mission)}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span
                                 style={{
                                   background:
                                     rewardFrame?.badgeGradient || frameColor,
-                                  color: useDarkTextOnFrame
-                                    ? "#18181B"
-                                    : "#FFFFFF",
-                                  boxShadow: `0 6px 20px ${frameColor}55`,
                                 }}
-                                className="shrink-0 cursor-pointer rounded-full border-none px-4 py-2 text-xs font-black disabled:opacity-60"
-                              >
-                                {claimingId === mission.id
-                                  ? "..."
-                                  : lang === "en"
-                                  ? "Claim"
-                                  : "Reclamar"}
-                              </motion.button>
-                            ) : (
+                                className="inline-block h-2.5 w-2.5 rounded-full"
+                              />
+                              <Trophy size={14} style={{ color: frameColor }} />
                               <span
-                                style={{
-                                  backgroundColor: "var(--bg-pill)",
-                                  color: "var(--text-muted)",
-                                }}
-                                className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold"
+                                style={{ color: frameColor }}
+                                className="text-[11px] font-extrabold uppercase tracking-wider"
                               >
-                                <Lock size={13} />
-                                {progress}/{mission.goal}
+                                {frameLabel}
                               </span>
-                            )}
+                            </div>
+
+                            <h3 className="m-0 mt-1 text-base font-black">
+                              {mission.title[lang]}
+                            </h3>
+                            <p
+                              style={{ color: "var(--text-secondary)" }}
+                              className="m-0 mt-1 text-xs leading-relaxed"
+                            >
+                              {mission.description[lang]}
+                            </p>
                           </div>
 
-                          <div
-                            style={{ backgroundColor: "var(--bg-pill)" }}
-                            className="mt-3.5 h-2 w-full overflow-hidden rounded-full"
-                          >
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: `${pct}%` }}
-                              transition={{ duration: 0.45, ease: iosEase }}
+                          {isClaimed ? (
+                            <span
+                              style={{
+                                backgroundColor: "rgba(52, 199, 89, 0.14)",
+                                color: "#34C759",
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-2 text-xs font-black"
+                            >
+                              <Check size={14} />
+                              {lang === "en" ? "Claimed" : "Reclamado"}
+                            </span>
+                          ) : canClaim ? (
+                            <motion.button
+                              type="button"
+                              whileHover={{ scale: 1.04 }}
+                              whileTap={{ scale: 0.94 }}
+                              disabled={claimingId === mission.id}
+                              onClick={() => handleClaimMission(mission)}
                               style={{
                                 background:
                                   rewardFrame?.badgeGradient || frameColor,
-                                boxShadow:
-                                  pct > 0 ? `0 0 10px ${frameColor}66` : undefined,
+                                color: useDarkTextOnFrame
+                                  ? "#18181B"
+                                  : "#FFFFFF",
                               }}
-                              className="h-full rounded-full"
-                            />
-                          </div>
-                        </motion.div>
-                      );
-                    })}
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key={`tab-missions-weekly-${lang}-${weekKey}`}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.22, ease: iosEase }}
-                    className="flex flex-col gap-3"
-                  >
-                    {/* Resumen semanal: 10 pts c/u, 30 pts máx, reinicio cada lunes */}
-                    <div
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        borderColor: "var(--border-subtle)",
-                      }}
-                      className="flex items-center justify-between gap-2 rounded-[22px] border px-4 py-3.5"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <CalendarClock
-                            size={15}
-                            style={{ color: "var(--accent-text)" }}
-                          />
-                          <span className="text-[13px] font-black">
-                            {lang === "en"
-                              ? `Weekly: ${weeklyEarnedPoints}/${WEEKLY_MAX_POINTS} pts`
-                              : `Semanal: ${weeklyEarnedPoints}/${WEEKLY_MAX_POINTS} pts`}
-                          </span>
-                        </div>
-                        <p
-                          style={{ color: "var(--text-muted)" }}
-                          className="m-0 mt-0.5 text-xs font-semibold"
-                        >
-                          {lang === "en"
-                            ? `Resets Monday (${nextResetLabel})`
-                            : `Reinicia el lunes (${nextResetLabel})`}
-                        </p>
-                      </div>
-
-                      <span
-                        style={{
-                          backgroundColor: "var(--accent-soft)",
-                          color: "var(--accent-text)",
-                        }}
-                        className="shrink-0 rounded-full px-3 py-1 text-xs font-black"
-                      >
-                        {weeklyClaimedIds.size}/{WEEKLY_MISSIONS.length}
-                      </span>
-                    </div>
-
-                    {WEEKLY_MISSIONS.map((mission, idx) => {
-                      const isClaimed = weeklyClaimedIds.has(mission.id);
-                      const rawCount = weeklyMetrics[mission.metricKey] || 0;
-                      const progress = Math.min(rawCount, mission.goal);
-                      const canClaim = !isClaimed && rawCount >= mission.goal;
-                      const pct = Math.round((progress / mission.goal) * 100);
-
-                      return (
-                        <motion.div
-                          key={mission.id}
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            duration: 0.22,
-                            ease: iosEase,
-                            delay: Math.min(idx * 0.04, 0.16),
-                          }}
-                          style={{
-                            backgroundColor: "var(--bg-surface)",
-                            borderColor: "var(--border-subtle)",
-                          }}
-                          className="rounded-[24px] border p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-sm leading-none">
-                                  {mission.icon}
-                                </span>
-                                <span
-                                  style={{ color: "var(--accent-text)" }}
-                                  className="text-xs font-extrabold uppercase tracking-wider"
-                                >
-                                  +{mission.points}{" "}
-                                  {lang === "en" ? "pts" : "puntos"}
-                                </span>
-                              </div>
-
-                              <h3 className="m-0 mt-1 text-base font-black">
-                                {mission.title[lang]}
-                              </h3>
-                              <p
-                                style={{ color: "var(--text-secondary)" }}
-                                className="m-0 mt-1 text-[13px] leading-relaxed"
-                              >
-                                {mission.description[lang]}
-                              </p>
-                            </div>
-
-                            {isClaimed ? (
-                              <motion.span
-                                initial={{ scale: 0.92, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                transition={iosSpring}
-                                style={{
-                                  backgroundColor: "rgba(52, 199, 89, 0.14)",
-                                  color: "#34C759",
-                                }}
-                                className="inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-2 text-xs font-black"
-                              >
-                                <Check size={14} />
-                                {lang === "en" ? "Claimed" : "Reclamado"}
-                              </motion.span>
-                            ) : canClaim ? (
-                              <motion.button
-                                type="button"
-                                whileHover={{ scale: 1.04 }}
-                                whileTap={{ scale: 0.94 }}
-                                transition={iosSpring}
-                                disabled={claimingWeeklyId === mission.id}
-                                onClick={() => handleClaimWeeklyMission(mission)}
-                                style={{
-                                  background: "var(--accent-gradient)",
-                                  color: "var(--accent-on-primary)",
-                                  boxShadow: "0 6px 18px var(--accent-ring)",
-                                }}
-                                className="shrink-0 cursor-pointer rounded-full border-none px-4 py-2 text-xs font-black disabled:opacity-60"
-                              >
-                                {claimingWeeklyId === mission.id
-                                  ? "..."
-                                  : lang === "en"
-                                  ? "Claim"
-                                  : "Reclamar"}
-                              </motion.button>
-                            ) : (
-                              <span
-                                style={{
-                                  backgroundColor: "var(--bg-pill)",
-                                  color: "var(--text-muted)",
-                                }}
-                                className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold"
-                              >
-                                <Lock size={13} />
-                                {progress}/{mission.goal}
-                              </span>
-                            )}
-                          </div>
-
-                          <div
-                            style={{ backgroundColor: "var(--bg-pill)" }}
-                            className="mt-3.5 h-2 w-full overflow-hidden rounded-full"
-                          >
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: `${pct}%` }}
-                              transition={{ duration: 0.45, ease: iosEase }}
+                              className="shrink-0 cursor-pointer rounded-full border-none px-4 py-2 text-xs font-black disabled:opacity-60"
+                            >
+                              {claimingId === mission.id
+                                ? "..."
+                                : lang === "en"
+                                ? "Claim"
+                                : "Reclamar"}
+                            </motion.button>
+                          ) : (
+                            <span
                               style={{
-                                background: "var(--accent-gradient)",
+                                backgroundColor: "var(--bg-pill)",
+                                color: "var(--text-muted)",
                               }}
-                              className="h-full rounded-full"
-                            />
-                          </div>
-                        </motion.div>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold"
+                            >
+                              <Lock size={13} />
+                              {progress}/{mission.goal}
+                            </span>
+                          )}
+                        </div>
 
-            {/* Ventana superpuesta encima del modal con detalle de metas e insignias */}
-            <AnimatePresence>
-              {badgesModalOpen && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.2, ease: iosEase }}
-                  onClick={() => setBadgesModalOpen(false)}
-                  onWheel={(e) => e.stopPropagation()}
-                  onTouchMove={(e) => e.stopPropagation()}
-                  className="fixed inset-0 z-[140] flex touch-none items-end justify-center overscroll-none bg-black/55 p-3 backdrop-blur-md sm:items-center sm:p-5"
-                >
-                  <motion.div
-                    ref={badgesScrollRef}
-                    onScroll={(e) => clampScrollBounds(e.currentTarget)}
-                    onWheel={(e) => {
-                      e.stopPropagation();
-                      const el = e.currentTarget;
-                      const maxScrollTop = Math.max(
-                        0,
-                        el.scrollHeight - el.clientHeight
-                      );
-                      if (e.deltaY < 0 && el.scrollTop <= 0) {
-                        el.scrollTop = 0;
-                        e.preventDefault();
-                      } else if (e.deltaY > 0 && el.scrollTop >= maxScrollTop) {
-                        el.scrollTop = maxScrollTop;
-                        e.preventDefault();
-                      }
-                    }}
-                    onTouchStart={(e) => {
-                      e.stopPropagation();
-                      badgesTouchStartYRef.current =
-                        e.touches[0]?.clientY ?? null;
-                    }}
-                    onTouchMove={(e) => {
-                      e.stopPropagation();
-                      const el = e.currentTarget;
-                      const currentY = e.touches[0]?.clientY;
-                      const startY = badgesTouchStartYRef.current;
-                      if (currentY === undefined || startY === null) return;
-
-                      const deltaY = currentY - startY;
-                      const maxScrollTop = Math.max(
-                        0,
-                        el.scrollHeight - el.clientHeight
-                      );
-
-                      if (deltaY > 0 && el.scrollTop <= 0) {
-                        el.scrollTop = 0;
-                        if (e.cancelable) e.preventDefault();
-                      } else if (deltaY < 0 && el.scrollTop >= maxScrollTop) {
-                        el.scrollTop = maxScrollTop;
-                        if (e.cancelable) e.preventDefault();
-                      }
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                    initial={{ y: 24, opacity: 0, scale: 0.97 }}
-                    animate={{ y: 0, opacity: 1, scale: 1 }}
-                    exit={{ y: 18, opacity: 0, scale: 0.97 }}
-                    transition={iosSpring}
+                        <div
+                          style={{ backgroundColor: "var(--bg-pill)" }}
+                          className="mt-3.5 h-2 w-full overflow-hidden rounded-full"
+                        >
+                          <div
+                            style={{
+                              width: `${pct}%`,
+                              background:
+                                rewardFrame?.badgeGradient || frameColor,
+                            }}
+                            className="h-full rounded-full transition-all duration-300"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  <div
                     style={{
-                      backgroundColor: "var(--bg-subtle)",
-                      color: "var(--text-primary)",
+                      backgroundColor: "var(--bg-surface)",
                       borderColor: "var(--border-subtle)",
                     }}
-                    className="relative max-h-[82dvh] w-full max-w-[440px] touch-pan-y overflow-y-auto overscroll-none rounded-[30px] border shadow-[0_24px_60px_rgba(0,0,0,0.35)]"
+                    className="flex items-center justify-between gap-2 rounded-[22px] border px-4 py-3.5"
                   >
-                    {/* Header sticky estilo iOS 26 con degradé y blur */}
-                    <div className="sticky top-0 z-20 rounded-t-[30px] px-5 pb-4 pt-5">
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          backgroundColor:
-                            mode === "dark"
-                              ? "rgba(24, 24, 30, 0.92)"
-                              : "rgba(247, 247, 250, 0.92)",
-                          WebkitMaskImage: topFadeMask,
-                          maskImage: topFadeMask,
-                        }}
-                        className="pointer-events-none absolute inset-0 -z-[1] rounded-t-[30px] backdrop-blur-2xl backdrop-saturate-[180%]"
-                      />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <CalendarClock
+                          size={15}
+                          style={{ color: "var(--accent-text)" }}
+                        />
+                        <span className="text-[13px] font-black">
+                          {lang === "en"
+                            ? `Weekly: ${weeklyEarnedPoints}/${WEEKLY_MAX_POINTS} pts`
+                            : `Semanal: ${weeklyEarnedPoints}/${WEEKLY_MAX_POINTS} pts`}
+                        </span>
+                      </div>
+                      <p
+                        style={{ color: "var(--text-muted)" }}
+                        className="m-0 mt-0.5 text-xs font-semibold"
+                      >
+                        {lang === "en"
+                          ? `Resets Monday (${nextResetLabel})`
+                          : `Reinicia el lunes (${nextResetLabel})`}
+                      </p>
+                    </div>
 
-                      <div className="relative z-10 flex items-center justify-between gap-2">
-                        <div>
-                          <span
-                            style={{ color: "var(--accent-text)" }}
-                            className="text-xs font-black uppercase tracking-wider"
-                          >
-                            {totalPoints} {lang === "en" ? "points" : "puntos"}
-                          </span>
-                          <h3 className="m-0 text-[19px] font-black tracking-[-0.3px]">
-                            {lang === "en"
-                              ? "Milestones & Badges"
-                              : "Metas e Insignias"}
-                          </h3>
+                    <span
+                      style={{
+                        backgroundColor: "var(--accent-soft)",
+                        color: "var(--accent-text)",
+                      }}
+                      className="shrink-0 rounded-full px-3 py-1 text-xs font-black"
+                    >
+                      {weeklyClaimedIds.size}/{WEEKLY_MISSIONS.length}
+                    </span>
+                  </div>
+
+                  {WEEKLY_MISSIONS.map((mission) => {
+                    const isClaimed = weeklyClaimedIds.has(mission.id);
+                    const rawCount = weeklyMetrics[mission.metricKey] || 0;
+                    const progress = Math.min(rawCount, mission.goal);
+                    const canClaim = !isClaimed && rawCount >= mission.goal;
+                    const pct = Math.round((progress / mission.goal) * 100);
+
+                    return (
+                      <div
+                        key={mission.id}
+                        style={{
+                          backgroundColor: "var(--bg-surface)",
+                          borderColor: "var(--border-subtle)",
+                        }}
+                        className="rounded-[24px] border p-4 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-sm leading-none">
+                                {mission.icon}
+                              </span>
+                              <span
+                                style={{ color: "var(--accent-text)" }}
+                                className="text-xs font-extrabold uppercase tracking-wider"
+                              >
+                                +{mission.points}{" "}
+                                {lang === "en" ? "pts" : "puntos"}
+                              </span>
+                            </div>
+
+                            <h3 className="m-0 mt-1 text-base font-black">
+                              {mission.title[lang]}
+                            </h3>
+                            <p
+                              style={{ color: "var(--text-secondary)" }}
+                              className="m-0 mt-1 text-[13px] leading-relaxed"
+                            >
+                              {mission.description[lang]}
+                            </p>
+                          </div>
+
+                          {isClaimed ? (
+                            <span
+                              style={{
+                                backgroundColor: "rgba(52, 199, 89, 0.14)",
+                                color: "#34C759",
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-2 text-xs font-black"
+                            >
+                              <Check size={14} />
+                              {lang === "en" ? "Claimed" : "Reclamado"}
+                            </span>
+                          ) : canClaim ? (
+                            <motion.button
+                              type="button"
+                              whileHover={{ scale: 1.04 }}
+                              whileTap={{ scale: 0.94 }}
+                              disabled={claimingWeeklyId === mission.id}
+                              onClick={() => handleClaimWeeklyMission(mission)}
+                              style={{
+                                background: "var(--accent-gradient)",
+                                color: "var(--accent-on-primary)",
+                              }}
+                              className="shrink-0 cursor-pointer rounded-full border-none px-4 py-2 text-xs font-black disabled:opacity-60"
+                            >
+                              {claimingWeeklyId === mission.id
+                                ? "..."
+                                : lang === "en"
+                                ? "Claim"
+                                : "Reclamar"}
+                            </motion.button>
+                          ) : (
+                            <span
+                              style={{
+                                backgroundColor: "var(--bg-pill)",
+                                color: "var(--text-muted)",
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold"
+                            >
+                              <Lock size={13} />
+                              {progress}/{mission.goal}
+                            </span>
+                          )}
                         </div>
 
-                        <motion.button
-                          type="button"
-                          aria-label={closeAriaLabel}
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.9 }}
-                          onClick={() => setBadgesModalOpen(false)}
-                          style={{
-                            backgroundColor: "var(--bg-surface)",
-                            color: "var(--text-primary)",
-                            borderColor: "var(--border-subtle)",
-                          }}
-                          className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border shadow-xs"
+                        <div
+                          style={{ backgroundColor: "var(--bg-pill)" }}
+                          className="mt-3.5 h-2 w-full overflow-hidden rounded-full"
                         >
-                          <X size={16} strokeWidth={2.4} />
-                        </motion.button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-2.5 px-5 pb-8 pt-1">
-                      {BADGE_MILESTONES.map((milestone) => {
-                        const isClaimed = unlockedBadgeIds.has(milestone.badgeId);
-                        const canClaimBadge =
-                          !isClaimed && totalPoints >= milestone.points;
-
-                        return (
                           <div
-                            key={milestone.points}
                             style={{
-                              backgroundColor: "var(--bg-surface)",
-                              borderColor: isClaimed
-                                ? milestone.accentColor
-                                : "var(--border-subtle)",
+                              width: `${pct}%`,
+                              background: "var(--accent-gradient)",
                             }}
-                            className="flex items-start gap-3 rounded-[22px] border p-3.5"
-                          >
-                            <div
-                              style={{
-                                backgroundColor: `${milestone.accentColor}22`,
-                              }}
-                              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-xl"
-                            >
-                              {milestone.emoji}
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <span
-                                  style={{ color: milestone.accentColor }}
-                                  className="text-xs font-black"
-                                >
-                                  {milestone.points}{" "}
-                                  {lang === "en" ? "pts" : "puntos"}
-                                </span>
-
-                                {isClaimed ? (
-                                  <span
-                                    style={{
-                                      backgroundColor: "rgba(52, 199, 89, 0.14)",
-                                      color: "#34C759",
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
-                                  >
-                                    <Check size={12} />
-                                    {lang === "en" ? "Claimed" : "Reclamada"}
-                                  </span>
-                                ) : canClaimBadge ? (
-                                  <motion.button
-                                    type="button"
-                                    whileHover={{ scale: 1.04 }}
-                                    whileTap={{ scale: 0.94 }}
-                                    disabled={claimingBadgeId === milestone.badgeId}
-                                    onClick={() =>
-                                      handleClaimBadgeMilestone(milestone)
-                                    }
-                                    style={{
-                                      background: "var(--accent-gradient)",
-                                      color: "var(--accent-on-primary)",
-                                      boxShadow: "0 4px 14px var(--accent-ring)",
-                                    }}
-                                    className="cursor-pointer rounded-full border-none px-3 py-1 text-[11px] font-black disabled:opacity-60"
-                                  >
-                                    {claimingBadgeId === milestone.badgeId
-                                      ? "..."
-                                      : lang === "en"
-                                      ? "Claim"
-                                      : "Reclamar"}
-                                  </motion.button>
-                                ) : (
-                                  <span
-                                    style={{
-                                      backgroundColor: "var(--bg-pill)",
-                                      color: "var(--text-muted)",
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
-                                  >
-                                    <Lock size={11} />
-                                    {lang === "en" ? "Locked" : "Bloqueada"}
-                                  </span>
-                                )}
-                              </div>
-
-                              <h4 className="m-0 mt-0.5 text-[15px] font-black">
-                                {milestone.badgeName[lang]}
-                              </h4>
-                              <p
-                                style={{ color: "var(--text-secondary)" }}
-                                className="m-0 mt-1 text-[13px] leading-relaxed"
-                              >
-                                {milestone.badgeDescription[lang]}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {/* Degradé inferior con blur estilo iOS 26 */}
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        backgroundColor:
-                          mode === "dark"
-                            ? "rgba(24, 24, 30, 0.92)"
-                            : "rgba(247, 247, 250, 0.92)",
-                        WebkitMaskImage: bottomFadeMask,
-                        maskImage: bottomFadeMask,
-                      }}
-                      className="pointer-events-none sticky bottom-0 z-20 h-7 w-full rounded-b-[30px] backdrop-blur-2xl backdrop-saturate-[180%]"
-                    />
-                  </motion.div>
-                </motion.div>
+                            className="h-full rounded-full transition-all duration-300"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
-            </AnimatePresence>
+            </div>
+
+            <BadgesMilestoneModal
+              open={badgesModalOpen}
+              onClose={() => setBadgesModalOpen(false)}
+              lang={lang}
+              mode={mode}
+              totalPoints={totalPoints}
+              unlockedBadgeIds={unlockedBadgeIds}
+              claimingBadgeId={claimingBadgeId}
+              onClaimBadge={handleClaimBadgeMilestone}
+            />
           </motion.div>
         </motion.div>
       )}
