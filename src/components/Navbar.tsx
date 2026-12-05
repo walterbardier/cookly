@@ -196,33 +196,28 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
         {renderTabButton(NAV_ITEMS[0])}
         {renderTabButton(NAV_ITEMS[1])}
 
-        {/* Add — center floating button con aura iOS 26 cuando AddRecipeTab está activo */}
+        {/* Add — center floating button con aura iOS 26 solo cuando AddRecipeTab está activo */}
         <div className="relative z-[10] flex flex-1 justify-center">
           <div className="relative flex h-[52px] w-[52px] items-center justify-center">
-            <AnimatePresence>
+            <AnimatePresence mode="wait">
               {isAddActive && (
-                <>
+                <motion.div
+                  key="ios26-add-active-glow"
+                  initial={{ opacity: 0, scale: 0.78 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.75 }}
+                  transition={{ duration: 0.18, ease: 'easeOut' }}
+                  className="pointer-events-none absolute inset-0"
+                >
                   <motion.span
-                    key="ios26-add-halo-outer"
-                    layoutId="ios26-add-tab-halo"
-                    initial={{ opacity: 0, scale: 0.78 }}
                     animate={{
                       opacity: mode === 'dark' ? [0.42, 0.72, 0.42] : [0.48, 0.82, 0.48],
                       scale: [0.98, 1.12, 0.98],
                     }}
-                    exit={{ opacity: 0, scale: 0.82 }}
                     transition={{
-                      opacity: {
-                        duration: 2.8,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      },
-                      scale: {
-                        duration: 2.8,
-                        repeat: Infinity,
-                        ease: 'easeInOut',
-                      },
-                      layout: iosSpring,
+                      duration: 2.8,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
                     }}
                     style={{
                       background: 'var(--accent-gradient)',
@@ -232,13 +227,10 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
                   />
 
                   <motion.span
-                    key="ios26-add-ring-glass"
-                    initial={{ opacity: 0, scale: 0.84 }}
                     animate={{
                       opacity: [0.55, 0.95, 0.55],
                       scale: [1, 1.07, 1],
                     }}
-                    exit={{ opacity: 0, scale: 0.85 }}
                     transition={{
                       duration: 2.8,
                       repeat: Infinity,
@@ -250,7 +242,7 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
                     }}
                     className="pointer-events-none absolute -inset-[5px] z-[7] rounded-full border backdrop-blur-md"
                   />
-                </>
+                </motion.div>
               )}
             </AnimatePresence>
 

@@ -617,6 +617,9 @@ export default function UserProfile({ userId, onClose }: Props) {
   const shareLabel =
     (t.profile as any)?.share || (language === 'en' ? 'Share' : 'Compartir');
 
+  const hasInterests =
+    Array.isArray(profile?.interests) && profile.interests.length > 0;
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -831,7 +834,7 @@ export default function UserProfile({ userId, onClose }: Props) {
                   </div>
                 </div>
 
-                {profile.interests && profile.interests.length > 0 && (
+                {hasInterests && (
                   <div
                     style={{
                       backgroundColor: 'var(--bg-surface)',
@@ -875,7 +878,6 @@ export default function UserProfile({ userId, onClose }: Props) {
               </div>
 
               <div className="lg:col-span-7">
-                {/* Switch Feed / Recetas */}
                 <div
                   style={{
                     backgroundColor: 'var(--bg-pill)',
@@ -930,7 +932,7 @@ export default function UserProfile({ userId, onClose }: Props) {
                         className="absolute inset-0 -z-[1] rounded-full"
                       />
                     )}
-                    <span>👨‍🍳 </span>
+                    {/* <span>👨‍🍳 </span> */}
                     <span>{t.profile.publicRecipes}</span>
                   </button>
                 </div>

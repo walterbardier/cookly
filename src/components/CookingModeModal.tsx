@@ -173,7 +173,6 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
     container: containerRef,
   });
 
-  // Transformación fluida al scrollear + blur progresivo manteniendo proporción natural de la imagen
   const { scrollYProgress: heroScrollProgress } = useScroll({
     target: heroSectionRef,
     container: containerRef,
@@ -224,7 +223,6 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
     [recipe.category]
   );
 
-  // Bloqueo total de scroll en la página de fondo
   useEffect(() => {
     const prevHtmlOverflow = document.documentElement.style.overflow;
     const prevBodyOverflow = document.body.style.overflow;
@@ -400,8 +398,8 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
       : 'rgba(255, 255, 255, 0.46)';
   const bottomGlassBg =
     mode === 'dark'
-      ? 'rgba(22, 22, 27, 0.56)'
-      : 'rgba(255, 255, 255, 0.62)';
+      ? 'rgba(24, 24, 30, 0.86)'
+      : 'rgba(255, 255, 255, 0.90)';
 
   const topBlurGradientMask: React.CSSProperties = {
     WebkitMaskImage:
@@ -422,10 +420,9 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
       }}
       className="fixed inset-0 z-[200] flex h-dvh w-screen touch-none flex-col overflow-hidden select-none"
     >
-      {/* Luces ambientales suaves y lentas estilo Apple con color del tema */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        className="pointer-events-none absolute inset-0 z-0"
       >
         <motion.div
           animate={{
@@ -468,8 +465,7 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
         />
       </div>
 
-      {/* Línea de progreso pegada arriba del todo + header flotante sobre desenfoque degradado iOS */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-30">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 overflow-visible">
         <div
           aria-hidden="true"
           style={{
@@ -497,7 +493,7 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
           initial={{ opacity: 0, y: -12, filter: 'blur(6px)' }}
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
           transition={{ delay: 0.08, duration: 0.42, ease: iosEase }}
-          className="relative z-20 mx-auto flex max-w-xl items-center justify-between gap-2.5 px-4 py-3 sm:px-6"
+          className="relative z-20 mx-auto flex max-w-xl items-center justify-between gap-2.5 overflow-visible px-4 py-3 sm:px-6"
         >
           <motion.button
             type="button"
@@ -527,7 +523,7 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
             <span>{lang === 'en' ? 'Exit' : 'Salir'}</span>
           </motion.button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 overflow-visible">
             <motion.button
               type="button"
               whileHover={{ scale: 1.02 }}
@@ -555,7 +551,7 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
                 color: 'var(--accent-on-primary)',
                 boxShadow: '0 6px 18px var(--accent-ring)',
               }}
-              className="pointer-events-auto flex h-11 cursor-pointer items-center justify-center rounded-full border-none px-4 text-[13px] font-black"
+              className="pointer-events-auto relative z-10 flex h-11 cursor-pointer items-center justify-center overflow-visible rounded-full border-none px-4 text-[13px] font-black"
             >
               <span>{lang === 'en' ? 'Steps' : 'Pasos'}</span>
             </motion.button>
@@ -563,12 +559,10 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
         </motion.div>
       </header>
 
-      {/* Contenedor desplazable */}
       <div
         ref={containerRef}
         className="relative z-10 flex-1 touch-pan-y overflow-y-auto overscroll-contain scroll-smooth pb-28"
       >
-        {/* Bloque 1: Pantalla completa inmersiva que se transforma en card al deslizar */}
         <div ref={heroSectionRef} className="w-full">
           <motion.section
             style={{
@@ -662,7 +656,6 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
         </div>
 
         <div className="mx-auto mt-10 flex max-w-xl flex-col gap-12 px-4 sm:px-6">
-          {/* Escala + Ingredientes */}
           <motion.section
             ref={ingredientsSectionRef}
             initial={{ opacity: 0, y: 16 }}
@@ -709,7 +702,6 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
                 )}
               </div>
 
-              {/* Selector 0.5x, 1x, 2x, 3x, 4x */}
               <div
                 style={{ backgroundColor: 'var(--bg-pill)' }}
                 className="mb-6 grid grid-cols-5 gap-1 rounded-full p-1"
@@ -814,7 +806,6 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
             </motion.button>
           </motion.section>
 
-          {/* Cada paso en su bloque */}
           <section className="flex flex-col gap-10">
             {rawSteps.map((step, idx) => {
               const isCompleted = completedSteps.has(idx);
@@ -942,7 +933,6 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
               );
             })}
 
-            {/* Cierre */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -1006,12 +996,12 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
         </div>
       </div>
 
-      {/* Navbar inferior elástica estilo iOS 26 con expansión fluida al mostrar los números */}
+      {/* Navbar inferior flotante con mayor opacidad */}
       <motion.div
         initial={{ opacity: 0, y: 20, filter: 'blur(6px)' }}
         animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
         transition={{ delay: 0.2, duration: 0.48, ease: iosEase }}
-        className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4"
+        className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center overflow-visible px-4"
       >
         <motion.div
           layout
@@ -1020,7 +1010,7 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
             backgroundColor: bottomGlassBg,
             borderColor: 'var(--border-subtle)',
           }}
-          className="pointer-events-auto flex items-center gap-2 overflow-hidden rounded-full border p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.16)] backdrop-blur-2xl backdrop-saturate-150"
+          className="pointer-events-auto flex items-center gap-2 overflow-visible rounded-full border p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.16)] backdrop-blur-2xl backdrop-saturate-150"
         >
           <motion.button
             layout
@@ -1072,9 +1062,9 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
             style={{
               background: 'var(--accent-gradient)',
               color: 'var(--accent-on-primary)',
-              boxShadow: '0 6px 18px var(--accent-ring)',
+              boxShadow: '0 10px 24px var(--accent-ring)',
             }}
-            className="flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-none px-5 text-xs font-black whitespace-nowrap"
+            className="relative z-10 flex h-11 shrink-0 cursor-pointer items-center gap-1.5 overflow-visible rounded-full border-none px-5 text-xs font-black whitespace-nowrap"
           >
             <span>{isAtFinalStep ? '✓' : '▶'}</span>
             <motion.span
@@ -1089,7 +1079,6 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
         </motion.div>
       </motion.div>
 
-      {/* Pantalla completa de celebración */}
       <AnimatePresence>
         {showCelebration && (
           <motion.div

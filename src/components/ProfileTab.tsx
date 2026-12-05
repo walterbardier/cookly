@@ -345,7 +345,6 @@ export default function ProfileTab() {
   const [mainSection, setMainSection] = useState<"feed" | "recipes">("feed");
   const [activeTab, setActiveTab] = useState<"recipes" | "saved">("recipes");
 
-  // Feed posts y reposts
   const [feedPosts, setFeedPosts] = useState<FeedPostItem[]>([]);
   const [feedReposts, setFeedReposts] = useState<FeedRepostItem[]>([]);
   const [newPostText, setNewPostText] = useState("");
@@ -675,7 +674,6 @@ export default function ProfileTab() {
     if (isSavingEntryEdit) return;
     const trimmed = editingEntryText.trim().slice(0, FEED_POST_MAX_LENGTH);
 
-    // En posts normales no se permite guardar vacío; en citas de repost sí puede quedar sin cita
     if (entry.kind === "post" && !trimmed) return;
 
     setIsSavingEntryEdit(true);
@@ -1988,83 +1986,73 @@ export default function ProfileTab() {
                 </div>
               </motion.div>
 
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.34, ease: iosEase, delay: 0.04 }}
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  borderColor: "var(--border-subtle)",
-                }}
-                className="mb-4 rounded-[28px] border p-4 shadow-[0_6px_22px_rgba(0,0,0,0.04)] transition-colors duration-300 lg:mb-0"
-              >
-                <p
-                  style={{ color: "var(--text-muted)" }}
-                  className="mb-3 mt-0 px-1 text-[11px] font-extrabold uppercase tracking-[0.06em]"
+              {(isEditing || interests.length > 0) && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.34, ease: iosEase, delay: 0.04 }}
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: "var(--border-subtle)",
+                  }}
+                  className="mb-4 rounded-[28px] border p-4 shadow-[0_6px_22px_rgba(0,0,0,0.04)] transition-colors duration-300 lg:mb-0"
                 >
-                  {t.interests}
-                </p>
+                  <p
+                    style={{ color: "var(--text-muted)" }}
+                    className="mb-3 mt-0 px-1 text-[11px] font-extrabold uppercase tracking-[0.06em]"
+                  >
+                    {t.interests}
+                  </p>
 
-                <div className="flex flex-wrap gap-2">
-                  {isEditing
-                    ? CATEGORIES.map((cat) => {
-                        const isSelected = editData.interests.includes(cat.id);
-                        const tagStyle = getCategoryTagStyle(
-                          cat,
-                          mode,
-                          isSelected
-                        );
-                        return (
-                          <motion.button
-                            key={cat.id}
-                            type="button"
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => toggleEditInterest(cat.id)}
-                            style={{
-                              backgroundColor: tagStyle.backgroundColor,
-                              color: tagStyle.color,
-                              borderColor: tagStyle.borderColor,
-                            }}
-                            className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200"
-                          >
-                            <span>{cat.emoji}</span>
-                            <span>{cat.name[language]}</span>
-                          </motion.button>
-                        );
-                      })
-                    : interests.map((id) => {
-                        const cat = CATEGORIES.find((c) => c.id === id);
-                        if (!cat) return null;
-                        const tagStyle = getCategoryTagStyle(cat, mode, true);
-                        return (
-                          <div
-                            key={cat.id}
-                            style={{
-                              backgroundColor: tagStyle.backgroundColor,
-                              color: tagStyle.color,
-                              borderColor: tagStyle.borderColor,
-                            }}
-                            className="flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200 hover:-translate-y-0.5"
-                          >
-                            <span>{cat.emoji}</span>
-                            <span>{cat.name[language]}</span>
-                          </div>
-                        );
-                      })}
-
-                  {!isEditing && interests.length === 0 && (
-                    <p
-                      style={{ color: "var(--text-muted)" }}
-                      className="m-0 px-1 text-xs font-semibold"
-                    >
-                      {t.noInterests ||
-                        (language === "en"
-                          ? "No interests selected yet"
-                          : "Sin intereses seleccionados")}
-                    </p>
-                  )}
-                </div>
-              </motion.div>
+                  <div className="flex flex-wrap gap-2">
+                    {isEditing
+                      ? CATEGORIES.map((cat) => {
+                          const isSelected = editData.interests.includes(cat.id);
+                          const tagStyle = getCategoryTagStyle(
+                            cat,
+                            mode,
+                            isSelected
+                          );
+                          return (
+                            <motion.button
+                              key={cat.id}
+                              type="button"
+                              whileTap={{ scale: 0.95 }}
+                              onClick={() => toggleEditInterest(cat.id)}
+                              style={{
+                                backgroundColor: tagStyle.backgroundColor,
+                                color: tagStyle.color,
+                                borderColor: tagStyle.borderColor,
+                              }}
+                              className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200"
+                            >
+                              <span>{cat.emoji}</span>
+                              <span>{cat.name[language]}</span>
+                            </motion.button>
+                          );
+                        })
+                      : interests.map((id) => {
+                          const cat = CATEGORIES.find((c) => c.id === id);
+                          if (!cat) return null;
+                          const tagStyle = getCategoryTagStyle(cat, mode, true);
+                          return (
+                            <div
+                              key={cat.id}
+                              style={{
+                                backgroundColor: tagStyle.backgroundColor,
+                                color: tagStyle.color,
+                                borderColor: tagStyle.borderColor,
+                              }}
+                              className="flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200 hover:-translate-y-0.5"
+                            >
+                              <span>{cat.emoji}</span>
+                              <span>{cat.name[language]}</span>
+                            </div>
+                          );
+                        })}
+                  </div>
+                </motion.div>
+              )}
             </div>
 
             <div className="lg:col-span-7">
@@ -2150,7 +2138,6 @@ export default function ProfileTab() {
                                 className="absolute inset-0 -z-[1] rounded-full"
                               />
                               <span className="inline-flex items-center justify-center gap-1.5">
-                                {/* <span>⚡</span> */}
                                 <span>Feed</span>
                               </span>
                             </button>
@@ -2164,7 +2151,7 @@ export default function ProfileTab() {
                               style={{ color: "var(--text-muted)" }}
                               className="relative z-[1] flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
                             >
-                              <span>👨‍🍳</span>
+                              {/* <span>👨‍🍳</span> */}
                               <span>{t.myRecipes}</span>
                             </button>
                           </>
@@ -2193,7 +2180,7 @@ export default function ProfileTab() {
                                 />
                               )}
                               <span className="inline-flex items-center justify-center gap-1.5">
-                                <span>👨‍🍳</span>
+                                {/* <span>👨‍🍳</span> */}
                                 <span>{t.myRecipes}</span>
                               </span>
                             </button>
@@ -2221,7 +2208,7 @@ export default function ProfileTab() {
                                 />
                               )}
                               <span className="inline-flex items-center justify-center gap-1.5">
-                                <span>🔖</span>
+                                {/* <span>🔖</span> */}
                                 <span>{t.saved}</span>
                               </span>
                             </button>

@@ -102,10 +102,8 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const [loading, setLoading] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
 
-  // Username actual desde Supabase profiles
   const [dbUsername, setDbUsername] = useState<string | null>(null);
 
-  // Estados de Repost / RT citado
   const [reposted, setReposted] = useState(false);
   const [reposting, setReposting] = useState(false);
   const [showQuoteModal, setShowQuoteModal] = useState(false);
@@ -304,7 +302,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     };
   }, []);
 
-  // Verificar si el usuario ya reposteó esta receta
   useEffect(() => {
     let active = true;
     async function checkRepost() {
@@ -516,7 +513,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     };
   }, [recipe.id]);
 
-  // Bloquea scroll del fondo (incluyendo modal/fondo cuando está abierto el modal de citar)
   useEffect(() => {
     const preventBackgroundScroll = (e: Event) => {
       const target = e.target as Node | null;
@@ -744,7 +740,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     }
   }
 
-  // Cálculo del anillo circular de límite de caracteres (180)
   const quoteLength = quoteText.length;
   const quoteRemaining = QUOTE_MAX_CHARS - quoteLength;
   const quoteProgress = Math.min(quoteLength / QUOTE_MAX_CHARS, 1);
@@ -788,10 +783,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
           showQuoteModal ? 'overflow-hidden touch-none' : 'touch-pan-y overflow-y-auto'
         }`}
       >
-        {/* Luz ambiental suave estilo iOS 26 */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-1/3 z-0 flex justify-center overflow-hidden"
+          className="pointer-events-none fixed inset-x-0 top-1/3 z-0 flex justify-center"
         >
           <motion.div
             animate={{
@@ -807,7 +801,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
           />
         </div>
 
-        {/* Toast iOS 26 */}
         <AnimatePresence>
           {toast && (
             <motion.div
@@ -827,7 +820,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
           )}
         </AnimatePresence>
 
-        {/* ================= MODO EDICIÓN IOS 26 ================= */}
         {isEditing ? (
           <div
             style={{ backgroundColor: 'var(--bg-app)' }}
@@ -1218,7 +1210,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
             </Field>
           </div>
         ) : (
-          /* ================= VISTA DETALLE IOS 26 INMERSIVA ================= */
           <div className="relative z-10 pb-24">
             <div className="sticky top-0 z-0 h-[312px] w-full overflow-hidden bg-zinc-900">
               <motion.img
@@ -1339,7 +1330,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 initial={{ opacity: 0, y: 14, filter: 'blur(6px)' }}
                 animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                 transition={{ delay: 0.18, duration: 0.45, ease: iosEase }}
-                className="mb-4 flex flex-col gap-2.5"
+                className="mb-4 flex flex-col gap-2.5 overflow-visible"
               >
                 <div
                   style={{
@@ -1347,7 +1338,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     borderColor: 'var(--border-subtle)',
                     boxShadow: '0 8px 24px rgba(0, 0, 0, 0.06)',
                   }}
-                  className="flex h-[52px] w-full items-center justify-between gap-1.5 rounded-[24px] border p-1.5 backdrop-blur-xl"
+                  className="flex h-[52px] w-full items-center justify-between gap-1.5 overflow-visible rounded-[24px] border p-1.5 backdrop-blur-xl"
                 >
                   <motion.button
                     type="button"
@@ -1517,7 +1508,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   </motion.button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2.5 overflow-visible">
                   <motion.button
                     type="button"
                     aria-label={
@@ -1598,7 +1589,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       color: 'var(--accent-on-primary)',
                       boxShadow: '0 10px 24px var(--accent-ring)',
                     }}
-                    className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[20px] border-none px-4 text-[13px] font-black tracking-[-0.15px] transition-all duration-200 hover:brightness-105"
+                    className="relative z-10 flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-visible rounded-[20px] border-none px-4 text-[13px] font-black tracking-[-0.15px] transition-all duration-200 hover:brightness-105"
                   >
                     <svg
                       className="h-[17px] w-[17px] shrink-0"
@@ -1897,7 +1888,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
           </div>
         )}
 
-        {/* ================= MODAL DE CITAR CENTRADO ESTILO IMESSAGE + LÍMITE 180 ================= */}
         <AnimatePresence>
           {showQuoteModal && (
             <motion.div
@@ -1923,7 +1913,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 }}
                 className="w-full max-w-[388px] overflow-hidden rounded-[30px] border p-4 shadow-[0_24px_64px_rgba(0,0,0,0.36)] backdrop-blur-2xl"
               >
-                {/* Header limpio con solo X arriba */}
                 <div className="mb-3 flex items-center justify-between px-0.5">
                   <div className="flex items-center gap-2">
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#34C759]/16 text-[#34C759]">
@@ -1947,7 +1936,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   </button>
                 </div>
 
-                {/* Card dinámica del post con foto destacada */}
                 <div
                   style={{
                     backgroundColor: 'var(--bg-subtle)',
@@ -2005,7 +1993,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   </div>
                 </div>
 
-                {/* Campo de texto compactado (13px) + círculo de 180 chars + botón enviar estilo iMessage */}
                 <div
                   style={{
                     backgroundColor: 'var(--bg-subtle)',
@@ -2031,7 +2018,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                   />
 
                   <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
-                    {/* Indicador circular de límite 180 */}
                     <div className="relative flex h-6 w-6 items-center justify-center">
                       <svg
                         width="22"
@@ -2070,7 +2056,6 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       )}
                     </div>
 
-                    {/* Botón enviar circular solo icono estilo iMessage */}
                     <motion.button
                       type="submit"
                       disabled={!canSendQuote}
