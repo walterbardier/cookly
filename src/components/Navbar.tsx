@@ -195,7 +195,6 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
       const trackRect = trackEl.getBoundingClientRect();
       const btnRect = btnEl.getBoundingClientRect();
 
-      // Compensamos scaleX para trabajar en coordenadas locales no escaladas del track
       const currentScaleX = navScaleX.get() || 1;
       const unscaledTrackWidth = trackEl.offsetWidth || trackRect.width / currentScaleX;
       const unscaledBtnWidth = btnEl.offsetWidth || btnRect.width / currentScaleX;
@@ -209,7 +208,6 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
       const pillW = Math.max(44, Math.min(desiredWidth, unscaledTrackWidth));
       const rawLeft = btnCenterLocalX - pillW / 2;
 
-      // Clamp estricto dentro del contenedor general del nav
       const maxLeft = Math.max(0, unscaledTrackWidth - pillW);
       const clampedX = Math.max(0, Math.min(maxLeft, rawLeft));
 
@@ -474,67 +472,75 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
         scaleY: navScaleY,
         transformOrigin: 'center center',
         touchAction: isGlassDragActive ? 'none' : 'pan-y',
-        background:
-          mode === 'dark'
-            ? 'rgba(24, 24, 30, 0.78)'
-            : 'rgba(255, 255, 255, 0.75)',
-        backdropFilter: 'blur(25px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(25px) saturate(180%)',
-        border:
-          mode === 'dark'
-            ? '1px solid rgba(255, 255, 255, 0.12)'
-            : '1px solid rgba(255, 255, 255, 0.46)',
-        boxShadow: isAddActive
-          ? '0 14px 36px rgba(0, 0, 0, 0.22)'
-          : '0 12px 32px rgba(0, 0, 0, 0.20)',
       }}
-      className={`fixed bottom-[24px] left-1/2 z-50 h-[70px] w-[calc(100%-50px)] max-w-[420px] -translate-x-1/2 select-none overflow-hidden rounded-full px-[7px] py-[8px] transition-shadow duration-300 lg:bottom-7 lg:max-w-[460px] ${
+      className={`fixed bottom-[24px] left-1/2 z-50 h-[70px] w-[calc(100%-50px)] max-w-[420px] -translate-x-1/2 select-none overflow-visible rounded-full px-[7px] py-[8px] lg:bottom-7 lg:max-w-[460px] ${
         isGlassDragActive ? 'cursor-grabbing' : 'cursor-pointer'
       }`}
     >
+      {/* Capa de vidrio con overflow-hidden para contener la cápsula y la píldora activa sin recortar el botón Add */}
+      <div
+        aria-hidden="true"
+        style={{
+          background:
+            mode === 'dark'
+              ? 'rgba(24, 24, 30, 0.78)'
+              : 'rgba(255, 255, 255, 0.75)',
+          backdropFilter: 'blur(25px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(25px) saturate(180%)',
+          border:
+            mode === 'dark'
+              ? '1px solid rgba(255, 255, 255, 0.12)'
+              : '1px solid rgba(255, 255, 255, 0.46)',
+          boxShadow: isAddActive
+            ? '0 14px 36px rgba(0, 0, 0, 0.22)'
+            : '0 12px 32px rgba(0, 0, 0, 0.20)',
+        }}
+        className="pointer-events-none absolute inset-0 overflow-hidden rounded-full px-[7px] py-[8px] transition-shadow duration-300"
+      >
+        <div className="relative h-full w-full">
+          <motion.span
+            animate={{
+              opacity: targetTab ? 1 : 0,
+              scale: isGlassDragActive ? 1.02 : isTapPulsing ? 1.02 : 1,
+            }}
+            transition={{
+              opacity: { duration: 0.14 },
+              scale: iconSpring,
+            }}
+            style={{
+              position: 'absolute',
+              top: '2px',
+              bottom: '2px',
+              left: 0,
+              x: pillX,
+              width: pillWidth,
+              borderRadius: '9999px',
+              background: isGlassDragActive
+                ? mode === 'dark'
+                  ? 'rgba(255, 255, 255, 0.2)'
+                  : 'rgba(255, 255, 255, 0.78)'
+                : mode === 'dark'
+                ? 'rgba(255, 255, 255, 0.14)'
+                : 'rgba(255, 255, 255, 0.62)',
+              boxShadow: isGlassDragActive
+                ? '0 8px 22px rgba(0, 0, 0, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.5)'
+                : 'none',
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Pista interactiva con overflow-visible para que el botón Add y su aura queden siempre por encima sin cortarse */}
       <div
         ref={trackRef}
-        className="relative flex h-full w-full items-center justify-between gap-1 overflow-hidden rounded-full"
+        className="relative z-10 flex h-full w-full items-center justify-between gap-1 overflow-visible"
       >
-        <motion.span
-          aria-hidden="true"
-          animate={{
-            opacity: targetTab ? 1 : 0,
-            scale: isGlassDragActive ? 1.02 : isTapPulsing ? 1.02 : 1,
-          }}
-          transition={{
-            opacity: { duration: 0.14 },
-            scale: iconSpring,
-          }}
-          style={{
-            position: 'absolute',
-            top: '2px',
-            bottom: '2px',
-            left: 0,
-            x: pillX,
-            width: pillWidth,
-            borderRadius: '9999px',
-            background: isGlassDragActive
-              ? mode === 'dark'
-                ? 'rgba(255, 255, 255, 0.2)'
-                : 'rgba(255, 255, 255, 0.78)'
-              : mode === 'dark'
-              ? 'rgba(255, 255, 255, 0.14)'
-              : 'rgba(255, 255, 255, 0.62)',
-            boxShadow: isGlassDragActive
-              ? '0 8px 22px rgba(0, 0, 0, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.5)'
-              : 'none',
-            zIndex: 1,
-            pointerEvents: 'none',
-          }}
-        />
-
         {renderTabButton(NAV_ITEMS[0])}
         {renderTabButton(NAV_ITEMS[1])}
 
-        {/* Add — center floating button con aura iOS 26 solo cuando AddRecipeTab está activo */}
-        <div className="relative z-[10] flex flex-1 justify-center">
-          <div className="relative flex h-[52px] w-[52px] items-center justify-center">
+        {/* Add — center floating button con aura iOS 26 por encima de todo */}
+        <div className="relative z-[30] flex flex-1 items-center justify-center overflow-visible">
+          <div className="relative flex h-[52px] w-[52px] items-center justify-center overflow-visible">
             <AnimatePresence mode="wait">
               {isAddActive && (
                 <motion.div
@@ -543,7 +549,7 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.75 }}
                   transition={{ duration: 0.18, ease: 'easeOut' }}
-                  className="pointer-events-none absolute inset-0"
+                  className="pointer-events-none absolute inset-0 z-[15] overflow-visible"
                 >
                   <motion.span
                     animate={{
@@ -559,7 +565,7 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
                       background: 'var(--accent-gradient)',
                       boxShadow: '0 0 24px var(--accent-ring)',
                     }}
-                    className="pointer-events-none absolute -inset-[8px] z-[6] rounded-full blur-[9px]"
+                    className="pointer-events-none absolute -inset-[8px] rounded-full blur-[9px]"
                   />
 
                   <motion.span
@@ -576,7 +582,7 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
                       borderColor: 'var(--accent-primary)',
                       backgroundColor: 'var(--accent-soft)',
                     }}
-                    className="pointer-events-none absolute -inset-[5px] z-[7] rounded-full border backdrop-blur-md"
+                    className="pointer-events-none absolute -inset-[5px] rounded-full border backdrop-blur-md"
                   />
                 </motion.div>
               )}
@@ -601,7 +607,7 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
                   ? '0 8px 24px var(--accent-ring)'
                   : '0 6px 16px var(--accent-ring)',
               }}
-              className="relative z-[10] flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full border border-white/30"
+              className="relative z-[30] flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full border border-white/30"
             >
               <svg
                 width="24"
