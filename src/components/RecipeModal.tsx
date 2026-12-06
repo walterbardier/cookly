@@ -6,7 +6,7 @@ import {
   useTransform,
   useMotionTemplate,
 } from 'framer-motion';
-import { Repeat2, X, Check, ArrowUp, FolderPlus, FolderHeart, Plus } from 'lucide-react';
+import { Repeat2, X, Check, ArrowUp } from 'lucide-react';
 import type { Recipe } from '../data/mockData';
 import { CATEGORIES } from '../data/mockData';
 import { useLanguage } from '../context/LanguageContext';
@@ -26,6 +26,7 @@ import {
 } from '../utils/shareLinks';
 import UserProfile from './UserProfile';
 import CookingModeModal from './CookingModeModal';
+import CollectionPickerSheet from './CollectionPickerSheet';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 
@@ -38,7 +39,6 @@ const iosSpring = {
 
 const LONG_PRESS_MS = 450;
 const QUOTE_MAX_CHARS = 180;
-const COLLECTION_EMOJIS = ['📌', '🍰', '🥗', '🍝', '🔥', '🥑', '☕️', '🍋'];
 
 function getCategoryBadgeStyle(
   cat: { color: string; bgColor: string },
@@ -95,12 +95,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const { mode } = useTheme();
   const { deleteRecipe } = useRecipes();
   const { items, addRecipeToShoppingList } = useShoppingList();
-  const {
-    collections,
-    createCollection,
-    setRecipeCollections,
-    getCollectionsForRecipe,
-  } = useCollections();
+  const { getCollectionsForRecipe } = useCollections();
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showCookingMode, setShowCookingMode] = useState(false);
@@ -120,11 +115,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   const longPressTriggeredRef = useRef(false);
 
   const [showCollectionSheet, setShowCollectionSheet] = useState(false);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>([]);
-  const [newCollectionName, setNewCollectionName] = useState('');
-  const [newCollectionEmoji, setNewCollectionEmoji] = useState('📌');
-  const [isCreatingCollection, setIsCreatingCollection] = useState(false);
+  const [pickerCollectionIds, setPickerCollectionIds] = useState<string[]>([]);
   const saveLongPressTimerRef = useRef<number | null>(null);
   const saveLongPressTriggeredRef = useRef(false);
 
@@ -368,12 +359,9 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
 
   const openCollectionPicker = useCallback(() => {
     const currentIds = getCollectionsForRecipe(recipe.id).map((c) => c.id);
-    setSelectedCollectionIds(currentIds);
-    setNewCollectionName('');
-    setNewCollectionEmoji('📌');
-    setShowCreateForm(collections.length === 0);
+    setPickerCollectionIds(currentIds);
     setShowCollectionSheet(true);
-  }, [collections.length, getCollectionsForRecipe, recipe.id]);
+  }, [getCollectionsForRecipe, recipe.id]);
 
   const removeRepost = useCallback(async () => {
     if (reposting) return;
@@ -546,7 +534,10 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
   useEffect(() => {
     const preventBackgroundScroll = (e: Event) => {
       const target = e.target as Node | null;
-      if (showQuoteModal || showCollectionSheet) {
+      if (showCollectionSheet) {
+        return;
+      }
+      if (showQuoteModal) {
         if (quoteBackdropRef.current && target && quoteBackdropRef.current.contains(target)) {
           if (e.cancelable) e.preventDefault();
         }
@@ -651,42 +642,26 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     }
   };
 
-  const handleCreateQuickCollection = async () => {
-    if (!newCollectionName.trim() || isCreatingCollection) return;
-    setIsCreatingCollection(true);
-    try {
-      const created = await createCollection(newCollectionName, newCollectionEmoji);
-      if (created) {
-        setSelectedCollectionIds((prev) =>
-          prev.includes(created.id) ? prev : [...prev, created.id]
+  const handleCollectionSaved = useCallback(
+    (selectedIds: string[]) => {
+      if (selectedIds.length > 0) {
+        showTemporaryToast(
+          language === 'en'
+            ? `Added to ${selectedIds.length} ${
+                selectedIds.length === 1 ? 'collection' : 'collections'
+              }`
+            : `Guardado en ${selectedIds.length} ${
+                selectedIds.length === 1 ? 'carpeta' : 'carpetas'
+              }`
         );
-        setNewCollectionName('');
-        setShowCreateForm(false);
+      } else {
+        showTemporaryToast(
+          language === 'en' ? 'Updated collections' : 'Carpetas actualizadas'
+        );
       }
-    } finally {
-      setIsCreatingCollection(false);
-    }
-  };
-
-  const handleSaveCollectionSelection = async () => {
-    await setRecipeCollections(recipe.id, selectedCollectionIds);
-    setShowCollectionSheet(false);
-    if (selectedCollectionIds.length > 0) {
-      showTemporaryToast(
-        language === 'en'
-          ? `Added to ${selectedCollectionIds.length} ${
-              selectedCollectionIds.length === 1 ? 'collection' : 'collections'
-            }`
-          : `Guardado en ${selectedCollectionIds.length} ${
-              selectedCollectionIds.length === 1 ? 'carpeta' : 'carpetas'
-            }`
-      );
-    } else {
-      showTemporaryToast(
-        language === 'en' ? 'Updated collections' : 'Carpetas actualizadas'
-      );
-    }
-  };
+    },
+    [language, showTemporaryToast]
+  );
 
   const handleShare = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
@@ -1987,335 +1962,13 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
           </div>
         )}
 
-        <AnimatePresence>
-          {showCollectionSheet && (
-            <motion.div
-              ref={quoteBackdropRef}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22, ease: iosEase }}
-              onClick={() => setShowCollectionSheet(false)}
-              className="fixed inset-0 z-[9999] flex touch-none items-end justify-center overscroll-none bg-black/55 p-2.5 backdrop-blur-md sm:items-center sm:p-4"
-            >
-              <motion.div
-                onClick={(e) => e.stopPropagation()}
-                initial={{ opacity: 0, y: 42, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 32, scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-                className="w-full max-w-[404px] overflow-hidden rounded-[32px] border p-4 shadow-[0_28px_72px_rgba(0,0,0,0.42)] backdrop-blur-2xl"
-              >
-                <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-current opacity-20 sm:hidden" />
-
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <div
-                      style={{
-                        background: 'var(--accent-gradient)',
-                        color: 'var(--accent-on-primary)',
-                        boxShadow: '0 6px 16px var(--accent-ring)',
-                      }}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl"
-                    >
-                      <FolderHeart size={17} strokeWidth={2.5} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="m-0 text-[15px] font-black tracking-[-0.25px]">
-                        {language === 'en' ? 'Save to folder' : 'Guardar en carpeta'}
-                      </p>
-                      <p
-                        style={{ color: 'var(--text-muted)' }}
-                        className="m-0 truncate text-[11px] font-semibold"
-                      >
-                        {recipe.title}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.92 }}
-                      onClick={() => setShowCreateForm((prev) => !prev)}
-                      style={
-                        showCreateForm
-                          ? {
-                              backgroundColor: 'var(--accent-soft)',
-                              color: 'var(--accent-text)',
-                            }
-                          : {
-                              backgroundColor: 'var(--bg-pill)',
-                              color: 'var(--text-primary)',
-                            }
-                      }
-                      className="flex h-8 cursor-pointer items-center gap-1 rounded-full border-none px-3 text-[11px] font-extrabold transition-colors"
-                    >
-                      <Plus size={13} strokeWidth={2.8} />
-                      <span>{language === 'en' ? 'New' : 'Nueva'}</span>
-                    </motion.button>
-
-                    <button
-                      type="button"
-                      aria-label={language === 'en' ? 'Close' : 'Cerrar'}
-                      onClick={() => setShowCollectionSheet(false)}
-                      style={{
-                        backgroundColor: 'var(--bg-pill)',
-                        color: 'var(--text-secondary)',
-                      }}
-                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-none transition-opacity hover:opacity-80"
-                    >
-                      <X size={15} strokeWidth={2.5} />
-                    </button>
-                  </div>
-                </div>
-
-                <AnimatePresence initial={false}>
-                  {showCreateForm && (
-                    <motion.div
-                      key="create-collection-panel"
-                      initial={{ opacity: 0, height: 0, marginBottom: 0 }}
-                      animate={{ opacity: 1, height: 'auto', marginBottom: 12 }}
-                      exit={{ opacity: 0, height: 0, marginBottom: 0 }}
-                      transition={{ duration: 0.22, ease: iosEase }}
-                      className="overflow-hidden"
-                    >
-                      <div
-                        style={{
-                          backgroundColor: 'var(--bg-subtle)',
-                          borderColor: 'var(--border-subtle)',
-                        }}
-                        className="rounded-[22px] border p-3"
-                      >
-                        <div className="mb-2.5 flex items-center justify-between gap-1">
-                          {COLLECTION_EMOJIS.map((em) => {
-                            const active = newCollectionEmoji === em;
-                            return (
-                              <button
-                                key={em}
-                                type="button"
-                                onClick={() => setNewCollectionEmoji(em)}
-                                style={{
-                                  backgroundColor: active
-                                    ? 'var(--accent-soft)'
-                                    : 'var(--bg-surface)',
-                                  borderColor: active
-                                    ? 'var(--accent-primary)'
-                                    : 'transparent',
-                                }}
-                                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border text-sm transition-all"
-                              >
-                                {em}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <div
-                            style={{
-                              backgroundColor: 'var(--bg-surface)',
-                              borderColor: 'var(--border-subtle)',
-                            }}
-                            className="flex flex-1 items-center gap-2 rounded-2xl border px-3 py-2 focus-within:border-[var(--accent-primary)]"
-                          >
-                            <span className="text-base leading-none">
-                              {newCollectionEmoji}
-                            </span>
-                            <input
-                              type="text"
-                              value={newCollectionName}
-                              onChange={(e) => setNewCollectionName(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  handleCreateQuickCollection();
-                                }
-                              }}
-                              placeholder={
-                                language === 'en'
-                                  ? 'Folder name (e.g. Desserts)...'
-                                  : 'Nombre (ej. Postres, Rápidas)...'
-                              }
-                              style={{ color: 'var(--text-primary)' }}
-                              className="w-full border-none bg-transparent text-xs font-bold outline-none placeholder:text-[var(--text-muted)]"
-                            />
-                          </div>
-
-                          <motion.button
-                            type="button"
-                            whileTap={{ scale: 0.93 }}
-                            disabled={!newCollectionName.trim() || isCreatingCollection}
-                            onClick={handleCreateQuickCollection}
-                            style={
-                              newCollectionName.trim()
-                                ? {
-                                    background: 'var(--accent-gradient)',
-                                    color: 'var(--accent-on-primary)',
-                                    boxShadow: '0 4px 12px var(--accent-ring)',
-                                  }
-                                : {
-                                    backgroundColor: 'var(--bg-pill)',
-                                    color: 'var(--text-muted)',
-                                  }
-                            }
-                            className="flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-2xl border-none px-3 text-xs font-black disabled:cursor-default disabled:opacity-50"
-                          >
-                            <FolderPlus size={14} strokeWidth={2.5} />
-                            <span>{language === 'en' ? 'Create' : 'Crear'}</span>
-                          </motion.button>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                <div className="max-h-56 space-y-2 overflow-y-auto pr-0.5">
-                  {collections.length === 0 ? (
-                    <div
-                      style={{
-                        backgroundColor: 'var(--bg-subtle)',
-                        borderColor: 'var(--border-subtle)',
-                      }}
-                      className="rounded-[22px] border border-dashed px-4 py-7 text-center"
-                    >
-                      <p className="m-0 text-xs font-extrabold">
-                        {language === 'en'
-                          ? 'No folders yet'
-                          : 'Todavía no tenés carpetas'}
-                      </p>
-                      <p
-                        style={{ color: 'var(--text-muted)' }}
-                        className="m-0 mt-1 text-[11px] font-medium"
-                      >
-                        {language === 'en'
-                          ? 'Tap "New" above to create your first folder'
-                          : 'Tocá "Nueva" arriba para crear tu primera carpeta'}
-                      </p>
-                    </div>
-                  ) : (
-                    collections.map((col) => {
-                      const isChecked = selectedCollectionIds.includes(col.id);
-                      return (
-                        <motion.button
-                          key={col.id}
-                          type="button"
-                          whileTap={{ scale: 0.985 }}
-                          onClick={() =>
-                            setSelectedCollectionIds((prev) =>
-                              prev.includes(col.id)
-                                ? prev.filter((id) => id !== col.id)
-                                : [...prev, col.id]
-                            )
-                          }
-                          style={{
-                            backgroundColor: isChecked
-                              ? 'var(--accent-soft)'
-                              : 'var(--bg-subtle)',
-                            borderColor: isChecked
-                              ? 'var(--accent-primary)'
-                              : 'var(--border-subtle)',
-                          }}
-                          className="flex w-full cursor-pointer items-center justify-between rounded-[22px] border px-3.5 py-3 text-left transition-all"
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              style={{
-                                backgroundColor: 'var(--bg-surface)',
-                                borderColor: 'var(--border-subtle)',
-                              }}
-                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border text-lg shadow-2xs"
-                            >
-                              {col.emoji}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="m-0 truncate text-[13px] font-black">
-                                {col.name}
-                              </p>
-                              <p
-                                style={{ color: 'var(--text-muted)' }}
-                                className="m-0 text-[11px] font-bold"
-                              >
-                                {col.recipeIds.length}{' '}
-                                {language === 'en'
-                                  ? col.recipeIds.length === 1
-                                    ? 'recipe'
-                                    : 'recipes'
-                                  : col.recipeIds.length === 1
-                                  ? 'receta'
-                                  : 'recetas'}
-                              </p>
-                            </div>
-                          </div>
-
-                          <span
-                            style={
-                              isChecked
-                                ? {
-                                    background: 'var(--accent-gradient)',
-                                    color: 'var(--accent-on-primary)',
-                                    boxShadow: '0 4px 12px var(--accent-ring)',
-                                  }
-                                : {
-                                    backgroundColor: 'var(--bg-pill)',
-                                    color: 'transparent',
-                                  }
-                            }
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-all"
-                          >
-                            <Check size={14} strokeWidth={3} />
-                          </span>
-                        </motion.button>
-                      );
-                    })
-                  )}
-                </div>
-
-                <div className="mt-4 flex items-center justify-between gap-2.5">
-                  <span
-                    style={{ color: 'var(--text-muted)' }}
-                    className="pl-1 text-[11px] font-bold"
-                  >
-                    {selectedCollectionIds.length}{' '}
-                    {language === 'en' ? 'selected' : 'seleccionadas'}
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowCollectionSheet(false)}
-                      style={{
-                        backgroundColor: 'var(--bg-pill)',
-                        color: 'var(--text-primary)',
-                      }}
-                      className="h-10 cursor-pointer rounded-full border-none px-4 text-xs font-extrabold"
-                    >
-                      {t.cancel}
-                    </button>
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={handleSaveCollectionSelection}
-                      style={{
-                        background: 'var(--accent-gradient)',
-                        color: 'var(--accent-on-primary)',
-                        boxShadow: '0 6px 16px var(--accent-ring)',
-                      }}
-                      className="h-10 cursor-pointer rounded-full border-none px-5 text-xs font-extrabold"
-                    >
-                      {language === 'en' ? 'Save' : 'Guardar'}
-                    </motion.button>
-                  </div>
-                </div>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <CollectionPickerSheet
+          isOpen={showCollectionSheet}
+          recipe={recipe}
+          initialSelectedIds={pickerCollectionIds}
+          onClose={() => setShowCollectionSheet(false)}
+          onSaved={handleCollectionSaved}
+        />
 
         <AnimatePresence>
           {showQuoteModal && (
