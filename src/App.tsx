@@ -6,6 +6,7 @@ import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { LikesProvider } from "./context/LikesContext";
 import { SavesProvider } from "./context/SavesContext";
+import { CollectionsProvider } from "./context/CollectionsContext";
 import { RecipesProvider, useRecipes } from "./context/RecipesContext";
 import { ShoppingListProvider } from "./context/ShoppingListContext";
 
@@ -141,7 +142,6 @@ function AppContent() {
 
         if (nextTab === "profile") {
           reloadRecipes();
-          setProfileRefreshKey((prev) => prev + 1);
           window.dispatchEvent(new CustomEvent("refresh-profile-tab"));
         }
         return;
@@ -487,9 +487,11 @@ export default function App() {
           <RecipesProvider>
             <LikesProvider>
               <SavesProvider>
-                <ShoppingListProvider>
-                  <AppContent />
-                </ShoppingListProvider>
+                <CollectionsProvider>
+                  <ShoppingListProvider>
+                    <AppContent />
+                  </ShoppingListProvider>
+                </CollectionsProvider>
               </SavesProvider>
             </LikesProvider>
           </RecipesProvider>

@@ -1,4 +1,11 @@
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useRef, useState, useCallback, useEffect, useLayoutEffect } from 'react';
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
 import { JSX } from 'react/jsx-runtime';
 import { useTheme } from '../context/ThemeContext';
 
@@ -7,19 +14,29 @@ type Tab = 'home' | 'discover' | 'add' | 'friends' | 'profile';
 type NavbarProps = {
   activeTab: Tab;
   onTabChange: (tab: Tab) => void;
+  onRefreshTab?: (tab: Tab) => void;
 };
 
-const iosSpring = {
-  type: 'spring' as const,
-  stiffness: 460,
-  damping: 32,
-  mass: 0.85,
+const HOLD_TO_DRAG_MS = 220;
+const DRAG_MOVE_THRESHOLD_PX = 8;
+
+const pillSpringConfig = {
+  stiffness: 480,
+  damping: 34,
+  mass: 0.8,
 };
 
 const iconSpring = {
   type: 'spring' as const,
   stiffness: 520,
   damping: 26,
+};
+
+const stretchSpring = {
+  type: 'spring' as const,
+  stiffness: 390,
+  damping: 26,
+  mass: 0.75,
 };
 
 const HomeIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke: string }) => (
@@ -123,59 +140,340 @@ const NAV_ITEMS: Array<{
   },
 ];
 
-export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
+export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarProps) {
   const { mode } = useTheme();
   const inactiveStroke = mode === 'dark' ? '#A1A1AA' : '#343434';
   const isAddActive = activeTab === 'add';
 
+  const navRef = useRef<HTMLElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const buttonRefs = useRef<Record<Exclude<Tab, 'add'>, HTMLButtonElement | null>>({
+    home: null,
+    discover: null,
+    friends: null,
+    profile: null,
+  });
+
+  const pointerIdRef = useRef<number | null>(null);
+  const startXRef = useRef(0);
+  const lastClientXRef = useRef(0);
+  const pressedTabRef = useRef<Exclude<Tab, 'add'> | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
+  const isGlassDragActiveRef = useRef(false);
+  const tapPulseTimerRef = useRef<number | null>(null);
+  const hasInitializedPillRef = useRef(false);
+
+  const [isGlassDragActive, setIsGlassDragActive] = useState(false);
+  const [hoveredTab, setHoveredTab] = useState<Exclude<Tab, 'add'> | null>(null);
+  const [isTapPulsing, setIsTapPulsing] = useState(false);
+
+  const targetPillX = useMotionValue(0);
+  const targetPillWidth = useMotionValue(56);
+  const pillX = useSpring(targetPillX, pillSpringConfig);
+  const pillWidth = useSpring(targetPillWidth, pillSpringConfig);
+
+  const rawEdgePull = useMotionValue(0);
+  const smoothEdgePull = useSpring(rawEdgePull, stretchSpring);
+  const navScaleX = useTransform(smoothEdgePull, [-1, 0, 1], [1.05, 1, 1.05]);
+  const navScaleY = useTransform(smoothEdgePull, [-1, 0, 1], [0.972, 1, 0.972]);
+  const navShiftX = useTransform(smoothEdgePull, [-1, 0, 1], [-6, 0, 6]);
+
+  const targetTab: Exclude<Tab, 'add'> | null =
+    isGlassDragActive && hoveredTab
+      ? hoveredTab
+      : activeTab !== 'add'
+      ? activeTab
+      : null;
+
+  const movePillToTab = useCallback(
+    (tab: Exclude<Tab, 'add'> | null, instant = false) => {
+      const trackEl = trackRef.current;
+      if (!trackEl || !tab) return;
+      const btnEl = buttonRefs.current[tab];
+      if (!btnEl) return;
+
+      const trackRect = trackEl.getBoundingClientRect();
+      const btnRect = btnEl.getBoundingClientRect();
+
+      // Compensamos scaleX para trabajar en coordenadas locales no escaladas del track
+      const currentScaleX = navScaleX.get() || 1;
+      const unscaledTrackWidth = trackEl.offsetWidth || trackRect.width / currentScaleX;
+      const unscaledBtnWidth = btnEl.offsetWidth || btnRect.width / currentScaleX;
+
+      const trackCenterClientX = trackRect.left + trackRect.width / 2;
+      const btnCenterClientX = btnRect.left + btnRect.width / 2;
+      const btnCenterLocalX =
+        unscaledTrackWidth / 2 + (btnCenterClientX - trackCenterClientX) / currentScaleX;
+
+      const desiredWidth = Math.min(unscaledBtnWidth - 4, 62);
+      const pillW = Math.max(44, Math.min(desiredWidth, unscaledTrackWidth));
+      const rawLeft = btnCenterLocalX - pillW / 2;
+
+      // Clamp estricto dentro del contenedor general del nav
+      const maxLeft = Math.max(0, unscaledTrackWidth - pillW);
+      const clampedX = Math.max(0, Math.min(maxLeft, rawLeft));
+
+      targetPillX.set(clampedX);
+      targetPillWidth.set(pillW);
+
+      if (instant) {
+        pillX.jump(clampedX);
+        pillWidth.jump(pillW);
+      }
+    },
+    [navScaleX, pillWidth, pillX, targetPillWidth, targetPillX]
+  );
+
+  useLayoutEffect(() => {
+    const shouldJump = !hasInitializedPillRef.current;
+    movePillToTab(targetTab, shouldJump);
+    if (targetTab) {
+      hasInitializedPillRef.current = true;
+    }
+  }, [targetTab, mode, isAddActive, movePillToTab]);
+
+  useEffect(() => {
+    const handleResize = () => movePillToTab(targetTab, true);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [targetTab, movePillToTab]);
+
+  const clearHoldTimer = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearHoldTimer();
+      if (tapPulseTimerRef.current !== null) {
+        window.clearTimeout(tapPulseTimerRef.current);
+      }
+    };
+  }, [clearHoldTimer]);
+
+  const triggerTabSelection = useCallback(
+    (tab: Tab) => {
+      if (tab !== 'add') {
+        movePillToTab(tab, false);
+      }
+
+      setIsTapPulsing(true);
+      if (tapPulseTimerRef.current !== null) {
+        window.clearTimeout(tapPulseTimerRef.current);
+      }
+      tapPulseTimerRef.current = window.setTimeout(() => {
+        setIsTapPulsing(false);
+      }, 200);
+
+      if (activeTab === tab) {
+        onTabChange(tab);
+        onRefreshTab?.(tab);
+        window.dispatchEvent(
+          new CustomEvent('cookly:refresh-tab', { detail: { tab } })
+        );
+      } else {
+        onTabChange(tab);
+      }
+    },
+    [activeTab, movePillToTab, onRefreshTab, onTabChange]
+  );
+
+  const getClosestTabAtX = useCallback(
+    (clientX: number): Exclude<Tab, 'add'> => {
+      let bestTab: Exclude<Tab, 'add'> =
+        activeTab !== 'add' ? activeTab : 'home';
+      let bestDist = Infinity;
+
+      for (const item of NAV_ITEMS) {
+        const el = buttonRefs.current[item.tab];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const dist = Math.abs(clientX - centerX);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestTab = item.tab;
+        }
+      }
+
+      return bestTab;
+    },
+    [activeTab]
+  );
+
+  const updateLateralStretch = useCallback(
+    (clientX: number) => {
+      const navEl = navRef.current;
+      if (!navEl) return;
+
+      const rect = navEl.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const halfWidth = Math.max(rect.width / 2, 1);
+
+      const normalized = (clientX - centerX) / halfWidth;
+      const clamped = Math.max(-1.25, Math.min(1.25, normalized));
+      rawEdgePull.set(clamped * 0.85);
+    },
+    [rawEdgePull]
+  );
+
+  const activateGlassDragMode = useCallback(
+    (clientX: number, currentNavEl?: HTMLElement | null) => {
+      if (isGlassDragActiveRef.current) return;
+      isGlassDragActiveRef.current = true;
+      setIsGlassDragActive(true);
+
+      const initialTab = getClosestTabAtX(clientX);
+      setHoveredTab(initialTab);
+      movePillToTab(initialTab, false);
+      updateLateralStretch(clientX);
+
+      if (
+        currentNavEl &&
+        pointerIdRef.current !== null &&
+        !currentNavEl.hasPointerCapture(pointerIdRef.current)
+      ) {
+        try {
+          currentNavEl.setPointerCapture(pointerIdRef.current);
+        } catch {}
+      }
+    },
+    [getClosestTabAtX, movePillToTab, updateLateralStretch]
+  );
+
+  const handleBarPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-add-button="true"]')) {
+      return;
+    }
+
+    clearHoldTimer();
+    pointerIdRef.current = e.pointerId;
+    startXRef.current = e.clientX;
+    lastClientXRef.current = e.clientX;
+    pressedTabRef.current = getClosestTabAtX(e.clientX);
+    isGlassDragActiveRef.current = false;
+
+    const navElement = e.currentTarget;
+    holdTimerRef.current = window.setTimeout(() => {
+      activateGlassDragMode(lastClientXRef.current, navElement);
+    }, HOLD_TO_DRAG_MS);
+  };
+
+  const handleBarPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (pointerIdRef.current !== e.pointerId) return;
+    lastClientXRef.current = e.clientX;
+
+    if (
+      !isGlassDragActiveRef.current &&
+      Math.abs(e.clientX - startXRef.current) > DRAG_MOVE_THRESHOLD_PX
+    ) {
+      clearHoldTimer();
+      activateGlassDragMode(e.clientX, e.currentTarget);
+    }
+
+    if (!isGlassDragActiveRef.current) return;
+
+    const nextTab = getClosestTabAtX(e.clientX);
+    setHoveredTab(nextTab);
+    movePillToTab(nextTab, false);
+    updateLateralStretch(e.clientX);
+  };
+
+  const finishBarPointer = (e: React.PointerEvent<HTMLElement>) => {
+    if (pointerIdRef.current !== e.pointerId) return;
+
+    clearHoldTimer();
+
+    if (
+      e.currentTarget.hasPointerCapture &&
+      e.currentTarget.hasPointerCapture(e.pointerId)
+    ) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {}
+    }
+
+    const wasGlassDrag = isGlassDragActiveRef.current;
+    const finalTab = wasGlassDrag
+      ? hoveredTab ?? getClosestTabAtX(e.clientX)
+      : pressedTabRef.current ?? getClosestTabAtX(e.clientX);
+
+    pointerIdRef.current = null;
+    pressedTabRef.current = null;
+    isGlassDragActiveRef.current = false;
+
+    setIsGlassDragActive(false);
+    setHoveredTab(null);
+    rawEdgePull.set(0);
+
+    if (!wasGlassDrag) {
+      triggerTabSelection(finalTab);
+      return;
+    }
+
+    movePillToTab(finalTab, false);
+    if (finalTab !== activeTab) {
+      triggerTabSelection(finalTab);
+    }
+  };
+
   const renderTabButton = (item: (typeof NAV_ITEMS)[number]) => {
-    const isActive = activeTab === item.tab;
+    const isCurrentTab = activeTab === item.tab;
+    const isHighlighted = targetTab === item.tab;
 
     return (
       <motion.button
         key={item.tab}
+        ref={(el) => {
+          buttonRefs.current[item.tab] = el;
+        }}
         type="button"
         aria-label={item.label}
-        onClick={() => onTabChange(item.tab)}
+        onClick={(e) => {
+          e.preventDefault();
+        }}
         whileTap={{ scale: 0.9 }}
         transition={iconSpring}
         className="relative z-[2] flex h-full flex-1 cursor-pointer select-none flex-col items-center justify-center rounded-full border-none bg-transparent"
       >
-        {isActive && (
-          <motion.span
-            layoutId="ios26-active-tab-pill"
-            transition={iosSpring}
-            style={{
-              position: 'absolute',
-              inset: '2px 4px',
-              borderRadius: '9999px',
-              background:
-                mode === 'dark'
-                  ? 'rgba(255, 255, 255, 0.14)'
-                  : 'rgba(255, 255, 255, 0.62)',
-              border: 'none',
-              zIndex: 1,
-            }}
-          />
-        )}
-
         <motion.span
           animate={{
-            scale: isActive ? 1.07 : 1,
-            y: isActive ? -0.5 : 0,
+            scale: isHighlighted
+              ? isGlassDragActive
+                ? 1.12
+                : 1.07
+              : 1,
+            y: isHighlighted ? -0.5 : 0,
+            opacity: isHighlighted || isCurrentTab ? 1 : 0.85,
           }}
           transition={iconSpring}
           className="relative z-[2] flex items-center justify-center"
         >
-          {item.renderIcon(isActive, inactiveStroke)}
+          {item.renderIcon(isHighlighted, inactiveStroke)}
         </motion.span>
       </motion.button>
     );
   };
 
   return (
-    <nav
+    <motion.nav
+      ref={navRef}
+      onPointerDown={handleBarPointerDown}
+      onPointerMove={handleBarPointerMove}
+      onPointerUp={finishBarPointer}
+      onPointerCancel={finishBarPointer}
       style={{
+        x: navShiftX,
+        scaleX: navScaleX,
+        scaleY: navScaleY,
+        transformOrigin: 'center center',
+        touchAction: isGlassDragActive ? 'none' : 'pan-y',
         background:
           mode === 'dark'
             ? 'rgba(24, 24, 30, 0.78)'
@@ -190,9 +488,47 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
           ? '0 14px 36px rgba(0, 0, 0, 0.22)'
           : '0 12px 32px rgba(0, 0, 0, 0.20)',
       }}
-      className="fixed bottom-[24px] left-1/2 z-50 h-[70px] w-[calc(100%-50px)] max-w-[420px] -translate-x-1/2 select-none rounded-full px-[7px] py-[8px] transition-shadow duration-300 lg:bottom-7 lg:max-w-[460px]"
+      className={`fixed bottom-[24px] left-1/2 z-50 h-[70px] w-[calc(100%-50px)] max-w-[420px] -translate-x-1/2 select-none overflow-hidden rounded-full px-[7px] py-[8px] transition-shadow duration-300 lg:bottom-7 lg:max-w-[460px] ${
+        isGlassDragActive ? 'cursor-grabbing' : 'cursor-pointer'
+      }`}
     >
-      <div className="relative flex h-full w-full items-center justify-between gap-1">
+      <div
+        ref={trackRef}
+        className="relative flex h-full w-full items-center justify-between gap-1 overflow-hidden rounded-full"
+      >
+        <motion.span
+          aria-hidden="true"
+          animate={{
+            opacity: targetTab ? 1 : 0,
+            scale: isGlassDragActive ? 1.02 : isTapPulsing ? 1.02 : 1,
+          }}
+          transition={{
+            opacity: { duration: 0.14 },
+            scale: iconSpring,
+          }}
+          style={{
+            position: 'absolute',
+            top: '2px',
+            bottom: '2px',
+            left: 0,
+            x: pillX,
+            width: pillWidth,
+            borderRadius: '9999px',
+            background: isGlassDragActive
+              ? mode === 'dark'
+                ? 'rgba(255, 255, 255, 0.2)'
+                : 'rgba(255, 255, 255, 0.78)'
+              : mode === 'dark'
+              ? 'rgba(255, 255, 255, 0.14)'
+              : 'rgba(255, 255, 255, 0.62)',
+            boxShadow: isGlassDragActive
+              ? '0 8px 22px rgba(0, 0, 0, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.5)'
+              : 'none',
+            zIndex: 1,
+            pointerEvents: 'none',
+          }}
+        />
+
         {renderTabButton(NAV_ITEMS[0])}
         {renderTabButton(NAV_ITEMS[1])}
 
@@ -248,8 +584,9 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
 
             <motion.button
               type="button"
+              data-add-button="true"
               aria-label="Add"
-              onClick={() => onTabChange('add')}
+              onClick={() => triggerTabSelection('add')}
               animate={{
                 scale: isAddActive ? 1.02 : 1,
                 rotate: isAddActive ? 90 : 0,
@@ -285,6 +622,6 @@ export default function Navbar({ activeTab, onTabChange }: NavbarProps) {
         {renderTabButton(NAV_ITEMS[2])}
         {renderTabButton(NAV_ITEMS[3])}
       </div>
-    </nav>
+    </motion.nav>
   );
 }
