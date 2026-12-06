@@ -41,8 +41,8 @@ const stretchSpring = {
 
 const HomeIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke: string }) => (
   <svg
-    width="24"
-    height="24"
+    width="23"
+    height="23"
     viewBox="0 0 24 24"
     fill={active ? 'var(--accent-text)' : 'none'}
     stroke={active ? 'var(--accent-text)' : inactiveStroke}
@@ -57,8 +57,8 @@ const HomeIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke:
 
 const DiscoverIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke: string }) => (
   <svg
-    width="24"
-    height="24"
+    width="23"
+    height="23"
     viewBox="0 0 24 24"
     fill="none"
     stroke={active ? 'var(--accent-text)' : inactiveStroke}
@@ -73,8 +73,8 @@ const DiscoverIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStr
 
 const FriendsIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke: string }) => (
   <svg
-    width="24"
-    height="24"
+    width="23"
+    height="23"
     viewBox="0 0 24 24"
     fill="none"
     stroke={active ? 'var(--accent-text)' : inactiveStroke}
@@ -91,8 +91,8 @@ const FriendsIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStro
 
 const ProfileIcon = ({ active, inactiveStroke }: { active: boolean; inactiveStroke: string }) => (
   <svg
-    width="24"
-    height="24"
+    width="23"
+    height="23"
     viewBox="0 0 24 24"
     fill="none"
     stroke={active ? 'var(--accent-text)' : inactiveStroke}
@@ -174,9 +174,22 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
 
   const rawEdgePull = useMotionValue(0);
   const smoothEdgePull = useSpring(rawEdgePull, stretchSpring);
-  const navScaleX = useTransform(smoothEdgePull, [-1, 0, 1], [1.05, 1, 1.05]);
-  const navScaleY = useTransform(smoothEdgePull, [-1, 0, 1], [0.972, 1, 0.972]);
+  const navBaseScale = useSpring(isGlassDragActive ? 1.025 : 1, stretchSpring);
+  const navScaleX = useTransform([navBaseScale, smoothEdgePull], ([base, pull]) => {
+    const b = Number(base);
+    const p = Number(pull);
+    return b * (1 + Math.abs(p) * 0.045);
+  });
+  const navScaleY = useTransform([navBaseScale, smoothEdgePull], ([base, pull]) => {
+    const b = Number(base);
+    const p = Number(pull);
+    return b * (1 - Math.abs(p) * 0.025);
+  });
   const navShiftX = useTransform(smoothEdgePull, [-1, 0, 1], [-6, 0, 6]);
+
+  useEffect(() => {
+    navBaseScale.set(isGlassDragActive ? 1.025 : 1);
+  }, [isGlassDragActive, navBaseScale]);
 
   const targetTab: Exclude<Tab, 'add'> | null =
     isGlassDragActive && hoveredTab
@@ -185,12 +198,11 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
       ? activeTab
       : null;
 
-  const movePillToTab = useCallback(
-    (tab: Exclude<Tab, 'add'> | null, instant = false) => {
+  const getTabPillMetrics = useCallback(
+    (tab: Exclude<Tab, 'add'>) => {
       const trackEl = trackRef.current;
-      if (!trackEl || !tab) return;
       const btnEl = buttonRefs.current[tab];
-      if (!btnEl) return;
+      if (!trackEl || !btnEl) return null;
 
       const trackRect = trackEl.getBoundingClientRect();
       const btnRect = btnEl.getBoundingClientRect();
@@ -204,22 +216,58 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
       const btnCenterLocalX =
         unscaledTrackWidth / 2 + (btnCenterClientX - trackCenterClientX) / currentScaleX;
 
-      const desiredWidth = Math.min(unscaledBtnWidth - 4, 62);
-      const pillW = Math.max(44, Math.min(desiredWidth, unscaledTrackWidth));
+      const desiredWidth = Math.min(unscaledBtnWidth - 4, 60);
+      const pillW = Math.max(42, Math.min(desiredWidth, unscaledTrackWidth));
       const rawLeft = btnCenterLocalX - pillW / 2;
+      const maxLeft = Math.max(0, unscaledTrackWidth - pillW);
+      const clampedX = Math.max(0, Math.min(maxLeft, rawLeft));
 
+      return { x: clampedX, width: pillW, unscaledTrackWidth, currentScaleX };
+    },
+    [navScaleX]
+  );
+
+  const movePillToTab = useCallback(
+    (tab: Exclude<Tab, 'add'> | null, instant = false) => {
+      if (!tab) return;
+      const metrics = getTabPillMetrics(tab);
+      if (!metrics) return;
+
+      targetPillX.set(metrics.x);
+      targetPillWidth.set(metrics.width);
+
+      if (instant) {
+        pillX.jump(metrics.x);
+        pillWidth.jump(metrics.width);
+      }
+    },
+    [getTabPillMetrics, pillWidth, pillX, targetPillWidth, targetPillX]
+  );
+
+  // Sigue libremente la posición del dedo sin lock-in en cada pestaña
+  const followPointerWithoutLock = useCallback(
+    (clientX: number, nearestTab: Exclude<Tab, 'add'>) => {
+      const trackEl = trackRef.current;
+      if (!trackEl) return;
+
+      const metrics = getTabPillMetrics(nearestTab);
+      const trackRect = trackEl.getBoundingClientRect();
+      const currentScaleX = navScaleX.get() || 1;
+      const unscaledTrackWidth = trackEl.offsetWidth || trackRect.width / currentScaleX;
+      const pillW = metrics ? metrics.width : 52;
+
+      const trackCenterClientX = trackRect.left + trackRect.width / 2;
+      const fingerLocalX =
+        unscaledTrackWidth / 2 + (clientX - trackCenterClientX) / currentScaleX;
+
+      const rawLeft = fingerLocalX - pillW / 2;
       const maxLeft = Math.max(0, unscaledTrackWidth - pillW);
       const clampedX = Math.max(0, Math.min(maxLeft, rawLeft));
 
       targetPillX.set(clampedX);
       targetPillWidth.set(pillW);
-
-      if (instant) {
-        pillX.jump(clampedX);
-        pillWidth.jump(pillW);
-      }
     },
-    [navScaleX, pillWidth, pillX, targetPillWidth, targetPillX]
+    [getTabPillMetrics, navScaleX, targetPillWidth, targetPillX]
   );
 
   useLayoutEffect(() => {
@@ -324,9 +372,9 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
       isGlassDragActiveRef.current = true;
       setIsGlassDragActive(true);
 
-      const initialTab = getClosestTabAtX(clientX);
-      setHoveredTab(initialTab);
-      movePillToTab(initialTab, false);
+      const nearestTab = getClosestTabAtX(clientX);
+      setHoveredTab(nearestTab);
+      followPointerWithoutLock(clientX, nearestTab);
       updateLateralStretch(clientX);
 
       if (
@@ -339,7 +387,7 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
         } catch {}
       }
     },
-    [getClosestTabAtX, movePillToTab, updateLateralStretch]
+    [followPointerWithoutLock, getClosestTabAtX, updateLateralStretch]
   );
 
   const handleBarPointerDown = (e: React.PointerEvent<HTMLElement>) => {
@@ -377,9 +425,9 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
 
     if (!isGlassDragActiveRef.current) return;
 
-    const nextTab = getClosestTabAtX(e.clientX);
-    setHoveredTab(nextTab);
-    movePillToTab(nextTab, false);
+    const nearestTab = getClosestTabAtX(e.clientX);
+    setHoveredTab(nearestTab);
+    followPointerWithoutLock(e.clientX, nearestTab);
     updateLateralStretch(e.clientX);
   };
 
@@ -399,7 +447,7 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
 
     const wasGlassDrag = isGlassDragActiveRef.current;
     const finalTab = wasGlassDrag
-      ? hoveredTab ?? getClosestTabAtX(e.clientX)
+      ? getClosestTabAtX(e.clientX)
       : pressedTabRef.current ?? getClosestTabAtX(e.clientX);
 
     pointerIdRef.current = null;
@@ -473,35 +521,45 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
         transformOrigin: 'center center',
         touchAction: isGlassDragActive ? 'none' : 'pan-y',
       }}
-      className={`fixed bottom-[24px] left-1/2 z-50 h-[70px] w-[calc(100%-50px)] max-w-[420px] -translate-x-1/2 select-none overflow-visible rounded-full px-[7px] py-[8px] lg:bottom-7 lg:max-w-[460px] ${
+      className={`fixed bottom-[24px] left-1/2 z-50 h-[64px] w-[calc(100%-50px)] max-w-[420px] -translate-x-1/2 select-none overflow-visible rounded-full px-[7px] py-[6px] lg:bottom-7 lg:max-w-[460px] ${
         isGlassDragActive ? 'cursor-grabbing' : 'cursor-pointer'
       }`}
     >
-      {/* Capa de vidrio con overflow-hidden para contener la cápsula y la píldora activa sin recortar el botón Add */}
+      {/* Capa de vidrio con iluminación leve cuando está en modo arrastrar */}
       <div
         aria-hidden="true"
         style={{
-          background:
-            mode === 'dark'
-              ? 'rgba(24, 24, 30, 0.78)'
-              : 'rgba(255, 255, 255, 0.75)',
+          background: isGlassDragActive
+            ? mode === 'dark'
+              ? 'rgba(38, 38, 48, 0.88)'
+              : 'rgba(255, 255, 255, 0.88)'
+            : mode === 'dark'
+            ? 'rgba(24, 24, 30, 0.78)'
+            : 'rgba(255, 255, 255, 0.75)',
           backdropFilter: 'blur(25px) saturate(180%)',
           WebkitBackdropFilter: 'blur(25px) saturate(180%)',
-          border:
-            mode === 'dark'
-              ? '1px solid rgba(255, 255, 255, 0.12)'
-              : '1px solid rgba(255, 255, 255, 0.46)',
-          boxShadow: isAddActive
+          border: isGlassDragActive
+            ? mode === 'dark'
+              ? '1px solid rgba(255, 255, 255, 0.24)'
+              : '1px solid rgba(255, 255, 255, 0.75)'
+            : mode === 'dark'
+            ? '1px solid rgba(255, 255, 255, 0.12)'
+            : '1px solid rgba(255, 255, 255, 0.46)',
+          boxShadow: isGlassDragActive
+            ? mode === 'dark'
+              ? '0 14px 38px rgba(0, 0, 0, 0.32), 0 0 22px rgba(255, 255, 255, 0.14)'
+              : '0 14px 38px rgba(0, 0, 0, 0.22), 0 0 24px rgba(255, 255, 255, 0.55)'
+            : isAddActive
             ? '0 14px 36px rgba(0, 0, 0, 0.22)'
             : '0 12px 32px rgba(0, 0, 0, 0.20)',
         }}
-        className="pointer-events-none absolute inset-0 overflow-hidden rounded-full px-[7px] py-[8px] transition-shadow duration-300"
+        className="pointer-events-none absolute inset-0 overflow-hidden rounded-full px-[7px] py-[6px] transition-all duration-200"
       >
         <div className="relative h-full w-full">
           <motion.span
             animate={{
               opacity: targetTab ? 1 : 0,
-              scale: isGlassDragActive ? 1.02 : isTapPulsing ? 1.02 : 1,
+              scale: isTapPulsing ? 1.02 : 1,
             }}
             transition={{
               opacity: { duration: 0.14 },
@@ -517,20 +575,17 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
               borderRadius: '9999px',
               background: isGlassDragActive
                 ? mode === 'dark'
-                  ? 'rgba(255, 255, 255, 0.2)'
-                  : 'rgba(255, 255, 255, 0.78)'
+                  ? 'rgba(255, 255, 255, 0.24)'
+                  : 'rgba(255, 255, 255, 0.85)'
                 : mode === 'dark'
                 ? 'rgba(255, 255, 255, 0.14)'
                 : 'rgba(255, 255, 255, 0.62)',
-              boxShadow: isGlassDragActive
-                ? '0 8px 22px rgba(0, 0, 0, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.5)'
-                : 'none',
             }}
           />
         </div>
       </div>
 
-      {/* Pista interactiva con overflow-visible para que el botón Add y su aura queden siempre por encima sin cortarse */}
+      {/* Pista interactiva con overflow-visible para que el botón Add y su aura queden por encima sin cortarse */}
       <div
         ref={trackRef}
         className="relative z-10 flex h-full w-full items-center justify-between gap-1 overflow-visible"
@@ -540,7 +595,7 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
 
         {/* Add — center floating button con aura iOS 26 por encima de todo */}
         <div className="relative z-[30] flex flex-1 items-center justify-center overflow-visible">
-          <div className="relative flex h-[52px] w-[52px] items-center justify-center overflow-visible">
+          <div className="relative flex h-[48px] w-[48px] items-center justify-center overflow-visible">
             <AnimatePresence mode="wait">
               {isAddActive && (
                 <motion.div
@@ -607,11 +662,11 @@ export default function Navbar({ activeTab, onTabChange, onRefreshTab }: NavbarP
                   ? '0 8px 24px var(--accent-ring)'
                   : '0 6px 16px var(--accent-ring)',
               }}
-              className="relative z-[30] flex h-[52px] w-[52px] cursor-pointer items-center justify-center rounded-full border border-white/30"
+              className="relative z-[30] flex h-[48px] w-[48px] cursor-pointer items-center justify-center rounded-full border border-white/30"
             >
               <svg
-                width="24"
-                height="24"
+                width="22"
+                height="22"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
