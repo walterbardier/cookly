@@ -17,6 +17,53 @@ export type PatchNoteArticle = {
 
 export const PATCH_NOTES: PatchNoteArticle[] = [
   {
+    id: "patch-0-7-2",
+    version: "0.7.2",
+    title: {
+      es: "Carpetas de Colección y Navbar Más Vivo y Fluido",
+      en: "Collection Folders & a More Alive, Fluid Navbar",
+    },
+    date: "2026-12-06",
+    summary: {
+      es: "Organizá tus recetas favoritas en carpetas de colección manteniendo presionado el botón Guardar, y disfrutá de una barra de navegación más dinámica con tap rápido o deslizando entre pestañas.",
+      en: "Organize your favorite recipes into collection folders by holding the Save button, and enjoy a more dynamic navigation bar with quick taps or sliding between tabs.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Carpetas de Colección para Tus Recetas",
+          en: "Collection Folders for Your Recipes",
+        },
+        paragraphs: [
+          {
+            es: "Ahora podés guardar tus recetas favoritas en carpetas de colección para tener todo mucho más ordenado y encontrar exactamente lo que buscás cuando cocinás.",
+            en: "You can now save your favorite recipes into collection folders to keep everything better organized and find what you're looking for whenever you cook.",
+          },
+          {
+            es: "Dentro de cualquier receta, mantené presionado el botón Guardar para elegir en qué carpeta sumarla; si hacés un toque normal, se guarda de forma general como siempre.",
+            en: "Inside any recipe, press and hold the Save button to pick which folder to add it to; a normal tap saves it to your general saved recipes just like before.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Navbar Más Vivo y Fluido",
+          en: "A More Alive and Fluid Navbar",
+        },
+        paragraphs: [
+          {
+            es: "Le dimos un aire más ágil y expresivo a la barra inferior para que moverte por la app se sienta más natural y conectado con cada toque.",
+            en: "We gave the bottom bar a livelier, more expressive feel so moving around the app feels more natural and responsive to every touch.",
+          },
+          {
+            es: "Podés seguir navegando con un toque rápido de siempre o mantener presionado y arrastrar el selector entre pestañas para saltar directo a donde quieras.",
+            en: "You can keep navigating with a quick tap as usual, or press and hold to slide the selector across tabs and jump right where you want to go.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "patch-0-7-1",
     version: "0.7.1",
     title: {

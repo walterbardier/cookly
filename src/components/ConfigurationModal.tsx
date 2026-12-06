@@ -17,7 +17,7 @@ export default function ConfigurationModal({
   open,
   onClose,
   // Acá cambio la versión actual / Actual version
-  version = "0.7.1",
+  version = "0.7.2",
 }: ConfigurationModalProps) {
   const { language, setLanguage } = useLanguage();
   const { mode, setMode, accent, setAccent } = useTheme();
