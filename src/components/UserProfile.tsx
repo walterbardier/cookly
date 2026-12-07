@@ -8,6 +8,7 @@ import type { Recipe } from '../data/mockData';
 import RecipeModal from './RecipeModal';
 import FramedAvatar from './FramedAvatar';
 import ProfileBadgesShowcase from './ProfileBadgesShowcase';
+import MainSwitch from './ui/MainSwitch';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme, ThemeMode } from '../context/ThemeContext';
 import { useLikes } from '../context/LikesContext';
@@ -24,12 +25,6 @@ const iosSoftSpring = {
   stiffness: 340,
   damping: 32,
   mass: 0.9,
-} as const;
-const iosSwitchSpring = {
-  type: 'spring',
-  stiffness: 420,
-  damping: 29,
-  mass: 0.85,
 } as const;
 const smoothFadeTransition = { duration: 0.18, ease: iosEase } as const;
 const MAX_EQUIPPED_BADGES = 3;
@@ -878,64 +873,15 @@ export default function UserProfile({ userId, onClose }: Props) {
               </div>
 
               <div className="lg:col-span-7">
-                <div
-                  style={{
-                    backgroundColor: 'var(--bg-pill)',
-                    borderColor: 'var(--border-subtle)',
-                  }}
-                  className="relative mb-3 flex rounded-full border p-[5px] shadow-[0_4px_14px_rgba(0,0,0,0.06)]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection('feed')}
-                    style={{
-                      color:
-                        activeSection === 'feed'
-                          ? 'var(--accent-on-primary)'
-                          : 'var(--text-muted)',
-                    }}
-                    className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                  >
-                    {activeSection === 'feed' && (
-                      <motion.div
-                        layoutId="user-profile-active-pill"
-                        transition={iosSwitchSpring}
-                        style={{
-                          background: 'var(--accent-gradient)',
-                          boxShadow: '0 4px 12px var(--accent-ring)',
-                        }}
-                        className="absolute inset-0 -z-[1] rounded-full"
-                      />
-                    )}
-                    <span>Feed</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveSection('recipes')}
-                    style={{
-                      color:
-                        activeSection === 'recipes'
-                          ? 'var(--accent-on-primary)'
-                          : 'var(--text-muted)',
-                    }}
-                    className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                  >
-                    {activeSection === 'recipes' && (
-                      <motion.div
-                        layoutId="user-profile-active-pill"
-                        transition={iosSwitchSpring}
-                        style={{
-                          background: 'var(--accent-gradient)',
-                          boxShadow: '0 4px 12px var(--accent-ring)',
-                        }}
-                        className="absolute inset-0 -z-[1] rounded-full"
-                      />
-                    )}
-                    {/* <span>👨‍🍳 </span> */}
-                    <span>{t.profile.publicRecipes}</span>
-                  </button>
-                </div>
+                <MainSwitch
+                  value={activeSection}
+                  onChange={setActiveSection}
+                  className="mb-3"
+                  options={[
+                    { value: 'feed', label: 'Feed' },
+                    { value: 'recipes', label: t.profile.publicRecipes },
+                  ]}
+                />
 
                 {activeSection === 'feed' ? (
                   <div>

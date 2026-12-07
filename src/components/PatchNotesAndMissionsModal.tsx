@@ -7,7 +7,6 @@ import {
   Lock,
   Check,
   ArrowLeft,
-  ChevronLeft,
   RefreshCw,
   Award,
   CalendarClock,
@@ -41,6 +40,7 @@ import {
 } from "../hooks/useStrictScrollGuard";
 import BadgesMilestoneModal from "./patch-notes/BadgesMilestoneModal";
 import PatchNotesArticleView from "./patch-notes/PatchNotesArticleView";
+import TwoPartSwitch from "./ui/TwoPartSwitch";
 
 export type { FrameId, FrameShapeKind, FrameDefinition } from "../data/profileFrames";
 export {
@@ -66,12 +66,6 @@ export type {
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 const iosSpring = { type: "spring", stiffness: 360, damping: 32, mass: 0.9 } as const;
-const iosSwitchSpring = {
-  type: "spring",
-  stiffness: 420,
-  damping: 29,
-  mass: 0.85,
-} as const;
 const MODAL_HEIGHT = "91dvh";
 
 type ScrollViewKey = "news" | "frames" | "weekly";
@@ -767,156 +761,31 @@ export default function PatchNotesAndMissionsModal({
                   </div>
 
                   <div className="flex flex-col">
-                    <div className="flex items-center">
-                      <AnimatePresence initial={false}>
-                        {tab === "missions" && (
-                          <motion.button
-                            key="back-chevron-btn"
-                            type="button"
-                            aria-label={
-                              lang === "en"
-                                ? "Back to News"
-                                : "Volver a Novedades"
-                            }
-                            initial={{
-                              opacity: 0,
-                              width: 0,
-                              marginRight: 0,
-                              scale: 0.72,
-                              x: -8,
-                            }}
-                            animate={{
-                              opacity: 1,
-                              width: 44,
-                              marginRight: 10,
-                              scale: 1,
-                              x: 0,
-                            }}
-                            exit={{
-                              opacity: 0,
-                              width: 0,
-                              marginRight: 0,
-                              scale: 0.72,
-                              x: -8,
-                            }}
-                            transition={iosSwitchSpring}
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={() => handleSelectScrollView("news")}
-                            style={{
-                              backgroundColor: "var(--bg-surface)",
-                              color: "var(--text-primary)",
-                              borderColor: "var(--border-subtle)",
-                            }}
-                            className="flex h-[44px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border shadow-[0_4px_14px_rgba(0,0,0,0.06)]"
-                          >
-                            <ChevronLeft size={19} strokeWidth={2.5} />
-                          </motion.button>
-                        )}
-                      </AnimatePresence>
-
-                      <motion.div
-                        layout
-                        transition={iosSwitchSpring}
-                        style={{
-                          backgroundColor: "var(--bg-pill)",
-                          borderColor: "var(--border-subtle)",
-                        }}
-                        className="relative flex flex-1 rounded-full border p-[5px] shadow-[0_4px_14px_rgba(0,0,0,0.06)]"
-                      >
-                        {tab === "news" ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleSelectScrollView("news")}
-                              style={{ color: "var(--accent-on-primary)" }}
-                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                            >
-                              <motion.div
-                                layoutId="patch-modal-active-tab"
-                                transition={iosSwitchSpring}
-                                style={{
-                                  background: "var(--accent-gradient)",
-                                  boxShadow: "0 4px 12px var(--accent-ring)",
-                                }}
-                                className="absolute inset-0 -z-[1] rounded-full"
-                              />
-                              {lang === "en" ? "News" : "Novedades"}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleSelectScrollView("frames")}
-                              style={{ color: "var(--text-muted)" }}
-                              className="relative z-[1] flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                            >
-                              <span>{lang === "en" ? "Missions" : "Misiones"}</span>
-                              <span
-                                style={{
-                                  backgroundColor: "var(--accent-soft)",
-                                  color: "var(--accent-text)",
-                                }}
-                                className="rounded-full px-1.5 py-[1px] text-[9px] font-black uppercase tracking-wider"
-                              >
-                                {lang === "en" ? "New" : "Nuevo"}
-                              </span>
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleSelectScrollView("frames")}
-                              style={{
-                                color:
-                                  missionCategory === "frames"
-                                    ? "var(--accent-on-primary)"
-                                    : "var(--text-muted)",
-                              }}
-                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                            >
-                              {missionCategory === "frames" && (
-                                <motion.div
-                                  layoutId="patch-modal-active-tab"
-                                  transition={iosSwitchSpring}
-                                  style={{
-                                    background: "var(--accent-gradient)",
-                                    boxShadow: "0 4px 12px var(--accent-ring)",
-                                  }}
-                                  className="absolute inset-0 -z-[1] rounded-full"
-                                />
-                              )}
-                              {lang === "en" ? "Frames" : "Marcos"}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleSelectScrollView("weekly")}
-                              style={{
-                                color:
-                                  missionCategory === "weekly"
-                                    ? "var(--accent-on-primary)"
-                                    : "var(--text-muted)",
-                              }}
-                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                            >
-                              {missionCategory === "weekly" && (
-                                <motion.div
-                                  layoutId="patch-modal-active-tab"
-                                  transition={iosSwitchSpring}
-                                  style={{
-                                    background: "var(--accent-gradient)",
-                                    boxShadow: "0 4px 12px var(--accent-ring)",
-                                  }}
-                                  className="absolute inset-0 -z-[1] rounded-full"
-                                />
-                              )}
-                              {lang === "en" ? "Weekly" : "Semanales"}
-                            </button>
-                          </>
-                        )}
-                      </motion.div>
-                    </div>
+                  <TwoPartSwitch<"news" | "missions", "frames" | "weekly">
+                    mainSection={tab}
+                    activeTab={missionCategory}
+                    mainValues={["news", "missions"]}
+                    subValues={["frames", "weekly"]}
+                    onMainSectionChange={(nextSection) => {
+                      if (nextSection === "news") {
+                        handleSelectScrollView("news");
+                      } else {
+                        handleSelectScrollView(missionCategory);
+                      }
+                    }}
+                    onActiveTabChange={(nextSubTab) => {
+                      handleSelectScrollView(nextSubTab);
+                    }}
+                    labels={{
+                      firstMain: lang === "en" ? "News" : "Novedades",
+                      secondMain: lang === "en" ? "Missions" : "Misiones",
+                      firstSub: lang === "en" ? "Frames" : "Marcos",
+                      secondSub: lang === "en" ? "Weekly" : "Semanales",
+                      backToPrimaryAria:
+                        lang === "en" ? "Back to News" : "Volver a Novedades",
+                      secondaryBadge: lang === "en" ? "New" : "Nuevo",
+                    }}
+                  />
 
                     {tab === "missions" && missionCategory === "weekly" && (
                       <div className="mt-3.5">

@@ -20,13 +20,13 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
     id: "patch-0-7-2",
     version: "0.7.2",
     title: {
-      es: "Carpetas de Colección y Navbar Más Vivo y Fluido",
-      en: "Collection Folders & a More Alive, Fluid Navbar",
+      es: "Carpetas de Colección, Liquid Glass y Navbar Más Vivo",
+      en: "Collection Folders, Liquid Glass & a More Alive Navbar",
     },
     date: "2026-12-06",
     summary: {
-      es: "Organizá tus recetas favoritas en carpetas de colección manteniendo presionado el botón Guardar, y disfrutá de una barra de navegación más dinámica con tap rápido o deslizando entre pestañas.",
-      en: "Organize your favorite recipes into collection folders by holding the Save button, and enjoy a more dynamic navigation bar with quick taps or sliding between tabs.",
+      es: "Organizá tus recetas favoritas en carpetas de colección manteniendo presionado el botón Guardar, descubrí botones con estilo Liquid Glass y disfrutá de una barra de navegación más fluida al tocar o deslizar.",
+      en: "Organize your favorite recipes into collection folders by holding the Save button, discover Liquid Glass-styled buttons, and enjoy a more fluid navigation bar whether you tap or slide.",
     },
     sections: [
       {
@@ -47,13 +47,13 @@ export const PATCH_NOTES: PatchNoteArticle[] = [
       },
       {
         heading: {
-          es: "Navbar Más Vivo y Fluido",
-          en: "A More Alive and Fluid Navbar",
+          es: "Estilo Liquid Glass y Navbar Más Vivo",
+          en: "Liquid Glass Style & a More Alive Navbar",
         },
         paragraphs: [
           {
-            es: "Le dimos un aire más ágil y expresivo a la barra inferior para que moverte por la app se sienta más natural y conectado con cada toque.",
-            en: "We gave the bottom bar a livelier, more expressive feel so moving around the app feels more natural and responsive to every touch.",
+            es: "Adaptamos varios botones para adoptar un estilo Liquid Glass y le dimos un aire más ágil y expresivo a la barra inferior, buscando una interfaz más fluida y viva en cada interacción.",
+            en: "We adapted several buttons to a Liquid Glass style and gave the bottom bar a livelier, more expressive feel, aiming for a more fluid, alive interface in every interaction.",
           },
           {
             es: "Podés seguir navegando con un toque rápido de siempre o mantener presionado y arrastrar el selector entre pestañas para saltar directo a donde quieras.",

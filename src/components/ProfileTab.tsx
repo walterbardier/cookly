@@ -7,7 +7,6 @@ import {
   X,
   Lock,
   Share,
-  ChevronLeft,
 } from "lucide-react";
 
 import { CATEGORIES, Recipe } from "../data/mockData";
@@ -21,6 +20,7 @@ import ProfileFeedSection, {
   FeedRepostItem,
   FeedEntry,
 } from "./ProfileFeedSection";
+import TwoPartSwitch from "./ui/TwoPartSwitch";
 import { PROFILE_FRAMES } from "../data/profileFrames";
 import { BADGE_MILESTONES } from "../data/profileBadges";
 import { useLanguage } from "../context/LanguageContext";
@@ -38,12 +38,6 @@ const iosSoftSpring = {
   stiffness: 340,
   damping: 32,
   mass: 0.9,
-} as const;
-const iosSwitchSpring = {
-  type: "spring",
-  stiffness: 420,
-  damping: 29,
-  mass: 0.85,
 } as const;
 const BIO_MAX_LENGTH = 80;
 const MAX_EQUIPPED_BADGES = 3;
@@ -1771,154 +1765,20 @@ export default function ProfileTab() {
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.28, ease: iosEase }}
                   >
-                    <div className="mb-4 flex items-center">
-                      <AnimatePresence initial={false}>
-                        {mainSection === "recipes" && (
-                          <motion.button
-                            key="profile-back-chevron-btn"
-                            type="button"
-                            aria-label={
-                              lang === "en" ? "Back to Feed" : "Volver a Feed"
-                            }
-                            initial={{
-                              opacity: 0,
-                              width: 0,
-                              marginRight: 0,
-                              scale: 0.72,
-                              x: -8,
-                            }}
-                            animate={{
-                              opacity: 1,
-                              width: 44,
-                              marginRight: 10,
-                              scale: 1,
-                              x: 0,
-                            }}
-                            exit={{
-                              opacity: 0,
-                              width: 0,
-                              marginRight: 0,
-                              scale: 0.72,
-                              x: -8,
-                            }}
-                            transition={iosSwitchSpring}
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={() => setMainSection("feed")}
-                            style={{
-                              backgroundColor: "var(--bg-surface)",
-                              color: "var(--text-primary)",
-                              borderColor: "var(--border-subtle)",
-                            }}
-                            className="flex h-[44px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border shadow-[0_4px_14px_rgba(0,0,0,0.06)]"
-                          >
-                            <ChevronLeft size={19} strokeWidth={2.5} />
-                          </motion.button>
-                        )}
-                      </AnimatePresence>
-
-                      <motion.div
-                        layout
-                        transition={iosSwitchSpring}
-                        style={{
-                          backgroundColor: "var(--bg-pill)",
-                          borderColor: "var(--border-subtle)",
-                        }}
-                        className="relative flex flex-1 rounded-full border p-[5px] shadow-[0_4px_14px_rgba(0,0,0,0.06)]"
-                      >
-                        {mainSection === "feed" ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => setMainSection("feed")}
-                              style={{ color: "var(--accent-on-primary)" }}
-                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                            >
-                              <motion.div
-                                layoutId="profile-active-section-pill"
-                                transition={iosSwitchSpring}
-                                style={{
-                                  background: "var(--accent-gradient)",
-                                  boxShadow: "0 4px 12px var(--accent-ring)",
-                                }}
-                                className="absolute inset-0 -z-[1] rounded-full"
-                              />
-                              <span className="inline-flex items-center justify-center gap-1.5">
-                                <span>Feed</span>
-                              </span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveTab("recipes");
-                                setMainSection("recipes");
-                              }}
-                              style={{ color: "var(--text-muted)" }}
-                              className="relative z-[1] flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                            >
-                              <span>{t.myRecipes}</span>
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab("recipes")}
-                              style={{
-                                color:
-                                  activeTab === "recipes"
-                                    ? "var(--accent-on-primary)"
-                                    : "var(--text-muted)",
-                              }}
-                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                            >
-                              {activeTab === "recipes" && (
-                                <motion.div
-                                  layoutId="profile-active-section-pill"
-                                  transition={iosSwitchSpring}
-                                  style={{
-                                    background: "var(--accent-gradient)",
-                                    boxShadow: "0 4px 12px var(--accent-ring)",
-                                  }}
-                                  className="absolute inset-0 -z-[1] rounded-full"
-                                />
-                              )}
-                              <span className="inline-flex items-center justify-center gap-1.5">
-                                <span>{t.myRecipes}</span>
-                              </span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab("saved")}
-                              style={{
-                                color:
-                                  activeTab === "saved"
-                                    ? "var(--accent-on-primary)"
-                                    : "var(--text-muted)",
-                              }}
-                              className="relative z-[1] flex-1 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-xs font-extrabold"
-                            >
-                              {activeTab === "saved" && (
-                                <motion.div
-                                  layoutId="profile-active-section-pill"
-                                  transition={iosSwitchSpring}
-                                  style={{
-                                    background: "var(--accent-gradient)",
-                                    boxShadow: "0 4px 12px var(--accent-ring)",
-                                  }}
-                                  className="absolute inset-0 -z-[1] rounded-full"
-                                />
-                              )}
-                              <span className="inline-flex items-center justify-center gap-1.5">
-                                <span>{t.saved}</span>
-                              </span>
-                            </button>
-                          </>
-                        )}
-                      </motion.div>
-                    </div>
+                    <TwoPartSwitch
+                      mainSection={mainSection}
+                      activeTab={activeTab}
+                      onMainSectionChange={setMainSection}
+                      onActiveTabChange={setActiveTab}
+                      className="mb-4"
+                      labels={{
+                        firstMain: lang === "en" ? "Feed" : "Feed",
+                        secondMain: lang === "en" ? "Recipes" : "Recetas",
+                        firstSub: lang === "en" ? "My Recipes" : "Mis Recetas",
+                        secondSub: lang === "en" ? "Saved" : "Guardados",
+                        backToPrimaryAria: lang === 'en' ? 'Back to Feed' : 'Volver a Feed',
+                      }}
+                    />
 
                     <AnimatePresence mode="wait" initial={false}>
                       {mainSection === "feed" ? (

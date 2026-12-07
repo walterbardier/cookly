@@ -27,6 +27,7 @@ import {
 import UserProfile from './UserProfile';
 import CookingModeModal from './CookingModeModal';
 import CollectionPickerSheet from './CollectionPickerSheet';
+import LiquidSegmentedSwitch from './ui/LiquidSegmentedSwitch';
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
 
@@ -39,6 +40,31 @@ const iosSpring = {
 
 const LONG_PRESS_MS = 450;
 const QUOTE_MAX_CHARS = 180;
+
+const noSelectImageStyle: React.CSSProperties = {
+  WebkitTouchCallout: 'none',
+  WebkitUserSelect: 'none',
+  userSelect: 'none',
+  ...({ '-webkit-user-drag': 'none' } as React.CSSProperties),
+};
+
+function triggerHapticFeedback(pattern: number | number[] = 18) {
+  if (typeof window === 'undefined') return;
+  try {
+    const winAny = window as any;
+    if (typeof winAny?.Capacitor?.Plugins?.Haptics?.impact === 'function') {
+      winAny.Capacitor.Plugins.Haptics.impact({ style: 'MEDIUM' });
+      return;
+    }
+    if (typeof winAny?.webkit?.messageHandlers?.haptic?.postMessage === 'function') {
+      winAny.webkit.messageHandlers.haptic.postMessage('medium');
+      return;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {}
+}
 
 function getCategoryBadgeStyle(
   cat: { color: string; bgColor: string },
@@ -489,6 +515,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     }
     longPressTimerRef.current = window.setTimeout(() => {
       longPressTriggeredRef.current = true;
+      triggerHapticFeedback(22);
       setQuoteText('');
       setShowQuoteModal(true);
     }, LONG_PRESS_MS);
@@ -620,6 +647,7 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
     }
     saveLongPressTimerRef.current = window.setTimeout(() => {
       saveLongPressTriggeredRef.current = true;
+      triggerHapticFeedback(18);
       openCollectionPicker();
     }, LONG_PRESS_MS);
   };
@@ -830,11 +858,15 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
       exit={{ opacity: 0 }}
       transition={{ duration: 0.28, ease: iosEase }}
       onClick={handleCloseModal}
+      onContextMenu={(e) => e.preventDefault()}
+      style={noSelectImageStyle}
       className="fixed inset-0 z-[100] flex touch-none select-none items-end justify-center overscroll-none bg-black/50 pt-11 backdrop-blur-md sm:items-center sm:p-4"
     >
       <motion.div
         ref={scrollContainerRef}
         onClick={(e) => e.stopPropagation()}
+        onContextMenu={(e) => e.preventDefault()}
+        onCopy={(e) => e.preventDefault()}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -843,10 +875,11 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
         exit={{ y: '100%', scale: 0.97, opacity: 0.85 }}
         transition={{ type: 'spring', stiffness: 325, damping: 33, mass: 0.85 }}
         style={{
+          ...noSelectImageStyle,
           backgroundColor: 'var(--bg-subtle)',
           color: 'var(--text-primary)',
         }}
-        className={`relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] overscroll-none rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.28)] sm:max-h-[88vh] sm:rounded-[36px] ${
+        className={`relative max-h-[calc(100dvh-44px)] w-full max-w-[460px] select-none overscroll-none rounded-t-[34px] shadow-[0_24px_64px_rgba(0,0,0,0.28)] sm:max-h-[88vh] sm:rounded-[36px] ${
           showQuoteModal || showCollectionSheet
             ? 'overflow-hidden touch-none'
             : 'touch-pan-y overflow-y-auto'
@@ -991,7 +1024,10 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                     <img
                       src={photo}
                       alt={title}
-                      className="absolute inset-0 h-full w-full object-cover"
+                      draggable={false}
+                      onDragStart={(e) => e.preventDefault()}
+                      style={noSelectImageStyle}
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
                     <div className="absolute bottom-3 right-3 rounded-full border border-white/25 bg-black/50 px-3.5 py-1.5 backdrop-blur-md">
@@ -1285,15 +1321,17 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 src={recipe.image}
                 alt={recipe.title}
                 draggable={false}
+                onDragStart={(e) => e.preventDefault()}
                 initial={{ scale: 1.08, filter: 'blur(8px)' }}
                 animate={{ scale: 1, filter: 'blur(0px)' }}
                 transition={{ duration: 0.55, ease: iosEase }}
                 style={{
+                  ...noSelectImageStyle,
                   scale: heroImageScale,
                   filter: heroFilter,
                   willChange: 'transform, filter',
                 }}
-                className="h-full w-full object-cover"
+                className="pointer-events-none h-full w-full object-cover"
               />
               <motion.div
                 style={{ opacity: heroOverlayOpacity }}
@@ -1382,7 +1420,10 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       <img
                         src={recipe.author?.avatar || recipeAny.profiles?.avatar}
                         alt={formattedUsername}
-                        className="h-6 w-6 rounded-full object-cover"
+                        draggable={false}
+                        onDragStart={(e) => e.preventDefault()}
+                        style={noSelectImageStyle}
+                        className="pointer-events-none h-6 w-6 rounded-full object-cover"
                       />
                     )}
                     <span className="text-xs font-bold tracking-[-0.1px]">
@@ -1748,40 +1789,15 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                 </motion.div>
               )}
 
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.28, duration: 0.4, ease: iosEase }}
-                style={{ backgroundColor: 'var(--bg-pill)' }}
-                className="relative mb-4 grid grid-cols-2 rounded-full p-1"
-              >
-                {(['ingredients', 'steps'] as const).map((tab) => {
-                  const isSelected = activeTab === tab;
-                  return (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setActiveTab(tab)}
-                      style={{
-                        color: isSelected
-                          ? 'var(--text-primary)'
-                          : 'var(--text-secondary)',
-                      }}
-                      className="relative z-10 cursor-pointer rounded-full border-none bg-transparent py-2.5 text-[13px] font-extrabold transition-colors duration-200"
-                    >
-                      {isSelected && (
-                        <motion.span
-                          layoutId="recipeDetailSegment"
-                          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                          style={{ backgroundColor: 'var(--bg-surface)' }}
-                          className="absolute inset-0 -z-10 rounded-full shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
-                        />
-                      )}
-                      {tab === 'ingredients' ? t.ingredientsTab : t.stepsTab}
-                    </button>
-                  );
-                })}
-              </motion.div>
+              <LiquidSegmentedSwitch
+                value={activeTab}
+                onChange={setActiveTab}
+                className="mb-4"
+                options={[
+                  { value: 'ingredients', label: t.ingredientsTab },
+                  { value: 'steps', label: t.stepsTab },
+                ]}
+              />
 
               <AnimatePresence mode="wait">
                 {activeTab === 'ingredients' ? (
@@ -2030,7 +2046,10 @@ export default function RecipeModal({ recipe, onClose, onNavigateToProfile }: Pr
                       <img
                         src={recipe.image}
                         alt={recipe.title}
-                        className="h-full w-full object-cover"
+                        draggable={false}
+                        onDragStart={(e) => e.preventDefault()}
+                        style={noSelectImageStyle}
+                        className="pointer-events-none h-full w-full object-cover"
                       />
                     ) : (
                       <div
