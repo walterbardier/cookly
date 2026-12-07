@@ -44,7 +44,7 @@ export default function LiquidSegmentedSwitch<T extends string>({
 }: LiquidSegmentedSwitchProps<T>) {
   const { mode } = useTheme();
 
-  const activeIndex = value === options[1].value ? 1 : 0;
+  const activeIndex: 0 | 1 = value === options[1].value ? 1 : 0;
 
   const [trackWidth, setTrackWidth] = useState(180);
   const [dragX, setDragX] = useState(0);
@@ -61,6 +61,7 @@ export default function LiquidSegmentedSwitch<T extends string>({
   const movedRef = useRef(false);
   const holdTimerRef = useRef<number | null>(null);
   const holdActiveRef = useRef(false);
+  const originIndexRef = useRef<0 | 1>(activeIndex);
   const dragXRef = useRef(0);
 
   const haptic = useCallback(
@@ -167,8 +168,10 @@ export default function LiquidSegmentedSwitch<T extends string>({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const w = updateTrackWidth();
-    const initialX = activeIndex === 1 ? w : 0;
+    const originIdx: 0 | 1 = activeIndex;
+    const initialX = originIdx === 1 ? w : 0;
 
+    originIndexRef.current = originIdx;
     startXRef.current = e.clientX;
     lastXRef.current = e.clientX;
     movedRef.current = false;
@@ -189,7 +192,7 @@ export default function LiquidSegmentedSwitch<T extends string>({
         holdActiveRef.current = true;
         setIsHolding(true);
         setIsDragging(true);
-        const state = computeSegmentState(0, 0, activeIndex as 0 | 1, true);
+        const state = computeSegmentState(0, 0, originIndexRef.current, true);
         setExtraWidth(state.extraWidth);
         setScaleY(state.scaleY);
         setContainerStretchX(state.containerStretchX);
@@ -216,7 +219,7 @@ export default function LiquidSegmentedSwitch<T extends string>({
       const state = computeSegmentState(
         rawDelta,
         stepDelta,
-        activeIndex as 0 | 1,
+        originIndexRef.current,
         holdActiveRef.current
       );
       dragXRef.current = state.clampedX;
@@ -225,22 +228,20 @@ export default function LiquidSegmentedSwitch<T extends string>({
       setScaleY(state.scaleY);
       setContainerStretchX(state.containerStretchX);
       setContainerPullX(state.containerPullX);
-
-      const w = trackWidth;
-      if (activeIndex === 0 && state.clampedX >= w * 0.65) {
-        onChange(options[1].value);
-        startXRef.current = e.clientX;
-        dragXRef.current = w;
-        setDragX(w);
-        haptic(12);
-      } else if (activeIndex === 1 && state.clampedX <= w * 0.35) {
-        onChange(options[0].value);
-        startXRef.current = e.clientX;
-        dragXRef.current = 0;
-        setDragX(0);
-        haptic(12);
-      }
     }
+  };
+
+  const resolveNearestOption = (clientX?: number): T => {
+    const w = updateTrackWidth();
+    const el = containerRef.current;
+
+    if (typeof clientX === 'number' && el) {
+      const rect = el.getBoundingClientRect();
+      const midPoint = rect.left + rect.width / 2;
+      return clientX >= midPoint ? options[1].value : options[0].value;
+    }
+
+    return dragXRef.current >= w * 0.5 ? options[1].value : options[0].value;
   };
 
   const finishGesture = (clientX?: number, clickedOption?: T) => {
@@ -248,10 +249,8 @@ export default function LiquidSegmentedSwitch<T extends string>({
     const startX = startXRef.current;
     const wasHolding = holdActiveRef.current;
     const wasMoved = movedRef.current;
-    const currentX = dragXRef.current;
     const w = trackWidth;
     const baseX = activeIndex === 1 ? w : 0;
-    const deltaFromBase = currentX - baseX;
 
     startXRef.current = null;
     lastXRef.current = null;
@@ -271,31 +270,26 @@ export default function LiquidSegmentedSwitch<T extends string>({
       return;
     }
 
-    const finalDelta = typeof clientX === 'number' ? clientX - startX : deltaFromBase;
-
     if (wasMoved || wasHolding) {
-      if (activeIndex === 0 && (deltaFromBase > w * 0.35 || finalDelta > 28)) {
-        onChange(options[1].value);
-        dragXRef.current = w;
-        setDragX(w);
+      const nearestOption = resolveNearestOption(clientX);
+      const nearestIndex: 0 | 1 = nearestOption === options[1].value ? 1 : 0;
+      const targetX = nearestIndex === 1 ? w : 0;
+      dragXRef.current = targetX;
+      setDragX(targetX);
+
+      if (nearestOption !== value) {
+        onChange(nearestOption);
         haptic(10);
-        return;
       }
-      if (activeIndex === 1 && (deltaFromBase < -w * 0.35 || finalDelta < -28)) {
-        onChange(options[0].value);
-        dragXRef.current = 0;
-        setDragX(0);
-        haptic(10);
-        return;
-      }
+      return;
     }
 
     if (clickedOption && clickedOption !== value) {
-      const nextIndex = clickedOption === options[1].value ? 1 : 0;
+      const nextIndex: 0 | 1 = clickedOption === options[1].value ? 1 : 0;
       const nextX = nextIndex === 1 ? w : 0;
-      onChange(clickedOption);
       dragXRef.current = nextX;
       setDragX(nextX);
+      onChange(clickedOption);
       haptic(10);
       return;
     }
