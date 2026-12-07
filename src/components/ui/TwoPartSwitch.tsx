@@ -9,11 +9,18 @@ const iosSwitchSpring = {
   mass: 0.85,
 } as const;
 
-const fastHighlightSpring = {
+const smoothPillSpring = {
   type: 'spring',
-  stiffness: 620,
+  stiffness: 440,
+  damping: 32,
+  mass: 0.8,
+} as const;
+
+const dragFollowSpring = {
+  type: 'spring',
+  stiffness: 520,
   damping: 34,
-  mass: 0.65,
+  mass: 0.55,
 } as const;
 
 export type ProfileMainSection = 'feed' | 'recipes';
@@ -81,8 +88,10 @@ export default function TwoPartSwitch<
   const isSecondSwitch = mainSection === secondaryMain;
   const activeSubIndex: 0 | 1 = activeTab === secondSub ? 1 : 0;
 
+  // Ancho interior útil descontando padding izquierdo (5px) y derecho (5px)
+  const [innerWidth, setInnerWidth] = useState(260);
   const [pillLeft, setPillLeft] = useState(0);
-  const [pillWidth, setPillWidth] = useState(140);
+  const [pillWidth, setPillWidth] = useState(130);
   const [scaleY, setScaleY] = useState(1);
   const [containerStretchX, setContainerStretchX] = useState(0);
   const [containerPullX, setContainerPullX] = useState(0);
@@ -107,13 +116,26 @@ export default function TwoPartSwitch<
     [enableHaptics]
   );
 
-  const measureTrackMetrics = useCallback(() => {
+  const measureTrack = useCallback(() => {
     const el = trackRef.current;
-    if (!el) return { halfWidth: 140, innerWidth: 280 };
-    const innerWidth = Math.max(80, el.clientWidth - 10);
-    const halfWidth = innerWidth / 2;
-    return { halfWidth, innerWidth };
-  }, []);
+    if (!el) {
+      return { totalInner: innerWidth, halfWidth: innerWidth / 2 };
+    }
+    const totalInner = Math.max(80, el.clientWidth - 10);
+    const halfWidth = totalInner / 2;
+    setInnerWidth(totalInner);
+    return { totalInner, halfWidth };
+  }, [innerWidth]);
+
+  // Sincroniza posición de reposo cuando cambia activeTab o el tamaño del track
+  const syncRestPill = useCallback(
+    (idx: 0 | 1, totalInner: number) => {
+      const halfWidth = totalInner / 2;
+      setPillWidth(halfWidth);
+      setPillLeft(idx === 1 ? totalInner - halfWidth : 0);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!isSecondSwitch) {
@@ -122,8 +144,26 @@ export default function TwoPartSwitch<
       setScaleY(1);
       setContainerStretchX(0);
       setContainerPullX(0);
+      return;
     }
-  }, [isSecondSwitch]);
+
+    const { totalInner } = measureTrack();
+    if (!isDragging && !isHolding) {
+      syncRestPill(activeSubIndex, totalInner);
+    }
+
+    const el = trackRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const nextInner = Math.max(80, el.clientWidth - 10);
+      setInnerWidth(nextInner);
+      if (!isDragging && !isHolding) {
+        syncRestPill(activeSubIndex, nextInner);
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isSecondSwitch, activeSubIndex, isDragging, isHolding, measureTrack, syncRestPill]);
 
   const clearHoldTimer = useCallback(() => {
     if (holdTimerRef.current !== null) {
@@ -164,7 +204,7 @@ export default function TwoPartSwitch<
       originIndex: 0 | 1,
       holding: boolean
     ) => {
-      const { halfWidth: w, innerWidth } = measureTrackMetrics();
+      const { totalInner, halfWidth: w } = measureTrack();
       const maxX = w;
       const minX = 0;
       const baseX = originIndex === 1 ? maxX : minX;
@@ -176,43 +216,45 @@ export default function TwoPartSwitch<
       const rightOverflow = Math.max(0, desiredX - maxX);
       const edgeOverflow = leftOverflow > 0 ? leftOverflow : rightOverflow;
 
-      const speedFactor = Math.min(1, Math.abs(velocityDeltaX) / 26);
-      const midProgress = 1 - Math.abs(clampedX / Math.max(1, w) - 0.5) * 2;
-      const holdBonus = holding ? 6 : 0;
+      // Progreso 0 (izquierda) -> 1 (derecha)
+      const t = Math.min(1, Math.max(0, clampedX / Math.max(1, w)));
 
-      const maxExtraBySpace = Math.max(0, w * 0.35);
+      const speedFactor = Math.min(1, Math.abs(velocityDeltaX) / 26);
+      const midProgress = 1 - Math.abs(t - 0.5) * 2;
+      const holdBonus = holding ? 5 : 0;
+
+      // Expansión controlada para que el highlight nunca desborde el track
       const rawExtra =
         holdBonus +
-        midProgress * 4 +
-        speedFactor * 7 +
-        Math.min(7, Math.pow(edgeOverflow, 0.55) * 1.4);
+        midProgress * 3.5 +
+        speedFactor * 5 +
+        Math.min(5, Math.pow(edgeOverflow, 0.52) * 1.1);
 
-      const extra = Math.max(0, Math.min(maxExtraBySpace, rawExtra));
+      const maxExtra = Math.max(0, w * 0.25);
+      const extra = Math.max(0, Math.min(maxExtra, rawExtra));
       const width = w + extra;
 
-      const t = Math.min(1, Math.max(0, clampedX / Math.max(1, w)));
-      const leftPos = 0;
-      const rightPos = innerWidth - width;
-      const centerPos = clampedX - extra * 0.5;
+      // Posición base interpolada entre izquierda (0) y derecha (totalInner - w)
+      const restLeft = t * (totalInner - w);
+      // Cuando nos acercamos a la derecha (t -> 1), anclamos el borde derecho a totalInner
+      // manteniendo el padding de 5px del track
+      const rightEdgeTarget = totalInner - width;
+      const leftEdgeTarget = 0;
 
-      let nextLeft = centerPos;
+      let nextLeft = restLeft - extra * 0.5;
       if (t >= 0.5) {
-        const rightBlend = Math.min(1, (t - 0.5) * 2);
-        nextLeft = centerPos * (1 - rightBlend) + rightPos * rightBlend;
+        const rightFactor = (t - 0.5) * 2;
+        nextLeft = nextLeft * (1 - rightFactor) + rightEdgeTarget * rightFactor;
       } else {
-        const leftBlend = Math.min(1, (0.5 - t) * 2);
-        nextLeft = centerPos * (1 - leftBlend) + leftPos * leftBlend;
+        const leftFactor = (0.5 - t) * 2;
+        nextLeft = nextLeft * (1 - leftFactor) + leftEdgeTarget * leftFactor;
       }
 
-      if (t >= 0.999) {
-        nextLeft = rightPos;
-      } else if (t <= 0.001) {
-        nextLeft = leftPos;
-      }
+      nextLeft = Math.max(0, Math.min(totalInner - width, nextLeft));
 
       const nextScaleY = Math.max(
-        0.96,
-        1 - (holding ? 0.016 : 0) - Math.min(0.022, extra * 0.0016)
+        0.965,
+        1 - (holding ? 0.015 : 0) - Math.min(0.02, extra * 0.0015)
       );
 
       const edgeRatio = Math.min(1, edgeOverflow / 56);
@@ -224,17 +266,18 @@ export default function TwoPartSwitch<
         width,
         scaleY: nextScaleY,
         containerStretchX:
-          (holding ? 0.012 : 0) + edgeRatio * 0.018 + speedFactor * 0.008,
-        containerPullX: pullDir * Math.min(3.5, Math.pow(edgeOverflow, 0.5) * 0.65),
+          (holding ? 0.01 : 0) + edgeRatio * 0.015 + speedFactor * 0.006,
+        containerPullX: pullDir * Math.min(3, Math.pow(edgeOverflow, 0.5) * 0.55),
       };
     },
-    [measureTrackMetrics]
+    [measureTrack]
   );
 
   const handleSubPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isSecondSwitch) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const { halfWidth: w, innerWidth } = measureTrackMetrics();
+
+    const { totalInner, halfWidth: w } = measureTrack();
     const originIdx: 0 | 1 = activeSubIndex;
     const initialX = originIdx === 1 ? w : 0;
 
@@ -245,8 +288,8 @@ export default function TwoPartSwitch<
     holdActiveRef.current = false;
     clampedXRef.current = initialX;
 
-    setPillLeft(originIdx === 1 ? innerWidth - w : 0);
     setPillWidth(w);
+    setPillLeft(originIdx === 1 ? totalInner - w : 0);
     setScaleY(0.992);
     setContainerStretchX(0);
     setContainerPullX(0);
@@ -300,7 +343,7 @@ export default function TwoPartSwitch<
   };
 
   const resolveReleasedTab = (clientX?: number): SubVal => {
-    const { halfWidth: w } = measureTrackMetrics();
+    const { halfWidth: w } = measureTrack();
     const el = trackRef.current;
 
     if (typeof clientX === 'number' && el) {
@@ -312,9 +355,10 @@ export default function TwoPartSwitch<
     return clampedXRef.current >= w * 0.5 ? secondSub : firstSub;
   };
 
-  const finishSubGesture = (clientX?: number, clickedTab?: SubVal) => {
+  const finishSubGesture = (clientX?: number) => {
     if (!isSecondSwitch) return;
     clearHoldTimer();
+
     const startX = startXRef.current;
     const wasHolding = holdActiveRef.current;
     const wasMoved = movedRef.current;
@@ -324,16 +368,24 @@ export default function TwoPartSwitch<
     movedRef.current = false;
     holdActiveRef.current = false;
 
+    const { totalInner, halfWidth: w } = measureTrack();
+
     setIsDragging(false);
     setIsHolding(false);
     setScaleY(1);
     setContainerStretchX(0);
     setContainerPullX(0);
 
-    if (startX === null) return;
+    if (startX === null) {
+      syncRestPill(activeSubIndex, totalInner);
+      return;
+    }
 
     if (wasMoved || wasHolding) {
       const targetTab = resolveReleasedTab(clientX);
+      const targetIndex: 0 | 1 = targetTab === secondSub ? 1 : 0;
+      syncRestPill(targetIndex, totalInner);
+
       if (targetTab !== activeTab) {
         onActiveTabChange(targetTab);
         haptic(10);
@@ -341,13 +393,22 @@ export default function TwoPartSwitch<
       return;
     }
 
-    if (clickedTab && clickedTab !== activeTab) {
-      onActiveTabChange(clickedTab);
+    // Si fue un tap sin mover ni activar hold, el onClick del botón maneja el cambio
+    void w;
+    syncRestPill(activeSubIndex, totalInner);
+  };
+
+  const handleTabTap = (nextTab: SubVal) => {
+    if (!isSecondSwitch) return;
+    clearHoldTimer();
+    const { totalInner } = measureTrack();
+    const nextIdx: 0 | 1 = nextTab === secondSub ? 1 : 0;
+    syncRestPill(nextIdx, totalInner);
+    if (nextTab !== activeTab) {
+      onActiveTabChange(nextTab);
       haptic(10);
     }
   };
-
-  const isActivelyEngaged = isDragging || isHolding;
 
   return (
     <div className={`flex items-center ${className}`}>
@@ -395,9 +456,7 @@ export default function TwoPartSwitch<
       </AnimatePresence>
 
       {!isSecondSwitch ? (
-        <motion.div
-          layout
-          transition={iosSwitchSpring}
+        <div
           style={{
             backgroundColor: 'var(--bg-pill)',
             borderColor: 'var(--border-subtle)',
@@ -443,22 +502,17 @@ export default function TwoPartSwitch<
               </span>
             )}
           </button>
-        </motion.div>
+        </div>
       ) : (
         <motion.div
           ref={trackRef}
-          layout
           role="tablist"
           animate={{
             x: containerPullX,
-            scaleX: 1 + containerStretchX + (isHolding ? 0.009 : 0),
-            scaleY: 1 - containerStretchX * 0.25 + (isHolding ? 0.014 : 0),
+            scaleX: 1 + containerStretchX + (isHolding ? 0.008 : 0),
+            scaleY: 1 - containerStretchX * 0.25 + (isHolding ? 0.012 : 0),
           }}
-          transition={
-            isDragging
-              ? { type: 'spring', stiffness: 520, damping: 28, mass: 0.55 }
-              : fastHighlightSpring
-          }
+          transition={isDragging ? dragFollowSpring : smoothPillSpring}
           onPointerDown={handleSubPointerDown}
           onPointerMove={handleSubPointerMove}
           onPointerUp={(e) => finishSubGesture(e.clientX)}
@@ -472,24 +526,12 @@ export default function TwoPartSwitch<
           <motion.div
             aria-hidden="true"
             initial={false}
-            animate={
-              isActivelyEngaged
-                ? {
-                    x: pillLeft,
-                    width: pillWidth,
-                    scaleY,
-                  }
-                : {
-                    x: activeSubIndex === 1 ? '100%' : '0%',
-                    width: 'calc(50% - 5px)',
-                    scaleY: 1,
-                  }
-            }
-            transition={
-              isDragging
-                ? { type: 'spring', stiffness: 680, damping: 32, mass: 0.45 }
-                : fastHighlightSpring
-            }
+            animate={{
+              x: pillLeft,
+              width: pillWidth,
+              scaleY,
+            }}
+            transition={isDragging ? dragFollowSpring : smoothPillSpring}
             style={{
               background: 'var(--accent-gradient)',
               boxShadow: '0 4px 12px var(--accent-ring)',
@@ -501,10 +543,7 @@ export default function TwoPartSwitch<
             type="button"
             role="tab"
             aria-selected={activeTab === firstSub}
-            onPointerUp={(e) => {
-              e.stopPropagation();
-              finishSubGesture(e.clientX, firstSub);
-            }}
+            onClick={() => handleTabTap(firstSub)}
             style={{
               color:
                 activeTab === firstSub
@@ -520,10 +559,7 @@ export default function TwoPartSwitch<
             type="button"
             role="tab"
             aria-selected={activeTab === secondSub}
-            onPointerUp={(e) => {
-              e.stopPropagation();
-              finishSubGesture(e.clientX, secondSub);
-            }}
+            onClick={() => handleTabTap(secondSub)}
             style={{
               color:
                 activeTab === secondSub
