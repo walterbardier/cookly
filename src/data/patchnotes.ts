@@ -17,6 +17,53 @@ export type PatchNoteArticle = {
 
 export const PATCH_NOTES: PatchNoteArticle[] = [
   {
+    id: "patch-0-7-3",
+    version: "0.7.3",
+    title: {
+      es: "Menú Rápido al Mantener Presionado, Sonidos y Hápticos iOS",
+      en: "Long-Press Quick Menu, iOS Sounds & Haptics",
+    },
+    date: "2026-12-07",
+    summary: {
+      es: "Mantené presionada cualquier tarjeta de receta para abrir un menú rápido estilo iOS con Like, Canasto, Cocinar, Compartir, Repostear y Guardar, acompañado de sonidos sutiles y vibraciones leves.",
+      en: "Press and hold any recipe card to open an iOS-style quick menu with Like, Basket, Cook, Share, Repost, and Save, complete with subtle sounds and light haptics.",
+    },
+    sections: [
+      {
+        heading: {
+          es: "Menú Rápido al Mantener Presionado",
+          en: "Long-Press Quick Menu on Recipes",
+        },
+        paragraphs: [
+          {
+            es: "Ahora podés mantener presionada una tarjeta de receta (o hacer clic derecho en escritorio) para acceder al instante a acciones rápidas como Like/Dislike, Canasto, Cocinar, Compartir, Repostear y Guardar sin tener que abrir toda la receta.",
+            en: "You can now press and hold any recipe card (or right-click on desktop) to jump straight into quick actions like Like/Dislike, Basket, Cook, Share, Repost, and Save without opening the full recipe.",
+          },
+          {
+            es: "El menú reconoce el estado actual de cada receta —como mostrar Quitar repost o Borrar de guardados cuando corresponda, o marcar Canasto cuando ya sumaste sus ingredientes— para que cada toque sea claro y directo.",
+            en: "The menu adapts to each recipe's current state—showing Remove repost or Remove from saved when active, or highlighting Basket once its ingredients are added—so every action feels clear and immediate.",
+          },
+        ],
+      },
+      {
+        heading: {
+          es: "Sensación iOS: Sonidos y Vibraciones Leves",
+          en: "iOS Feel: Subtle Sounds & Light Haptics",
+        },
+        paragraphs: [
+          {
+            es: "Sumamos un toque sonoro discreto y una vibración suave al abrir el menú contextual para darle ese feedback táctil estilo iOS que acompaña el gesto de mantener presionado.",
+            en: "We added a discreet tap sound and a light vibration when opening the context menu to match the iOS tactile feel of a press-and-hold gesture.",
+          },
+          {
+            es: "También incorporamos una transición sonora fluida al tocar Cocinar para hacer más dinámica e inmersiva la experiencia al pasar a cocinar.",
+            en: "We also introduced a smooth transition sound when tapping Cook to make jumping into cooking mode feel more dynamic and immersive.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "patch-0-7-2",
     version: "0.7.2",
     title: {
