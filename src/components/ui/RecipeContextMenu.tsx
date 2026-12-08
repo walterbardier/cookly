@@ -89,16 +89,19 @@ export type RecipeContextMenuProps = {
   enableSound?: boolean;
 };
 
-function triggerHapticFeedback(pattern: number | number[] = 12) {
+function triggerHapticFeedback(
+  pattern: number | number[] = 12,
+  style: 'LIGHT' | 'MEDIUM' = 'MEDIUM'
+) {
   if (typeof window === 'undefined') return;
   try {
     const winAny = window as any;
     if (typeof winAny?.Capacitor?.Plugins?.Haptics?.impact === 'function') {
-      winAny.Capacitor.Plugins.Haptics.impact({ style: 'MEDIUM' });
+      winAny.Capacitor.Plugins.Haptics.impact({ style });
       return;
     }
     if (typeof winAny?.webkit?.messageHandlers?.haptic?.postMessage === 'function') {
-      winAny.webkit.messageHandlers.haptic.postMessage('medium');
+      winAny.webkit.messageHandlers.haptic.postMessage(style.toLowerCase());
       return;
     }
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -114,7 +117,9 @@ let sharedAudioCtx: AudioContext | null = null;
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AudioCtx =
-    window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
   if (!AudioCtx) return null;
 
   if (!sharedAudioCtx) {
@@ -126,37 +131,80 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
-// Sonido breve y sutil tipo "tap" de hold al abrir menús contextuales en iOS
-function playAppleHoldTapSound() {
+// Tap discreto tipo iOS (un poco más presente para mobile)
+async function playAppleHoldTapSound() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
 
-    const now = ctx.currentTime;
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
 
-    // Transitorio de clic suave con filtro paso-banda
+    const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
 
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(1180, now);
-    osc.frequency.exponentialRampToValueAtTime(420, now + 0.018);
+    osc.frequency.setValueAtTime(1240, now);
+    osc.frequency.exponentialRampToValueAtTime(440, now + 0.02);
 
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1450, now);
-    filter.Q.setValueAtTime(2.6, now);
+    filter.frequency.setValueAtTime(1500, now);
+    filter.Q.setValueAtTime(2.5, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.045, now + 0.002);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+    gain.gain.linearRampToValueAtTime(0.095, now + 0.0025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
 
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
 
     osc.start(now);
-    osc.stop(now + 0.024);
+    osc.stop(now + 0.028);
+  } catch {
+    // ignorar si el navegador bloquea el audio
+  }
+}
+
+// Sonido de transición fluido (~180 ms) estilo iOS para entrar a Cocinar
+async function playIosCookingTransitionSound() {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+
+    const now = ctx.currentTime;
+    const duration = 0.18;
+
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(620, now + duration);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(900, now);
+    filter.frequency.exponentialRampToValueAtTime(2400, now + duration * 0.75);
+    filter.Q.setValueAtTime(1.2, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.065, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
   } catch {
     // ignorar si el navegador bloquea el audio
   }
@@ -277,10 +325,13 @@ export default function RecipeContextMenu({
       setHoveredItemId(null);
       return;
     }
-    if (enableSound) {
-      playAppleHoldTapSound();
+    if (enableHaptics) {
+      triggerHapticFeedback(10, 'LIGHT');
     }
-  }, [open, enableSound]);
+    if (enableSound) {
+      void playAppleHoldTapSound();
+    }
+  }, [open, enableHaptics, enableSound]);
 
   useEffect(() => {
     let active = true;
@@ -453,9 +504,9 @@ export default function RecipeContextMenu({
   };
 
   const haptic = useCallback(
-    (ms = 12) => {
+    (ms = 12, style: 'LIGHT' | 'MEDIUM' = 'MEDIUM') => {
       if (enableHaptics) {
-        triggerHapticFeedback(ms);
+        triggerHapticFeedback(ms, style);
       }
     },
     [enableHaptics]
@@ -473,7 +524,7 @@ export default function RecipeContextMenu({
   }, [open, onClose]);
 
   const closeMenuClean = useCallback(() => {
-    haptic(10);
+    haptic(10, 'LIGHT');
     setHoveredItemId(null);
     onClose();
   }, [haptic, onClose]);
@@ -506,6 +557,9 @@ export default function RecipeContextMenu({
   const handleCookTap = () => {
     if (!recipe) return;
     const targetRecipe = recipe;
+    if (enableSound) {
+      void playIosCookingTransitionSound();
+    }
     closeMenuClean();
     setCookingRecipe(targetRecipe);
     window.dispatchEvent(
@@ -687,7 +741,7 @@ export default function RecipeContextMenu({
     }
     repostLongPressTimerRef.current = window.setTimeout(() => {
       repostLongPressTriggeredRef.current = true;
-      triggerHapticFeedback(22);
+      triggerHapticFeedback(22, 'MEDIUM');
       setHoveredItemId(null);
       onClose();
       setQuoteText('');
@@ -747,7 +801,7 @@ export default function RecipeContextMenu({
     }
     saveLongPressTimerRef.current = window.setTimeout(() => {
       saveLongPressTriggeredRef.current = true;
-      triggerHapticFeedback(18);
+      triggerHapticFeedback(18, 'MEDIUM');
       setHoveredItemId(null);
       onClose();
       openCollectionPicker();
