@@ -82,10 +82,14 @@ function formatScaledNumber(value: number): string {
     return String(whole + 1);
   }
 
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace(/\.0$/, '');
+  return Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(1).replace(/\.0$/, '');
 }
 
-function parseLeadingQuantity(text: string): { amount: number; rest: string } | null {
+function parseLeadingQuantity(
+  text: string
+): { amount: number; rest: string } | null {
   const trimmed = text.trim();
 
   const mixedUnicode = trimmed.match(
@@ -133,7 +137,10 @@ function parseLeadingQuantity(text: string): { amount: number; rest: string } | 
   return null;
 }
 
-export function scaleIngredientText(rawIngredient: string, multiplier: ScaleMultiplier): string {
+export function scaleIngredientText(
+  rawIngredient: string,
+  multiplier: ScaleMultiplier
+): string {
   if (multiplier === 1) return rawIngredient;
   const parsed = parseLeadingQuantity(rawIngredient);
   if (!parsed) return rawIngredient;
@@ -185,7 +192,10 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
   const heroImageScale = useTransform(heroScrollProgress, [0, 1], [1.02, 1.12]);
   const heroImageY = useTransform(heroScrollProgress, [0, 1], [0, 36]);
   const heroImageBlur = useTransform(heroScrollProgress, [0, 0.85], [0, 14]);
-  const heroImageFilter = useTransform(heroImageBlur, (b) => `blur(${b.toFixed(1)}px)`);
+  const heroImageFilter = useTransform(
+    heroImageBlur,
+    (b) => `blur(${b.toFixed(1)}px)`
+  );
 
   const scrollToElementWithOffset = useCallback(
     (el: HTMLElement | null, extraOffset = HEADER_OFFSET) => {
@@ -193,7 +203,8 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
       if (!container || !el) return;
       const containerRect = container.getBoundingClientRect();
       const elRect = el.getBoundingClientRect();
-      const targetTop = container.scrollTop + (elRect.top - containerRect.top) - extraOffset;
+      const targetTop =
+        container.scrollTop + (elRect.top - containerRect.top) - extraOffset;
       container.scrollTo({
         top: Math.max(0, targetTop),
         behavior: 'smooth',
@@ -203,7 +214,10 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
   );
 
   const rawIngredients = useMemo(
-    () => (Array.isArray(recipe.ingredients) ? recipe.ingredients.filter(Boolean) : []),
+    () =>
+      Array.isArray(recipe.ingredients)
+        ? recipe.ingredients.filter(Boolean)
+        : [],
     [recipe.ingredients]
   );
 
@@ -226,11 +240,9 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
   useEffect(() => {
     const prevHtmlOverflow = document.documentElement.style.overflow;
     const prevBodyOverflow = document.body.style.overflow;
-    const prevBodyTouchAction = document.body.style.touchAction;
 
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    document.body.style.touchAction = 'none';
 
     const preventBackgroundTouchMove = (e: TouchEvent) => {
       const target = e.target as Node | null;
@@ -252,13 +264,16 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
       }
     };
 
-    window.addEventListener('touchmove', preventBackgroundTouchMove, { passive: false });
-    window.addEventListener('wheel', preventBackgroundWheel, { passive: false });
+    window.addEventListener('touchmove', preventBackgroundTouchMove, {
+      passive: false,
+    });
+    window.addEventListener('wheel', preventBackgroundWheel, {
+      passive: false,
+    });
 
     return () => {
       document.documentElement.style.overflow = prevHtmlOverflow;
       document.body.style.overflow = prevBodyOverflow;
-      document.body.style.touchAction = prevBodyTouchAction;
       window.removeEventListener('touchmove', preventBackgroundTouchMove);
       window.removeEventListener('wheel', preventBackgroundWheel);
     };
@@ -309,7 +324,10 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
     setActiveStepIndex(clamped);
     setDockStage('step');
     requestAnimationFrame(() => {
-      scrollToElementWithOffset(stepCardRefs.current[clamped] ?? null, HEADER_OFFSET + 12);
+      scrollToElementWithOffset(
+        stepCardRefs.current[clamped] ?? null,
+        HEADER_OFFSET + 12
+      );
     });
   };
 
@@ -372,7 +390,8 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
 
   const isBackDisabled = dockStage === 'prepare';
   const showStepCounter = dockStage === 'step' && rawSteps.length > 0;
-  const isAtFinalStep = dockStage === 'step' && activeStepIndex >= rawSteps.length - 1;
+  const isAtFinalStep =
+    dockStage === 'step' && activeStepIndex >= rawSteps.length - 1;
 
   const bottomButtonLabel = useMemo(() => {
     if (dockStage === 'prepare') {
@@ -414,11 +433,12 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 1.01 }}
       transition={{ duration: 0.34, ease: iosEase }}
+      onPointerDown={(e) => e.stopPropagation()}
       style={{
         backgroundColor: surfaceBg,
         color: 'var(--text-primary)',
       }}
-      className="fixed inset-0 z-[200] flex h-dvh w-screen touch-none flex-col overflow-hidden select-none"
+      className="fixed inset-0 z-[200] flex h-dvh w-screen flex-col overflow-hidden select-none"
     >
       <div
         aria-hidden="true"
@@ -429,7 +449,10 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
             x: [0, 42, -22, 0],
             y: [0, -32, 26, 0],
             scale: [1, 1.14, 0.96, 1],
-            opacity: mode === 'dark' ? [0.18, 0.26, 0.15, 0.18] : [0.15, 0.24, 0.13, 0.15],
+            opacity:
+              mode === 'dark'
+                ? [0.18, 0.26, 0.15, 0.18]
+                : [0.15, 0.24, 0.13, 0.15],
           }}
           transition={{
             duration: 18,
@@ -449,7 +472,10 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
             x: [0, -38, 24, 0],
             y: [0, 34, -24, 0],
             scale: [1, 0.94, 1.12, 1],
-            opacity: mode === 'dark' ? [0.14, 0.22, 0.12, 0.14] : [0.12, 0.2, 0.1, 0.12],
+            opacity:
+              mode === 'dark'
+                ? [0.14, 0.22, 0.12, 0.14]
+                : [0.12, 0.2, 0.1, 0.12],
           }}
           transition={{
             duration: 22,
@@ -561,7 +587,11 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
 
       <div
         ref={containerRef}
-        className="relative z-10 flex-1 touch-pan-y overflow-y-auto overscroll-contain scroll-smooth pb-28"
+        style={{
+          WebkitOverflowScrolling: 'touch',
+          touchAction: 'pan-y',
+        }}
+        className="relative z-10 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain scroll-smooth pb-28"
       >
         <div ref={heroSectionRef} className="w-full">
           <motion.section
@@ -592,7 +622,12 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
             <div className="relative z-10 mx-auto flex w-full max-w-xl items-center justify-end">
               {categoryInfo && (
                 <motion.span
-                  initial={{ opacity: 0, y: 12, scale: 0.94, filter: 'blur(6px)' }}
+                  initial={{
+                    opacity: 0,
+                    y: 12,
+                    scale: 0.94,
+                    filter: 'blur(6px)',
+                  }}
                   animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
                   transition={{ delay: 0.14, duration: 0.48, ease: iosEase }}
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-4 py-2 text-xs font-extrabold backdrop-blur-xl"
@@ -632,7 +667,9 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
               className="relative z-10 mx-auto flex w-full max-w-xl items-center justify-between gap-3"
             >
               <span className="text-xs font-bold tracking-wide text-white/75">
-                {lang === 'en' ? 'Scroll to morph & explore' : 'Deslizá para explorar'}
+                {lang === 'en'
+                  ? 'Scroll to morph & explore'
+                  : 'Deslizá para explorar'}
               </span>
 
               <motion.button
@@ -880,8 +917,8 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
                           ? '✓ Done'
                           : '✓ Listo'
                         : lang === 'en'
-                          ? 'Done'
-                          : 'Listo'}
+                        ? 'Done'
+                        : 'Listo'}
                     </motion.button>
                   </div>
 
@@ -907,8 +944,8 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
                           ? 'Keep scrolling for next step'
                           : 'Seguí bajando al siguiente paso'
                         : lang === 'en'
-                          ? 'Final step'
-                          : 'Último paso'}
+                        ? 'Final step'
+                        : 'Último paso'}
                     </span>
 
                     {idx + 1 < rawSteps.length && (
@@ -1108,7 +1145,12 @@ export default function CookingModeModal({ recipe, onClose }: Props) {
               <motion.div
                 initial={{ scale: 0.6, rotate: -14 }}
                 animate={{ scale: 1, rotate: 0 }}
-                transition={{ delay: 0.1, type: 'spring', stiffness: 360, damping: 20 }}
+                transition={{
+                  delay: 0.1,
+                  type: 'spring',
+                  stiffness: 360,
+                  damping: 20,
+                }}
                 style={{
                   background: 'var(--accent-gradient)',
                   color: 'var(--accent-on-primary)',

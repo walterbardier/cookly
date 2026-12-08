@@ -24,7 +24,6 @@ import { useShoppingList } from '../../context/ShoppingListContext';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { getRecipeShareUrl } from '../../utils/shareLinks';
-import CookingModeModal from '../CookingModeModal';
 import CollectionPickerSheet from '../CollectionPickerSheet';
 
 const iosMenuSpring = {
@@ -65,6 +64,7 @@ export type RecipeContextMenuProps = {
   onLike?: (recipe?: Recipe) => void;
   onAddToBasket?: (recipe?: Recipe) => void;
   onCook?: (recipe?: Recipe) => void;
+  onOpenRecipe?: (recipe?: Recipe) => void;
   onShare?: (recipe?: Recipe) => void;
   onRepost?: (recipe?: Recipe) => void;
   onToggleSave?: (recipe?: Recipe) => void;
@@ -131,7 +131,7 @@ function getAudioContext(): AudioContext | null {
   return sharedAudioCtx;
 }
 
-// Tap discreto tipo iOS (un poco más presente para mobile)
+// Sonido original al mantener presionado (hold)
 async function playAppleHoldTapSound() {
   try {
     const ctx = getAudioContext();
@@ -169,8 +169,8 @@ async function playAppleHoldTapSound() {
   }
 }
 
-// Sonido de transición fluido (~180 ms) estilo iOS para entrar a Cocinar
-async function playIosCookingTransitionSound() {
+// Sonido transitorio y fluido al abrir desde "Cocinar" (abre el filtro y fluye)
+async function playIosFluidTransitionSound() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
@@ -180,31 +180,46 @@ async function playIosCookingTransitionSound() {
     }
 
     const now = ctx.currentTime;
-    const duration = 0.18;
+    const duration = 0.24;
 
     const osc = ctx.createOscillator();
+    const shimmerOsc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
+    const masterGain = ctx.createGain();
+    const shimmerGain = ctx.createGain();
 
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(340, now);
-    osc.frequency.exponentialRampToValueAtTime(620, now + duration);
+    osc.frequency.setValueAtTime(290, now);
+    osc.frequency.exponentialRampToValueAtTime(580, now + duration * 0.85);
+
+    shimmerOsc.type = 'triangle';
+    shimmerOsc.frequency.setValueAtTime(435, now);
+    shimmerOsc.frequency.exponentialRampToValueAtTime(870, now + duration);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(900, now);
-    filter.frequency.exponentialRampToValueAtTime(2400, now + duration * 0.75);
-    filter.Q.setValueAtTime(1.2, now);
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(2800, now + duration * 0.75);
+    filter.Q.setValueAtTime(0.9, now);
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.065, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.linearRampToValueAtTime(0.068, now + 0.035);
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    shimmerGain.gain.setValueAtTime(0.0001, now);
+    shimmerGain.gain.linearRampToValueAtTime(0.022, now + 0.05);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + duration * 0.9);
 
     osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
+    shimmerOsc.connect(shimmerGain);
+    shimmerGain.connect(filter);
+
+    filter.connect(masterGain);
+    masterGain.connect(ctx.destination);
 
     osc.start(now);
-    osc.stop(now + duration + 0.01);
+    shimmerOsc.start(now);
+    osc.stop(now + duration + 0.02);
+    shimmerOsc.stop(now + duration + 0.02);
   } catch {
     // ignorar si el navegador bloquea el audio
   }
@@ -281,6 +296,7 @@ export default function RecipeContextMenu({
   onLike,
   onAddToBasket,
   onCook,
+  onOpenRecipe,
   onShare,
   onRepost,
   onToggleSave,
@@ -310,7 +326,6 @@ export default function RecipeContextMenu({
   const [showCollectionSheet, setShowCollectionSheet] = useState(false);
   const [pickerCollectionIds, setPickerCollectionIds] = useState<string[]>([]);
 
-  const [cookingRecipe, setCookingRecipe] = useState<Recipe | null>(null);
   const [toast, setToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
@@ -480,27 +495,21 @@ export default function RecipeContextMenu({
   const text = {
     like: labels?.like ?? 'Like',
     dislike: labels?.dislike ?? labels?.liked ?? 'Dislike',
-    basket:
-      labels?.basket ?? (language === 'en' ? 'Basket' : 'Canasto'),
+    basket: labels?.basket ?? (language === 'en' ? 'Basket' : 'Canasto'),
     addedBasket:
       labels?.addedBasket ?? (language === 'en' ? 'Added' : 'Agregado'),
-    cook:
-      labels?.cook ?? (language === 'en' ? 'Cook' : 'Cocinar'),
-    share:
-      labels?.share ?? (language === 'en' ? 'Share' : 'Compartir'),
-    repost:
-      labels?.repost ?? (language === 'en' ? 'Repost' : 'Repostear'),
+    cook: labels?.cook ?? (language === 'en' ? 'Cook' : 'Cocinar'),
+    share: labels?.share ?? (language === 'en' ? 'Share' : 'Compartir'),
+    repost: labels?.repost ?? (language === 'en' ? 'Repost' : 'Repostear'),
     reposted:
       labels?.reposted ??
       (language === 'en' ? 'Remove repost' : 'Quitar repost'),
-    save:
-      labels?.save ?? (language === 'en' ? 'Save' : 'Guardar'),
+    save: labels?.save ?? (language === 'en' ? 'Save' : 'Guardar'),
     saved:
       labels?.saved ??
       labels?.unsave ??
       (language === 'en' ? 'Remove from saved' : 'Borrar de guardados'),
-    delete:
-      labels?.delete ?? (language === 'en' ? 'Delete' : 'Eliminar'),
+    delete: labels?.delete ?? (language === 'en' ? 'Delete' : 'Eliminar'),
   };
 
   const haptic = useCallback(
@@ -554,20 +563,21 @@ export default function RecipeContextMenu({
     onAddToBasket?.(targetRecipe);
   };
 
+  // Abre el RecipeModal con sonido transitorio fluido
   const handleCookTap = () => {
     if (!recipe) return;
     const targetRecipe = recipe;
     if (enableSound) {
-      void playIosCookingTransitionSound();
+      void playIosFluidTransitionSound();
     }
-    closeMenuClean();
-    setCookingRecipe(targetRecipe);
-    window.dispatchEvent(
-      new CustomEvent('cookly:open-cooking-mode', {
-        detail: { recipe: targetRecipe },
-      })
-    );
-    onCook?.(targetRecipe);
+    haptic(12, 'MEDIUM');
+    setHoveredItemId(null);
+    onClose();
+    if (onOpenRecipe) {
+      onOpenRecipe(targetRecipe);
+    } else {
+      onCook?.(targetRecipe);
+    }
   };
 
   const handleShareTap = async () => {
@@ -952,303 +962,292 @@ export default function RecipeContextMenu({
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {open && (
+      {open && (
+        <div
+          key="recipe-context-menu-backdrop"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+          className="fixed inset-0 z-[140] select-none bg-black/25 backdrop-blur-[3px]"
+        >
           <motion.div
-            key="recipe-context-menu-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18, ease: iosMenuEase }}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              onClose();
+            key="recipe-context-menu-popover"
+            role="menu"
+            aria-label="Opciones de receta"
+            initial={{
+              opacity: 0,
+              scale: 0.84,
+              y: -8,
             }}
-            className="fixed inset-0 z-[140] select-none bg-black/25 backdrop-blur-[3px]"
+            animate={{
+              opacity: 1,
+              scale: 1,
+              y: 0,
+            }}
+            transition={iosMenuSpring}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onPointerLeave={() => setHoveredItemId(null)}
+            style={{
+              left: computedLeft,
+              top: computedTop,
+              width: menuWidth,
+              transformOrigin: 'top center',
+              backgroundColor: surfaceBg,
+              borderColor: surfaceBorder,
+              boxShadow: isDark
+                ? '0 22px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
+                : '0 22px 48px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+            }}
+            className={`fixed z-[141] overflow-hidden rounded-[22px] border backdrop-blur-2xl backdrop-saturate-[180%] ${className}`}
           >
-            <motion.div
-              key="recipe-context-menu-popover"
-              role="menu"
-              aria-label="Opciones de receta"
-              initial={{
-                opacity: 0,
-                scale: 0.84,
-                y: -8,
-              }}
-              animate={{
-                opacity: 1,
-                scale: 1,
-                y: 0,
-              }}
-              exit={{
-                opacity: 0,
-                scale: 0.88,
-                y: -6,
-              }}
-              transition={iosMenuSpring}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              onPointerLeave={() => setHoveredItemId(null)}
-              style={{
-                left: computedLeft,
-                top: computedTop,
-                width: menuWidth,
-                transformOrigin: 'top center',
-                backgroundColor: surfaceBg,
-                borderColor: surfaceBorder,
-                boxShadow: isDark
-                  ? '0 22px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
-                  : '0 22px 48px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
-              }}
-              className={`fixed z-[141] overflow-hidden rounded-[22px] border backdrop-blur-2xl backdrop-saturate-[180%] ${className}`}
+            <div
+              style={{ borderBottomColor: dividerColor }}
+              className="grid grid-cols-3 gap-1 border-b p-1.5"
             >
-              <div
-                style={{ borderBottomColor: dividerColor }}
-                className="grid grid-cols-3 gap-1 border-b p-1.5"
+              <motion.button
+                type="button"
+                role="menuitem"
+                whileTap={{ scale: 0.94 }}
+                transition={{ duration: 0.14, ease: iosMenuEase }}
+                onPointerEnter={() => setHoveredItemId('like')}
+                onPointerLeave={() =>
+                  setHoveredItemId((prev) => (prev === 'like' ? null : prev))
+                }
+                onClick={handleLikeTap}
+                style={{
+                  backgroundColor: resolvedLiked
+                    ? likedActiveBg
+                    : isHovered('like')
+                    ? hoverHighlightBg
+                    : 'transparent',
+                  color: resolvedLiked
+                    ? likedActiveColor
+                    : 'var(--text-primary)',
+                }}
+                className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[16px] border-none px-2 py-2.5 text-[11px] font-bold transition-colors duration-150"
               >
-                <motion.button
-                  type="button"
-                  role="menuitem"
-                  whileTap={{ scale: 0.94 }}
-                  transition={{ duration: 0.14, ease: iosMenuEase }}
-                  onPointerEnter={() => setHoveredItemId('like')}
-                  onPointerLeave={() =>
-                    setHoveredItemId((prev) => (prev === 'like' ? null : prev))
-                  }
-                  onClick={handleLikeTap}
-                  style={{
-                    backgroundColor: resolvedLiked
-                      ? likedActiveBg
-                      : isHovered('like')
-                      ? hoverHighlightBg
-                      : 'transparent',
-                    color: resolvedLiked
-                      ? likedActiveColor
-                      : 'var(--text-primary)',
-                  }}
-                  className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[16px] border-none px-2 py-2.5 text-[11px] font-bold transition-colors duration-150"
-                >
-                  {resolvedLiked ? (
-                    <HeartOff size={20} strokeWidth={2.2} />
-                  ) : (
-                    <Heart size={20} strokeWidth={2.1} />
-                  )}
-                  <span className="leading-tight">
-                    {resolvedLiked ? text.dislike : text.like}
-                  </span>
-                </motion.button>
-
-                <motion.button
-                  type="button"
-                  role="menuitem"
-                  whileTap={{ scale: 0.94 }}
-                  transition={{ duration: 0.14, ease: iosMenuEase }}
-                  onPointerEnter={() => setHoveredItemId('basket')}
-                  onPointerLeave={() =>
-                    setHoveredItemId((prev) => (prev === 'basket' ? null : prev))
-                  }
-                  onClick={handleBasketTap}
-                  style={{
-                    backgroundColor: isAllIngredientsInBasket
-                      ? 'var(--accent-soft)'
-                      : isHovered('basket')
-                      ? hoverHighlightBg
-                      : 'transparent',
-                    color: isAllIngredientsInBasket
-                      ? 'var(--accent-text)'
-                      : 'var(--text-primary)',
-                  }}
-                  className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[16px] border-none px-2 py-2.5 text-[11px] font-bold transition-colors duration-150"
-                >
-                  {isAllIngredientsInBasket ? (
-                    <Check size={20} strokeWidth={2.6} />
-                  ) : (
-                    <ShoppingCart size={20} strokeWidth={2.1} />
-                  )}
-                  <span className="leading-tight">
-                    {isAllIngredientsInBasket ? text.addedBasket : text.basket}
-                  </span>
-                </motion.button>
-
-                <motion.button
-                  type="button"
-                  role="menuitem"
-                  whileTap={{ scale: 0.94 }}
-                  transition={{ duration: 0.14, ease: iosMenuEase }}
-                  onPointerEnter={() => setHoveredItemId('cook')}
-                  onPointerLeave={() =>
-                    setHoveredItemId((prev) => (prev === 'cook' ? null : prev))
-                  }
-                  onClick={handleCookTap}
-                  style={{
-                    backgroundColor: isHovered('cook')
-                      ? hoverHighlightBg
-                      : 'transparent',
-                    color: 'var(--text-primary)',
-                  }}
-                  className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[16px] border-none bg-transparent px-2 py-2.5 text-[11px] font-bold transition-colors duration-150"
-                >
-                  <ChefHat size={20} strokeWidth={2.1} />
-                  <span className="leading-tight">{text.cook}</span>
-                </motion.button>
-              </div>
-
-              <div className="flex flex-col gap-0.5 p-1.5">
-                <motion.button
-                  type="button"
-                  role="menuitem"
-                  whileTap={{ scale: 0.985 }}
-                  transition={{ duration: 0.12, ease: iosMenuEase }}
-                  onPointerEnter={() => setHoveredItemId('share')}
-                  onPointerLeave={() =>
-                    setHoveredItemId((prev) => (prev === 'share' ? null : prev))
-                  }
-                  onClick={handleShareTap}
-                  style={{
-                    backgroundColor: isHovered('share')
-                      ? hoverHighlightBg
-                      : 'transparent',
-                    color: 'var(--text-primary)',
-                  }}
-                  className="flex w-full cursor-pointer items-center justify-between rounded-[14px] border-none px-3.5 py-2.5 text-left text-[14px] font-semibold transition-colors duration-150"
-                >
-                  <span>{text.share}</span>
-                  <svg
-                    className="h-[17px] w-[17px] shrink-0"
-                    style={{ color: 'var(--text-secondary)' }}
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-                    <polyline points="16 6 12 2 8 6" />
-                    <line x1="12" y1="2" x2="12" y2="15" />
-                  </svg>
-                </motion.button>
-
-                <div
-                  style={{ backgroundColor: dividerColor }}
-                  className="mx-3.5 h-[1px]"
-                />
-
-                <motion.button
-                  type="button"
-                  role="menuitem"
-                  whileTap={{ scale: 0.985 }}
-                  transition={{ duration: 0.12, ease: iosMenuEase }}
-                  onPointerEnter={() => setHoveredItemId('repost')}
-                  onPointerLeave={() => {
-                    setHoveredItemId((prev) => (prev === 'repost' ? null : prev));
-                    handleRepostPointerLeave();
-                  }}
-                  onPointerDown={handleRepostPointerDown}
-                  onPointerUp={handleRepostPointerUp}
-                  onPointerCancel={handleRepostPointerLeave}
-                  style={{
-                    backgroundColor: isHovered('repost')
-                      ? hoverHighlightBg
-                      : 'transparent',
-                    color: 'var(--text-primary)',
-                  }}
-                  className="flex w-full cursor-pointer items-center justify-between rounded-[14px] border-none px-3.5 py-2.5 text-left text-[14px] font-semibold transition-colors duration-150"
-                >
-                  <span>{resolvedReposted ? text.reposted : text.repost}</span>
-                  {resolvedReposted ? (
-                    <RepostOffIcon
-                      size={17}
-                      strokeWidth={2.1}
-                      style={{ color: 'var(--text-secondary)' }}
-                    />
-                  ) : (
-                    <Repeat2
-                      size={17}
-                      strokeWidth={2.1}
-                      style={{ color: 'var(--text-secondary)' }}
-                    />
-                  )}
-                </motion.button>
-
-                <div
-                  style={{ backgroundColor: dividerColor }}
-                  className="mx-3.5 h-[1px]"
-                />
-
-                <motion.button
-                  type="button"
-                  role="menuitem"
-                  whileTap={{ scale: 0.985 }}
-                  transition={{ duration: 0.12, ease: iosMenuEase }}
-                  onPointerEnter={() => setHoveredItemId('save')}
-                  onPointerLeave={() => {
-                    setHoveredItemId((prev) => (prev === 'save' ? null : prev));
-                    handleSavePointerLeave();
-                  }}
-                  onPointerDown={handleSavePointerDown}
-                  onPointerUp={handleSavePointerUp}
-                  onPointerCancel={handleSavePointerLeave}
-                  style={{
-                    backgroundColor: isHovered('save')
-                      ? hoverHighlightBg
-                      : 'transparent',
-                    color: 'var(--text-primary)',
-                  }}
-                  className="flex w-full cursor-pointer items-center justify-between rounded-[14px] border-none px-3.5 py-2.5 text-left text-[14px] font-semibold transition-colors duration-150"
-                >
-                  <span>{resolvedSaved ? text.saved : text.save}</span>
-                  {resolvedSaved ? (
-                    <BookmarkOff
-                      size={17}
-                      strokeWidth={2.1}
-                      style={{ color: 'var(--text-secondary)' }}
-                    />
-                  ) : (
-                    <Bookmark
-                      size={17}
-                      strokeWidth={2.1}
-                      style={{ color: 'var(--text-secondary)' }}
-                    />
-                  )}
-                </motion.button>
-
-                {resolvedIsOwner && (
-                  <>
-                    <div
-                      style={{ backgroundColor: dividerColor }}
-                      className="mx-3.5 h-[1px]"
-                    />
-                    <motion.button
-                      type="button"
-                      role="menuitem"
-                      whileTap={{ scale: 0.985 }}
-                      transition={{ duration: 0.12, ease: iosMenuEase }}
-                      onPointerEnter={() => setHoveredItemId('delete')}
-                      onPointerLeave={() =>
-                        setHoveredItemId((prev) =>
-                          prev === 'delete' ? null : prev
-                        )
-                      }
-                      onClick={handleDeleteTap}
-                      style={{
-                        backgroundColor: isHovered('delete')
-                          ? deleteHoverHighlightBg
-                          : 'transparent',
-                        color: '#FF453A',
-                      }}
-                      className="flex w-full cursor-pointer items-center justify-between rounded-[14px] border-none px-3.5 py-2.5 text-left text-[14px] font-bold transition-colors duration-150"
-                    >
-                      <span>{text.delete}</span>
-                      <Trash2 size={17} strokeWidth={2.1} />
-                    </motion.button>
-                  </>
+                {resolvedLiked ? (
+                  <HeartOff size={20} strokeWidth={2.2} />
+                ) : (
+                  <Heart size={20} strokeWidth={2.1} />
                 )}
-              </div>
-            </motion.div>
+                <span className="leading-tight">
+                  {resolvedLiked ? text.dislike : text.like}
+                </span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                role="menuitem"
+                whileTap={{ scale: 0.94 }}
+                transition={{ duration: 0.14, ease: iosMenuEase }}
+                onPointerEnter={() => setHoveredItemId('basket')}
+                onPointerLeave={() =>
+                  setHoveredItemId((prev) => (prev === 'basket' ? null : prev))
+                }
+                onClick={handleBasketTap}
+                style={{
+                  backgroundColor: isAllIngredientsInBasket
+                    ? 'var(--accent-soft)'
+                    : isHovered('basket')
+                    ? hoverHighlightBg
+                    : 'transparent',
+                  color: isAllIngredientsInBasket
+                    ? 'var(--accent-text)'
+                    : 'var(--text-primary)',
+                }}
+                className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[16px] border-none px-2 py-2.5 text-[11px] font-bold transition-colors duration-150"
+              >
+                {isAllIngredientsInBasket ? (
+                  <Check size={20} strokeWidth={2.6} />
+                ) : (
+                  <ShoppingCart size={20} strokeWidth={2.1} />
+                )}
+                <span className="leading-tight">
+                  {isAllIngredientsInBasket ? text.addedBasket : text.basket}
+                </span>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                role="menuitem"
+                whileTap={{ scale: 0.94 }}
+                transition={{ duration: 0.14, ease: iosMenuEase }}
+                onPointerEnter={() => setHoveredItemId('cook')}
+                onPointerLeave={() =>
+                  setHoveredItemId((prev) => (prev === 'cook' ? null : prev))
+                }
+                onClick={handleCookTap}
+                style={{
+                  backgroundColor: isHovered('cook')
+                    ? hoverHighlightBg
+                    : 'transparent',
+                  color: 'var(--text-primary)',
+                }}
+                className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[16px] border-none bg-transparent px-2 py-2.5 text-[11px] font-bold transition-colors duration-150"
+              >
+                <ChefHat size={20} strokeWidth={2.1} />
+                <span className="leading-tight">{text.cook}</span>
+              </motion.button>
+            </div>
+
+            <div className="flex flex-col gap-0.5 p-1.5">
+              <motion.button
+                type="button"
+                role="menuitem"
+                whileTap={{ scale: 0.985 }}
+                transition={{ duration: 0.12, ease: iosMenuEase }}
+                onPointerEnter={() => setHoveredItemId('share')}
+                onPointerLeave={() =>
+                  setHoveredItemId((prev) => (prev === 'share' ? null : prev))
+                }
+                onClick={handleShareTap}
+                style={{
+                  backgroundColor: isHovered('share')
+                    ? hoverHighlightBg
+                    : 'transparent',
+                  color: 'var(--text-primary)',
+                }}
+                className="flex w-full cursor-pointer items-center justify-between rounded-[14px] border-none px-3.5 py-2.5 text-left text-[14px] font-semibold transition-colors duration-150"
+              >
+                <span>{text.share}</span>
+                <svg
+                  className="h-[17px] w-[17px] shrink-0"
+                  style={{ color: 'var(--text-secondary)' }}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                  <polyline points="16 6 12 2 8 6" />
+                  <line x1="12" y1="2" x2="12" y2="15" />
+                </svg>
+              </motion.button>
+
+              <div
+                style={{ backgroundColor: dividerColor }}
+                className="mx-3.5 h-[1px]"
+              />
+
+              <motion.button
+                type="button"
+                role="menuitem"
+                whileTap={{ scale: 0.985 }}
+                transition={{ duration: 0.12, ease: iosMenuEase }}
+                onPointerEnter={() => setHoveredItemId('repost')}
+                onPointerLeave={() => {
+                  setHoveredItemId((prev) => (prev === 'repost' ? null : prev));
+                  handleRepostPointerLeave();
+                }}
+                onPointerDown={handleRepostPointerDown}
+                onPointerUp={handleRepostPointerUp}
+                onPointerCancel={handleRepostPointerLeave}
+                style={{
+                  backgroundColor: isHovered('repost')
+                    ? hoverHighlightBg
+                    : 'transparent',
+                  color: 'var(--text-primary)',
+                }}
+                className="flex w-full cursor-pointer items-center justify-between rounded-[14px] border-none px-3.5 py-2.5 text-left text-[14px] font-semibold transition-colors duration-150"
+              >
+                <span>{resolvedReposted ? text.reposted : text.repost}</span>
+                {resolvedReposted ? (
+                  <RepostOffIcon
+                    size={17}
+                    strokeWidth={2.1}
+                    style={{ color: 'var(--text-secondary)' }}
+                  />
+                ) : (
+                  <Repeat2
+                    size={17}
+                    strokeWidth={2.1}
+                    style={{ color: 'var(--text-secondary)' }}
+                  />
+                )}
+              </motion.button>
+
+              <div
+                style={{ backgroundColor: dividerColor }}
+                className="mx-3.5 h-[1px]"
+              />
+
+              <motion.button
+                type="button"
+                role="menuitem"
+                whileTap={{ scale: 0.985 }}
+                transition={{ duration: 0.12, ease: iosMenuEase }}
+                onPointerEnter={() => setHoveredItemId('save')}
+                onPointerLeave={() => {
+                  setHoveredItemId((prev) => (prev === 'save' ? null : prev));
+                  handleSavePointerLeave();
+                }}
+                onPointerDown={handleSavePointerDown}
+                onPointerUp={handleSavePointerUp}
+                onPointerCancel={handleSavePointerLeave}
+                style={{
+                  backgroundColor: isHovered('save')
+                    ? hoverHighlightBg
+                    : 'transparent',
+                  color: 'var(--text-primary)',
+                }}
+                className="flex w-full cursor-pointer items-center justify-between rounded-[14px] border-none px-3.5 py-2.5 text-left text-[14px] font-semibold transition-colors duration-150"
+              >
+                <span>{resolvedSaved ? text.saved : text.save}</span>
+                {resolvedSaved ? (
+                  <BookmarkOff
+                    size={17}
+                    strokeWidth={2.1}
+                    style={{ color: 'var(--text-secondary)' }}
+                  />
+                ) : (
+                  <Bookmark
+                    size={17}
+                    strokeWidth={2.1}
+                    style={{ color: 'var(--text-secondary)' }}
+                  />
+                )}
+              </motion.button>
+
+              {resolvedIsOwner && (
+                <>
+                  <div
+                    style={{ backgroundColor: dividerColor }}
+                    className="mx-3.5 h-[1px]"
+                  />
+                  <motion.button
+                    type="button"
+                    role="menuitem"
+                    whileTap={{ scale: 0.985 }}
+                    transition={{ duration: 0.12, ease: iosMenuEase }}
+                    onPointerEnter={() => setHoveredItemId('delete')}
+                    onPointerLeave={() =>
+                      setHoveredItemId((prev) =>
+                        prev === 'delete' ? null : prev
+                      )
+                    }
+                    onClick={handleDeleteTap}
+                    style={{
+                      backgroundColor: isHovered('delete')
+                        ? deleteHoverHighlightBg
+                        : 'transparent',
+                      color: '#FF453A',
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-between rounded-[14px] border-none px-3.5 py-2.5 text-left text-[14px] font-bold transition-colors duration-150"
+                  >
+                    <span>{text.delete}</span>
+                    <Trash2 size={17} strokeWidth={2.1} />
+                  </motion.button>
+                </>
+              )}
+            </div>
           </motion.div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
 
       {recipe && (
         <CollectionPickerSheet
@@ -1455,15 +1454,6 @@ export default function RecipeContextMenu({
               </div>
             </motion.form>
           </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {cookingRecipe && (
-          <CookingModeModal
-            recipe={cookingRecipe}
-            onClose={() => setCookingRecipe(null)}
-          />
         )}
       </AnimatePresence>
     </>

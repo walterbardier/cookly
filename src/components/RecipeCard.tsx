@@ -97,7 +97,6 @@ export default function RecipeCard({
   const longPressTriggeredRef = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  // Detecta si la receta ya está reposteada y escucha cambios globales
   useEffect(() => {
     let active = true;
     const targetId = String(recipe.id);
@@ -172,31 +171,39 @@ export default function RecipeCard({
     };
   }, [recipe.id, user?.id, isRepostedProp]);
 
-  const clearLongPress = useCallback(() => {
+  const clearLongPress = useCallback((resetTriggered = false) => {
     if (longPressTimerRef.current !== null) {
       window.clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
     pointerStartRef.current = null;
     setIsPressingHold(false);
+    if (resetTriggered) {
+      longPressTriggeredRef.current = false;
+    }
   }, []);
 
   useEffect(() => {
-    return () => clearLongPress();
+    return () => clearLongPress(true);
   }, [clearLongPress]);
 
-  const openContextMenuAt = useCallback((clientX: number, clientY: number) => {
-    const rect = cardRef.current?.getBoundingClientRect();
-    setMenuAnchor({
-      x: clientX,
-      y: clientY,
-      width: rect?.width,
-      height: rect?.height,
-    });
-    setMenuOpen(true);
-  }, []);
+  const openContextMenuAt = useCallback(
+    (clientX: number, clientY: number) => {
+      clearLongPress(false);
+      const rect = cardRef.current?.getBoundingClientRect();
+      setMenuAnchor({
+        x: clientX,
+        y: clientY,
+        width: rect?.width,
+        height: rect?.height,
+      });
+      setMenuOpen(true);
+    },
+    [clearLongPress]
+  );
 
   const handleCardPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (menuOpen) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     longPressTriggeredRef.current = false;
     pointerStartRef.current = { x: e.clientX, y: e.clientY };
@@ -221,12 +228,17 @@ export default function RecipeCard({
     const dx = Math.abs(e.clientX - pointerStartRef.current.x);
     const dy = Math.abs(e.clientY - pointerStartRef.current.y);
     if (dx > 8 || dy > 8) {
-      clearLongPress();
+      clearLongPress(true);
     }
   };
 
   const handleCardPointerEnd = () => {
-    clearLongPress();
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    pointerStartRef.current = null;
+    setIsPressingHold(false);
   };
 
   const handleCardContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -242,8 +254,28 @@ export default function RecipeCard({
       longPressTriggeredRef.current = false;
       return;
     }
+    clearLongPress(true);
     onOpen?.(recipe);
   };
+
+  const handleCloseMenu = useCallback(() => {
+    clearLongPress(true);
+    setMenuOpen(false);
+  }, [clearLongPress]);
+
+  const handleOpenRecipeFromMenu = useCallback(
+    (selectedRecipe?: Recipe) => {
+      const target = selectedRecipe || recipe;
+      clearLongPress(true);
+      setMenuOpen(false);
+      if (onOpen) {
+        onOpen(target);
+      } else {
+        onCook?.(target);
+      }
+    },
+    [clearLongPress, onCook, onOpen, recipe]
+  );
 
   const category = CATEGORIES.find((c) => c.id === recipe.category);
   const categoryBadgeStyle = category
@@ -259,12 +291,14 @@ export default function RecipeCard({
 
   const handleLike = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    clearLongPress(true);
     await toggleLike(recipe.id);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      clearLongPress(true);
       onOpen?.(recipe);
     }
   };
@@ -305,7 +339,7 @@ export default function RecipeCard({
   const renderContextMenu = () => (
     <RecipeContextMenu
       open={menuOpen}
-      onClose={() => setMenuOpen(false)}
+      onClose={handleCloseMenu}
       recipe={recipe}
       anchor={menuAnchor}
       isLiked={liked}
@@ -316,9 +350,8 @@ export default function RecipeCard({
         void toggleLike(recipe.id);
       }}
       onAddToBasket={() => onAddToBasket?.(recipe)}
-      onCook={(selectedRecipe) =>
-        onCook ? onCook(selectedRecipe || recipe) : onOpen?.(selectedRecipe || recipe)
-      }
+      onCook={handleOpenRecipeFromMenu}
+      onOpenRecipe={handleOpenRecipeFromMenu}
       onShare={() => onShare?.(recipe)}
       onRepost={() => onRepost?.(recipe)}
       onToggleSave={() => {
@@ -345,6 +378,7 @@ export default function RecipeCard({
           onPointerMove={handleCardPointerMove}
           onPointerUp={handleCardPointerEnd}
           onPointerCancel={handleCardPointerEnd}
+          onPointerLeave={handleCardPointerEnd}
           onContextMenu={handleCardContextMenu}
           role="button"
           tabIndex={0}
@@ -354,7 +388,7 @@ export default function RecipeCard({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-primary)',
           }}
-          className="flex cursor-pointer select-none overflow-hidden rounded-[28px] border p-3 shadow-[0_8px_24px_rgba(0,0,0,0.055)] transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] lg:p-3.5"
+          className="flex cursor-pointer touch-pan-y select-none overflow-hidden rounded-[28px] border p-3 shadow-[0_8px_24px_rgba(0,0,0,0.055)] transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] lg:p-3.5"
         >
           <div
             style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -485,12 +519,13 @@ export default function RecipeCard({
           onPointerMove={handleCardPointerMove}
           onPointerUp={handleCardPointerEnd}
           onPointerCancel={handleCardPointerEnd}
+          onPointerLeave={handleCardPointerEnd}
           onContextMenu={handleCardContextMenu}
           role="button"
           tabIndex={0}
           onKeyDown={handleKeyDown}
           style={{ borderColor: 'var(--border-subtle)' }}
-          className="relative h-[244px] w-[196px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[26px] border bg-[#1C1C1E] shadow-[0_8px_22px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_14px_28px_rgba(0,0,0,0.12)] lg:h-[268px] lg:w-[218px]"
+          className="relative h-[244px] w-[196px] shrink-0 cursor-pointer touch-pan-y select-none overflow-hidden rounded-[26px] border bg-[#1C1C1E] shadow-[0_8px_22px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_14px_28px_rgba(0,0,0,0.12)] lg:h-[268px] lg:w-[218px]"
         >
           <img
             src={recipe.image}
@@ -572,6 +607,7 @@ export default function RecipeCard({
           onPointerMove={handleCardPointerMove}
           onPointerUp={handleCardPointerEnd}
           onPointerCancel={handleCardPointerEnd}
+          onPointerLeave={handleCardPointerEnd}
           onContextMenu={handleCardContextMenu}
           role="button"
           tabIndex={0}
@@ -581,7 +617,7 @@ export default function RecipeCard({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-primary)',
           }}
-          className="flex cursor-pointer select-none items-center gap-3.5 rounded-[24px] border p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)] lg:p-3"
+          className="flex cursor-pointer touch-pan-y select-none items-center gap-3.5 rounded-[24px] border p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)] lg:p-3"
         >
           <div
             style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -692,6 +728,7 @@ export default function RecipeCard({
           onPointerMove={handleCardPointerMove}
           onPointerUp={handleCardPointerEnd}
           onPointerCancel={handleCardPointerEnd}
+          onPointerLeave={handleCardPointerEnd}
           onContextMenu={handleCardContextMenu}
           role="button"
           tabIndex={0}
@@ -701,7 +738,7 @@ export default function RecipeCard({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-primary)',
           }}
-          className="w-[282px] shrink-0 cursor-pointer select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)] lg:w-full lg:shrink"
+          className="w-[282px] shrink-0 cursor-pointer touch-pan-y select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)] lg:w-full lg:shrink"
         >
           <div
             style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -835,6 +872,7 @@ export default function RecipeCard({
           onPointerMove={handleCardPointerMove}
           onPointerUp={handleCardPointerEnd}
           onPointerCancel={handleCardPointerEnd}
+          onPointerLeave={handleCardPointerEnd}
           onContextMenu={handleCardContextMenu}
           role="button"
           tabIndex={0}
@@ -844,7 +882,7 @@ export default function RecipeCard({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-primary)',
           }}
-          className="cursor-pointer select-none overflow-hidden rounded-[22px] border shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_22px_rgba(0,0,0,0.07)]"
+          className="cursor-pointer touch-pan-y select-none overflow-hidden rounded-[22px] border shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_22px_rgba(0,0,0,0.07)]"
         >
           <div
             style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -900,6 +938,7 @@ export default function RecipeCard({
         onPointerMove={handleCardPointerMove}
         onPointerUp={handleCardPointerEnd}
         onPointerCancel={handleCardPointerEnd}
+        onPointerLeave={handleCardPointerEnd}
         onContextMenu={handleCardContextMenu}
         role="button"
         tabIndex={0}
@@ -909,7 +948,7 @@ export default function RecipeCard({
           borderColor: 'var(--border-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="cursor-pointer select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
+        className="cursor-pointer touch-pan-y select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
       >
         <div
           style={{ backgroundColor: 'var(--bg-pill)' }}
