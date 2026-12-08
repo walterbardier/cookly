@@ -388,7 +388,7 @@ export default function RecipeCard({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-primary)',
           }}
-          className="flex cursor-pointer touch-pan-y select-none overflow-hidden rounded-[28px] border p-3 shadow-[0_8px_24px_rgba(0,0,0,0.055)] transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] lg:p-3.5"
+          className="flex cursor-pointer touch-manipulation select-none overflow-hidden rounded-[28px] border p-3 shadow-[0_8px_24px_rgba(0,0,0,0.055)] transition-shadow duration-200 hover:shadow-[0_14px_30px_rgba(0,0,0,0.08)] lg:p-3.5"
         >
           <div
             style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -525,7 +525,7 @@ export default function RecipeCard({
           tabIndex={0}
           onKeyDown={handleKeyDown}
           style={{ borderColor: 'var(--border-subtle)' }}
-          className="relative h-[244px] w-[196px] shrink-0 cursor-pointer touch-pan-y select-none overflow-hidden rounded-[26px] border bg-[#1C1C1E] shadow-[0_8px_22px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_14px_28px_rgba(0,0,0,0.12)] lg:h-[268px] lg:w-[218px]"
+          className="relative h-[244px] w-[196px] shrink-0 cursor-pointer touch-manipulation select-none overflow-hidden rounded-[26px] border bg-[#1C1C1E] shadow-[0_8px_22px_rgba(0,0,0,0.08)] transition-shadow duration-200 hover:shadow-[0_14px_28px_rgba(0,0,0,0.12)] lg:h-[268px] lg:w-[218px]"
         >
           <img
             src={recipe.image}
@@ -617,7 +617,7 @@ export default function RecipeCard({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-primary)',
           }}
-          className="flex cursor-pointer touch-pan-y select-none items-center gap-3.5 rounded-[24px] border p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)] lg:p-3"
+          className="flex cursor-pointer touch-manipulation select-none items-center gap-3.5 rounded-[24px] border p-2.5 shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_24px_rgba(0,0,0,0.07)] lg:p-3"
         >
           <div
             style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -738,7 +738,7 @@ export default function RecipeCard({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-primary)',
           }}
-          className="w-[282px] shrink-0 cursor-pointer touch-pan-y select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)] lg:w-full lg:shrink"
+          className="w-[282px] shrink-0 cursor-pointer touch-manipulation select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)] lg:w-full lg:shrink"
         >
           <div
             style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -882,7 +882,7 @@ export default function RecipeCard({
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-primary)',
           }}
-          className="cursor-pointer touch-pan-y select-none overflow-hidden rounded-[22px] border shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_22px_rgba(0,0,0,0.07)]"
+          className="cursor-pointer touch-manipulation select-none overflow-hidden rounded-[22px] border shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-shadow duration-200 hover:shadow-[0_10px_22px_rgba(0,0,0,0.07)]"
         >
           <div
             style={{ backgroundColor: 'var(--bg-pill)' }}
@@ -948,7 +948,7 @@ export default function RecipeCard({
           borderColor: 'var(--border-subtle)',
           color: 'var(--text-primary)',
         }}
-        className="cursor-pointer touch-pan-y select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
+        className="cursor-pointer touch-manipulation select-none overflow-hidden rounded-[28px] border shadow-[0_6px_22px_rgba(0,0,0,0.05)] transition-shadow duration-200 hover:shadow-[0_12px_28px_rgba(0,0,0,0.08)]"
       >
         <div
           style={{ backgroundColor: 'var(--bg-pill)' }}
