@@ -12,12 +12,22 @@ import { Recipe } from "../data/mockData";
 import { supabase } from "../lib/supabase";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
-const iosSoftSpring = {
-  type: "spring",
-  stiffness: 340,
+
+// Resorte vivo tipo iOS: rápido, con rebote sutil y nada de efecto "chicle" lento
+const iosComposerSpring = {
+  type: "spring" as const,
+  stiffness: 520,
   damping: 32,
-  mass: 0.9,
-} as const;
+  mass: 0.72,
+};
+
+const iosListSpring = {
+  type: "spring" as const,
+  stiffness: 420,
+  damping: 32,
+  mass: 0.82,
+};
+
 const FEED_POST_MAX_LENGTH = 180;
 
 export type FeedPostItem = {
@@ -164,13 +174,24 @@ export default function ProfileFeedSection({
   const resizeComposer = useCallback(() => {
     const el = composerTextareaRef.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    if (!el.value) {
+      el.style.height = "22px";
+      return;
+    }
+    el.style.height = "22px";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 22), 128)}px`;
   }, []);
 
   useEffect(() => {
     resizeComposer();
   }, [newPostText, resizeComposer]);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      resizeComposer();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [resizeComposer]);
 
   const handlePublishFeedPost = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -214,7 +235,7 @@ export default function ProfileFeedSection({
 
       setNewPostText("");
       if (composerTextareaRef.current) {
-        composerTextareaRef.current.style.height = "auto";
+        composerTextareaRef.current.style.height = "22px";
       }
 
       window.dispatchEvent(
@@ -346,29 +367,29 @@ export default function ProfileFeedSection({
     }
   };
 
-  const canSendPost = newPostText.trim().length > 0 && !isPublishingPost;
+  const hasText = newPostText.trim().length > 0;
+  const canSendPost = hasText && !isPublishingPost;
 
   return (
-    <motion.div
-      key="feed-stream"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.24, ease: iosEase }}
-    >
+    <div key="feed-stream" className="relative z-10">
       <div
         style={{
           borderColor: "var(--border-subtle)",
         }}
         className="border-b py-3"
       >
-        <div className="flex items-end gap-2.5">
-          <div
+        <div className="flex items-end">
+          <motion.div
+            layout
+            transition={iosComposerSpring}
+            onClick={() => composerTextareaRef.current?.focus()}
             style={{
               backgroundColor: "var(--bg-surface)",
-              borderColor: "var(--border-subtle)",
+              borderColor: hasText
+                ? "var(--accent-primary)"
+                : "var(--border-subtle)",
             }}
-            className="flex min-h-[42px] flex-1 items-end gap-2 rounded-[22px] border px-3.5 py-2 backdrop-blur-md transition-colors focus-within:border-[var(--accent-primary)]"
+            className="flex min-h-[42px] min-w-0 flex-1 cursor-text items-center gap-2 rounded-[22px] border px-3.5 py-2 shadow-[0_2px_12px_rgba(0,0,0,0.03)] transition-colors duration-200 focus-within:border-[var(--accent-primary)]"
           >
             <textarea
               ref={composerTextareaRef}
@@ -395,51 +416,64 @@ export default function ProfileFeedSection({
                   ? "What are you cooking?"
                   : "¿Qué estás cocinando?"
               }
-              style={{ color: "var(--text-primary)" }}
-              className="max-h-[128px] w-full resize-none select-text bg-transparent text-[13px] font-medium leading-[1.38] outline-none placeholder:text-[13px]"
+              style={{
+                color: "var(--text-primary)",
+                height: "22px",
+              }}
+              className="relative z-10 max-h-[128px] min-h-[22px] w-full flex-1 resize-none touch-manipulation select-text bg-transparent text-[13px] font-medium leading-[22px] outline-none placeholder:text-[13px] placeholder:leading-[22px] placeholder:opacity-65"
             />
 
             <CharProgressRing
               current={newPostText.length}
               max={FEED_POST_MAX_LENGTH}
             />
-          </div>
+          </motion.div>
 
-          <motion.button
-            type="button"
-            aria-label={
-              lang === "en" ? "Send post" : "Enviar publicación"
-            }
-            disabled={!canSendPost}
-            whileHover={canSendPost ? { scale: 1.06 } : undefined}
-            whileTap={canSendPost ? { scale: 0.9 } : undefined}
-            transition={{
-              type: "spring",
-              stiffness: 500,
-              damping: 28,
-            }}
-            onClick={() => handlePublishFeedPost()}
-            style={
-              canSendPost
-                ? {
+          <AnimatePresence initial={false} mode="popLayout">
+            {hasText && (
+              <motion.div
+                key="feed-send-slot"
+                initial={{ width: 0, marginLeft: 0, opacity: 0 }}
+                animate={{ width: 50, marginLeft: 8, opacity: 1 }}
+                exit={{ width: 0, marginLeft: 0, opacity: 0 }}
+                transition={iosComposerSpring}
+                className="flex shrink-0 items-end justify-end overflow-visible"
+              >
+                <motion.button
+                  type="button"
+                  aria-label={
+                    lang === "en" ? "Send post" : "Enviar publicación"
+                  }
+                  disabled={!canSendPost}
+                  initial={{ scale: 0.35, x: 14, rotate: -22, opacity: 0 }}
+                  animate={{ scale: 1, x: 0, rotate: 0, opacity: 1 }}
+                  exit={{ scale: 0.35, x: 14, rotate: 22, opacity: 0 }}
+                  transition={iosComposerSpring}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.88 }}
+                  onClick={() => handlePublishFeedPost()}
+                  style={{
                     background: "var(--accent-gradient)",
                     color: "var(--accent-on-primary)",
-                    boxShadow: "0 6px 16px var(--accent-ring)",
-                  }
-                : {
-                    backgroundColor: "var(--bg-pill)",
-                    color: "var(--text-muted)",
-                  }
-            }
-            className="flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-full border-none transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-55"
-          >
-            <ArrowUp size={19} strokeWidth={2.75} />
-          </motion.button>
+                    boxShadow: "0 6px 18px var(--accent-ring)",
+                  }}
+                  className="flex h-[42px] w-[42px] shrink-0 cursor-pointer items-center justify-center rounded-full border-none disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  <ArrowUp size={19} strokeWidth={2.75} />
+                </motion.button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
       {entries.length === 0 ? (
-        <div className="py-12 text-center">
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: iosEase }}
+          className="py-12 text-center"
+        >
           <p className="m-0 text-sm font-extrabold">
             {lang === "en"
               ? "Nothing in your feed yet"
@@ -453,280 +487,285 @@ export default function ProfileFeedSection({
               ? "Write a post above or repost a recipe"
               : "Escribí algo arriba o reposteá una receta"}
           </p>
-        </div>
+        </motion.div>
       ) : (
         <div
           style={{ borderColor: "var(--border-subtle)" }}
           className="divide-y divide-[var(--border-subtle)]"
         >
-          {entries.map((entry) => {
-            const isMenuOpen = openEntryMenuId === entry.id;
-            const isEditingThisEntry = editingEntryId === entry.id;
+          <AnimatePresence initial={false}>
+            {entries.map((entry) => {
+              const isMenuOpen = openEntryMenuId === entry.id;
+              const isEditingThisEntry = editingEntryId === entry.id;
 
-            return (
-              <motion.article
-                key={entry.id}
-                layout="position"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={iosSoftSpring}
-                className="relative py-4"
-              >
-                {entry.kind === "repost" && (
-                  <div
-                    style={{ color: "var(--text-muted)" }}
-                    className="mb-1.5 flex items-center gap-1.5 pl-11 text-xs font-bold"
-                  >
-                    <Repeat2 size={14} strokeWidth={2.3} />
-                    <span>
-                      {lang === "en" ? "Reposted" : "Reposteaste"}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex items-start gap-3">
-                  {entry.actor_avatar ? (
-                    <img
-                      src={entry.actor_avatar}
-                      alt={entry.actor_name}
-                      className="h-9 w-9 shrink-0 rounded-full object-cover"
-                    />
-                  ) : (
+              return (
+                <motion.article
+                  key={entry.id}
+                  layout="position"
+                  initial={{ opacity: 0, y: -12, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16, ease: iosEase } }}
+                  transition={iosListSpring}
+                  className="relative py-4"
+                >
+                  {entry.kind === "repost" && (
                     <div
-                      style={{
-                        backgroundColor: "var(--bg-pill)",
-                        color: "var(--text-secondary)",
-                      }}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-black"
+                      style={{ color: "var(--text-muted)" }}
+                      className="mb-1.5 flex items-center gap-1.5 pl-11 text-xs font-bold"
                     >
-                      {entry.actor_name.slice(0, 1).toUpperCase()}
+                      <Repeat2 size={14} strokeWidth={2.3} />
+                      <span>
+                        {lang === "en" ? "Reposted" : "Reposteaste"}
+                      </span>
                     </div>
                   )}
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
-                        <span className="truncate font-extrabold">
-                          {entry.actor_name}
-                        </span>
-                        <span
-                          style={{ color: "var(--text-muted)" }}
-                          className="truncate text-xs font-semibold"
-                        >
-                          @{entry.actor_username}
-                        </span>
-                        <span
-                          style={{ color: "var(--text-muted)" }}
-                          className="text-xs"
-                        >
-                          ·
-                        </span>
-                        <span
-                          style={{ color: "var(--text-muted)" }}
-                          className="shrink-0 text-xs font-medium"
-                        >
-                          {formatEntryTime(entry.created_at, lang)}
-                        </span>
+                  <div className="flex items-start gap-3">
+                    {entry.actor_avatar ? (
+                      <img
+                        src={entry.actor_avatar}
+                        alt={entry.actor_name}
+                        className="h-9 w-9 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          backgroundColor: "var(--bg-pill)",
+                          color: "var(--text-secondary)",
+                        }}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-black"
+                      >
+                        {entry.actor_name.slice(0, 1).toUpperCase()}
                       </div>
+                    )}
 
-                      <div className="relative">
-                        <button
-                          type="button"
-                          aria-label="More options"
-                          onClick={() =>
-                            setOpenEntryMenuId((prev) =>
-                              prev === entry.id ? null : entry.id
-                            )
-                          }
-                          style={{ color: "var(--text-muted)" }}
-                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[var(--bg-pill)]"
-                        >
-                          <MoreHorizontal size={16} />
-                        </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
+                          <span className="truncate font-extrabold">
+                            {entry.actor_name}
+                          </span>
+                          <span
+                            style={{ color: "var(--text-muted)" }}
+                            className="truncate text-xs font-semibold"
+                          >
+                            @{entry.actor_username}
+                          </span>
+                          <span
+                            style={{ color: "var(--text-muted)" }}
+                            className="text-xs"
+                          >
+                            ·
+                          </span>
+                          <span
+                            style={{ color: "var(--text-muted)" }}
+                            className="shrink-0 text-xs font-medium"
+                          >
+                            {formatEntryTime(entry.created_at, lang)}
+                          </span>
+                        </div>
 
-                        <AnimatePresence>
-                          {isMenuOpen && (
-                            <motion.div
-                              initial={{
-                                opacity: 0,
-                                scale: 0.92,
-                                y: -4,
-                              }}
-                              animate={{
-                                opacity: 1,
-                                scale: 1,
-                                y: 0,
-                              }}
-                              exit={{
-                                opacity: 0,
-                                scale: 0.92,
-                                y: -4,
-                              }}
-                              transition={{
-                                duration: 0.16,
-                                ease: iosEase,
-                              }}
-                              style={{
-                                backgroundColor: "var(--bg-surface)",
-                                borderColor: "var(--border-subtle)",
-                              }}
-                              className="absolute right-0 top-8 z-20 min-w-[142px] overflow-hidden rounded-[16px] border p-1 shadow-[0_10px_28px_rgba(0,0,0,0.16)] backdrop-blur-xl"
-                            >
-                              <button
-                                type="button"
-                                onClick={() => handleStartEditEntry(entry)}
-                                style={{ color: "var(--text-primary)" }}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] border-none bg-transparent px-3 py-2 text-left text-xs font-extrabold transition-colors hover:bg-[var(--bg-pill)]"
-                              >
-                                <Pencil size={13} />
-                                <span>
-                                  {entry.kind === "repost"
-                                    ? lang === "en"
-                                      ? "Edit quote"
-                                      : "Editar cita"
-                                    : lang === "en"
-                                      ? "Edit"
-                                      : "Editar"}
-                                </span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteFeedEntry(entry)}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] border-none bg-transparent px-3 py-2 text-left text-xs font-extrabold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/10"
-                              >
-                                <Trash2 size={14} />
-                                <span>
-                                  {lang === "en" ? "Delete" : "Eliminar"}
-                                </span>
-                              </button>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    </div>
-
-                    {isEditingThisEntry ? (
-                      <div className="mt-2">
-                        <div
-                          style={{
-                            backgroundColor: "var(--bg-surface)",
-                            borderColor: "var(--border-subtle)",
-                          }}
-                          className="rounded-[18px] border p-2.5 transition-colors focus-within:border-[var(--accent-primary)]"
-                        >
-                          <textarea
-                            rows={2}
-                            value={editingEntryText}
-                            maxLength={FEED_POST_MAX_LENGTH}
-                            onChange={(e) =>
-                              setEditingEntryText(
-                                e.target.value.slice(0, FEED_POST_MAX_LENGTH)
+                        <div className="relative">
+                          <motion.button
+                            type="button"
+                            aria-label="More options"
+                            whileTap={{ scale: 0.88 }}
+                            transition={iosComposerSpring}
+                            onClick={() =>
+                              setOpenEntryMenuId((prev) =>
+                                prev === entry.id ? null : entry.id
                               )
                             }
-                            placeholder={
-                              entry.kind === "repost"
-                                ? lang === "en"
-                                  ? "Add or edit a quote..."
-                                  : "Escribí o editá una cita..."
-                                : undefined
-                            }
-                            style={{ color: "var(--text-primary)" }}
-                            className="w-full resize-none select-text bg-transparent text-[14px] font-medium leading-[1.45] outline-none"
-                          />
-                          <div className="mt-2 flex items-center justify-between gap-2">
-                            <CharProgressRing
-                              current={editingEntryText.length}
-                              max={FEED_POST_MAX_LENGTH}
+                            style={{ color: "var(--text-muted)" }}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[var(--bg-pill)]"
+                          >
+                            <MoreHorizontal size={16} />
+                          </motion.button>
+
+                          <AnimatePresence>
+                            {isMenuOpen && (
+                              <motion.div
+                                initial={{
+                                  opacity: 0,
+                                  scale: 0.9,
+                                  y: -6,
+                                }}
+                                animate={{
+                                  opacity: 1,
+                                  scale: 1,
+                                  y: 0,
+                                }}
+                                exit={{
+                                  opacity: 0,
+                                  scale: 0.92,
+                                  y: -4,
+                                }}
+                                transition={iosComposerSpring}
+                                style={{
+                                  backgroundColor: "var(--bg-surface)",
+                                  borderColor: "var(--border-subtle)",
+                                }}
+                                className="absolute right-0 top-8 z-20 min-w-[142px] overflow-hidden rounded-[16px] border p-1 shadow-[0_10px_28px_rgba(0,0,0,0.16)] backdrop-blur-xl"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditEntry(entry)}
+                                  style={{ color: "var(--text-primary)" }}
+                                  className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] border-none bg-transparent px-3 py-2 text-left text-xs font-extrabold transition-colors hover:bg-[var(--bg-pill)]"
+                                >
+                                  <Pencil size={13} />
+                                  <span>
+                                    {entry.kind === "repost"
+                                      ? lang === "en"
+                                        ? "Edit quote"
+                                        : "Editar cita"
+                                      : lang === "en"
+                                        ? "Edit"
+                                        : "Editar"}
+                                  </span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteFeedEntry(entry)}
+                                  className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] border-none bg-transparent px-3 py-2 text-left text-xs font-extrabold text-[#FF3B30] transition-colors hover:bg-[#FF3B30]/10"
+                                >
+                                  <Trash2 size={14} />
+                                  <span>
+                                    {lang === "en" ? "Delete" : "Eliminar"}
+                                  </span>
+                                </button>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      </div>
+
+                      {isEditingThisEntry ? (
+                        <div className="mt-2">
+                          <div
+                            style={{
+                              backgroundColor: "var(--bg-surface)",
+                              borderColor: "var(--border-subtle)",
+                            }}
+                            className="rounded-[18px] border p-2.5 transition-colors focus-within:border-[var(--accent-primary)]"
+                          >
+                            <textarea
+                              rows={2}
+                              value={editingEntryText}
+                              maxLength={FEED_POST_MAX_LENGTH}
+                              onChange={(e) =>
+                                setEditingEntryText(
+                                  e.target.value.slice(0, FEED_POST_MAX_LENGTH)
+                                )
+                              }
+                              placeholder={
+                                entry.kind === "repost"
+                                  ? lang === "en"
+                                    ? "Add or edit a quote..."
+                                    : "Escribí o editá una cita..."
+                                  : undefined
+                              }
+                              style={{ color: "var(--text-primary)" }}
+                              className="w-full resize-none select-text bg-transparent text-[14px] font-medium leading-[1.45] outline-none"
                             />
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={isSavingEntryEdit}
-                                onClick={handleCancelEditEntry}
-                                style={{
-                                  backgroundColor: "var(--bg-pill)",
-                                  color: "var(--text-secondary)",
-                                }}
-                                className="cursor-pointer rounded-full border-none px-3 py-1.5 text-xs font-extrabold transition-opacity disabled:opacity-50"
-                              >
-                                {lang === "en" ? "Cancel" : "Cancelar"}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={
-                                  isSavingEntryEdit ||
-                                  (entry.kind === "post" &&
-                                    editingEntryText.trim().length === 0)
-                                }
-                                onClick={() => handleSaveEditEntry(entry)}
-                                style={{
-                                  background: "var(--accent-gradient)",
-                                  color: "var(--accent-on-primary)",
-                                }}
-                                className="cursor-pointer rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold transition-opacity disabled:opacity-50"
-                              >
-                                {lang === "en" ? "Save" : "Guardar"}
-                              </button>
+                            <div className="mt-2 flex items-center justify-between gap-2">
+                              <CharProgressRing
+                                current={editingEntryText.length}
+                                max={FEED_POST_MAX_LENGTH}
+                              />
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isSavingEntryEdit}
+                                  onClick={handleCancelEditEntry}
+                                  style={{
+                                    backgroundColor: "var(--bg-pill)",
+                                    color: "var(--text-secondary)",
+                                  }}
+                                  className="cursor-pointer rounded-full border-none px-3 py-1.5 text-xs font-extrabold transition-opacity disabled:opacity-50"
+                                >
+                                  {lang === "en" ? "Cancel" : "Cancelar"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    isSavingEntryEdit ||
+                                    (entry.kind === "post" &&
+                                      editingEntryText.trim().length === 0)
+                                  }
+                                  onClick={() => handleSaveEditEntry(entry)}
+                                  style={{
+                                    background: "var(--accent-gradient)",
+                                    color: "var(--accent-on-primary)",
+                                  }}
+                                  className="cursor-pointer rounded-full border-none px-3.5 py-1.5 text-xs font-extrabold transition-opacity disabled:opacity-50"
+                                >
+                                  {lang === "en" ? "Save" : "Guardar"}
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    ) : entry.kind === "post" ? (
-                      <p className="m-0 mt-1 break-words text-[14.5px] font-medium leading-[1.48]">
-                        {entry.content}
-                      </p>
-                    ) : (
-                      <div className="mt-1">
-                        {entry.quote_text && (
-                          <p className="m-0 mb-2.5 break-words text-[14.5px] font-medium leading-[1.48]">
-                            {entry.quote_text}
-                          </p>
-                        )}
-
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.985 }}
-                          onClick={() => onOpenRecipe(entry.recipe)}
-                          style={{
-                            backgroundColor: "var(--bg-surface)",
-                            borderColor: "var(--border-subtle)",
-                          }}
-                          className="group flex w-full cursor-pointer items-center gap-3.5 overflow-hidden rounded-[22px] border p-2 text-left shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-colors hover:border-[var(--accent-primary)]"
-                        >
-                          {entry.recipe.image && (
-                            <div className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[16px]">
-                              <img
-                                src={entry.recipe.image}
-                                alt={entry.recipe.title}
-                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                              />
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1 pr-2">
-                            <p className="m-0 truncate text-sm font-black tracking-[-0.2px]">
-                              {entry.recipe.title}
+                      ) : entry.kind === "post" ? (
+                        <p className="m-0 mt-1 break-words text-[14.5px] font-medium leading-[1.48]">
+                          {entry.content}
+                        </p>
+                      ) : (
+                        <div className="mt-1">
+                          {entry.quote_text && (
+                            <p className="m-0 mb-2.5 break-words text-[14.5px] font-medium leading-[1.48]">
+                              {entry.quote_text}
                             </p>
-                            {entry.recipe.description && (
-                              <p
-                                style={{ color: "var(--text-secondary)" }}
-                                className="m-0 mt-1 line-clamp-2 text-xs font-medium leading-[1.4]"
-                              >
-                                {entry.recipe.description}
-                              </p>
+                          )}
+
+                          <motion.button
+                            type="button"
+                            whileHover={{ scale: 1.008 }}
+                            whileTap={{ scale: 0.985 }}
+                            transition={iosComposerSpring}
+                            onClick={() => onOpenRecipe(entry.recipe)}
+                            style={{
+                              backgroundColor: "var(--bg-surface)",
+                              borderColor: "var(--border-subtle)",
+                            }}
+                            className="group flex w-full cursor-pointer items-center gap-3.5 overflow-hidden rounded-[22px] border p-2 text-left shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition-colors hover:border-[var(--accent-primary)]"
+                          >
+                            {entry.recipe.image && (
+                              <div className="relative h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[16px]">
+                                <img
+                                  src={entry.recipe.image}
+                                  alt={entry.recipe.title}
+                                  loading="eager"
+                                  decoding="async"
+                                  className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                                />
+                              </div>
                             )}
-                          </div>
-                        </motion.button>
-                      </div>
-                    )}
+                            <div className="min-w-0 flex-1 pr-2">
+                              <p className="m-0 truncate text-sm font-black tracking-[-0.2px]">
+                                {entry.recipe.title}
+                              </p>
+                              {entry.recipe.description && (
+                                <p
+                                  style={{ color: "var(--text-secondary)" }}
+                                  className="m-0 mt-1 line-clamp-2 text-xs font-medium leading-[1.4]"
+                                >
+                                  {entry.recipe.description}
+                                </p>
+                              )}
+                            </div>
+                          </motion.button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </motion.article>
-            );
-          })}
+                </motion.article>
+              );
+            })}
+          </AnimatePresence>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

@@ -33,14 +33,28 @@ import { useTheme, ThemeMode } from "../context/ThemeContext";
 import { getAppOrigin, normalizeUsername } from "../utils/shareLinks";
 
 const iosEase = [0.22, 1, 0.36, 1] as const;
-const iosSoftSpring = {
-  type: "spring",
-  stiffness: 340,
-  damping: 32,
-  mass: 0.9,
-} as const;
 const BIO_MAX_LENGTH = 80;
 const MAX_EQUIPPED_BADGES = 3;
+
+const iosGridItemFade = {
+  hidden: { opacity: 0, y: 10, scale: 0.96 },
+  visible: (index: number) => ({
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.28,
+      delay: Math.min(index * 0.035, 0.28),
+      ease: iosEase,
+    },
+  }),
+};
+
+const noIosCalloutStyle = {
+  WebkitTouchCallout: "none" as const,
+  WebkitUserSelect: "none" as const,
+  userSelect: "none" as const,
+};
 
 function isIosDevice(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -236,6 +250,22 @@ export default function ProfileTab() {
 
   const [mainSection, setMainSection] = useState<"feed" | "recipes">("feed");
   const [activeTab, setActiveTab] = useState<"recipes" | "saved">("recipes");
+  const [tabSwitchTick, setTabSwitchTick] = useState(0);
+
+  const handleMainSectionChange = useCallback(
+    (nextSection: "feed" | "recipes") => {
+      setMainSection(nextSection);
+      if (nextSection === "recipes") {
+        setTabSwitchTick((tick) => tick + 1);
+      }
+    },
+    []
+  );
+
+  const handleActiveTabChange = useCallback((nextTab: "recipes" | "saved") => {
+    setActiveTab(nextTab);
+    setTabSwitchTick((tick) => tick + 1);
+  }, []);
 
   const [feedPosts, setFeedPosts] = useState<FeedPostItem[]>([]);
   const [feedReposts, setFeedReposts] = useState<FeedRepostItem[]>([]);
@@ -919,7 +949,7 @@ export default function ProfileTab() {
         backgroundColor: "var(--bg-app)",
         color: "var(--text-primary)",
       }}
-      className="min-h-screen select-none pb-[112px] transition-colors duration-300 lg:pb-16"
+      className="min-h-screen pb-[112px] transition-colors duration-300 lg:pb-16"
     >
       <AnimatePresence>
         {toast && (
@@ -927,7 +957,7 @@ export default function ProfileTab() {
             initial={{ opacity: 0, y: -14, x: "-50%" }}
             animate={{ opacity: 1, y: 0, x: "-50%" }}
             exit={{ opacity: 0, y: -14, x: "-50%" }}
-            transition={{ duration: 0.25, ease: iosEase }}
+            transition={{ duration: 0.22, ease: iosEase }}
             style={{
               backgroundColor: "var(--bg-surface)",
               color: "var(--text-primary)",
@@ -957,57 +987,47 @@ export default function ProfileTab() {
         className="sticky top-0 z-30 select-none pb-7 pt-[calc(env(safe-area-inset-top,14px)+18px)] backdrop-blur-xl backdrop-saturate-150 transition-colors duration-300 lg:pb-5 lg:pt-6"
       >
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 lg:px-8">
-          <motion.h1
-            animate={{
+          <h1
+            style={{
               color: isScrolled ? "var(--accent-text)" : "var(--text-primary)",
             }}
-            transition={{ duration: 0.25, ease: iosEase }}
-            className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px] lg:text-[36px]"
+            className="m-0 text-[30px] font-black leading-[1.12] tracking-[-0.6px] transition-colors duration-200 lg:text-[36px]"
           >
             {t.title}
-          </motion.h1>
+          </h1>
 
           <div className="flex items-center gap-2">
             {isEditing ? (
               <div className="flex items-center gap-2">
-                <motion.button
+                <button
                   type="button"
                   aria-label="Cancel editing"
                   disabled={isSaving}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.92 }}
-                  transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={cancelEditing}
                   style={{
                     backgroundColor: "var(--bg-surface)",
                     color: "var(--text-secondary)",
                     borderColor: "var(--border-subtle)",
                   }}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-colors hover:text-[#FF3B30] disabled:opacity-50"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-transform duration-150 hover:text-[#FF3B30] active:scale-90 disabled:opacity-50"
                 >
                   <X size={18} strokeWidth={2.5} />
-                </motion.button>
+                </button>
 
-                <motion.button
+                <button
                   type="button"
                   aria-label="Save profile"
                   disabled={isSaving}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.92 }}
-                  transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={saveProfile}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-none bg-[#34C759] text-white shadow-[0_6px_18px_rgba(52,199,89,0.35)] transition-shadow hover:shadow-[0_8px_22px_rgba(52,199,89,0.45)] disabled:opacity-60"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-none bg-[#34C759] text-white shadow-[0_6px_18px_rgba(52,199,89,0.35)] transition-transform duration-150 active:scale-90 disabled:opacity-60"
                 >
                   <Check size={19} strokeWidth={3} />
-                </motion.button>
+                </button>
               </div>
             ) : (
               <>
-                <motion.button
+                <button
                   type="button"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.95 }}
-                  transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={startEditing}
                   disabled={isLoadingProfile || !profile}
                   style={{
@@ -1015,45 +1035,39 @@ export default function ProfileTab() {
                     color: "var(--accent-on-primary)",
                     boxShadow: "0 4px 14px var(--accent-ring)",
                   }}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-full border-none px-4 py-2 text-[13px] font-extrabold transition-shadow disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex cursor-pointer items-center gap-1.5 rounded-full border-none px-4 py-2 text-[13px] font-extrabold transition-transform duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Pencil size={14} strokeWidth={2.4} />
                   <span>{t.editProfile}</span>
-                </motion.button>
+                </button>
 
-                <motion.button
+                <button
                   type="button"
                   aria-label={
                     language === "en" ? "Share profile" : "Compartir perfil"
                   }
                   disabled={isLoadingProfile || !profile?.username}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.92 }}
-                  transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={handleShareProfile}
                   style={{
                     backgroundColor: "var(--bg-surface)",
                     color: "var(--text-primary)",
                     borderColor: "var(--border-subtle)",
                   }}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-transform duration-150 active:scale-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Share size={17} strokeWidth={2.2} />
-                </motion.button>
+                </button>
 
-                <motion.button
+                <button
                   type="button"
                   aria-label="Settings"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.92 }}
-                  transition={{ type: "spring", stiffness: 480, damping: 28 }}
                   onClick={() => setShowSettings(true)}
                   style={{
                     backgroundColor: "var(--bg-surface)",
                     color: "var(--text-primary)",
                     borderColor: "var(--border-subtle)",
                   }}
-                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-shadow hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border shadow-[0_2px_10px_rgba(0,0,0,0.05)] backdrop-blur-md transition-transform duration-150 active:scale-90"
                 >
                   <svg
                     width="18"
@@ -1067,7 +1081,7 @@ export default function ProfileTab() {
                     <circle cx="12" cy="12" r="3" />
                     <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
                   </svg>
-                </motion.button>
+                </button>
               </>
             )}
           </div>
@@ -1080,10 +1094,7 @@ export default function ProfileTab() {
         <div className="mx-auto max-w-5xl px-5 pt-1 lg:px-8 lg:pt-2">
           <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
             <div className="lg:col-span-5">
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.32, ease: iosEase }}
+              <div
                 style={{
                   backgroundColor: "var(--bg-surface)",
                   borderColor: "var(--border-subtle)",
@@ -1176,191 +1187,112 @@ export default function ProfileTab() {
                     )}
                   </div>
 
-                  <AnimatePresence initial={false}>
-                    {isEditing && (
-                      <motion.div
-                        key="avatar-frame-picker"
-                        initial={{
-                          opacity: 0,
-                          maxHeight: 0,
-                          y: -6,
-                          scale: 0.985,
-                        }}
-                        animate={{
-                          opacity: 1,
-                          maxHeight: 280,
-                          y: 0,
-                          scale: 1,
-                        }}
-                        exit={{
-                          opacity: 0,
-                          maxHeight: 0,
-                          y: -4,
-                          scale: 0.985,
-                        }}
-                        transition={{
-                          duration: 0.32,
-                          ease: iosEase,
-                          opacity: { duration: 0.22, ease: iosEase },
-                        }}
-                        style={{
-                          backgroundColor: "var(--bg-subtle)",
-                          borderColor: "var(--border-subtle)",
-                        }}
-                        className="mb-3.5 overflow-hidden rounded-[22px] border text-center"
+                  {isEditing && (
+                    <div
+                      style={{
+                        backgroundColor: "var(--bg-subtle)",
+                        borderColor: "var(--border-subtle)",
+                      }}
+                      className="mb-3.5 rounded-[22px] border p-3 text-center"
+                    >
+                      <p
+                        style={{ color: "var(--text-muted)" }}
+                        className="m-0 mb-2 text-[11px] font-extrabold uppercase tracking-wider"
                       >
-                        <div className="p-3">
-                          <p
-                            style={{ color: "var(--text-muted)" }}
-                            className="m-0 mb-2 text-[11px] font-extrabold uppercase tracking-wider"
-                          >
-                            {language === "en"
-                              ? "Avatar Frame"
-                              : "Marco de foto de perfil"}
-                          </p>
+                        {language === "en"
+                          ? "Avatar Frame"
+                          : "Marco de foto de perfil"}
+                      </p>
 
-                          <motion.div
-                            initial="hidden"
-                            animate="visible"
-                            variants={{
-                              hidden: {},
-                              visible: {
-                                transition: {
-                                  staggerChildren: 0.025,
-                                  delayChildren: 0.04,
-                                },
-                              },
-                            }}
-                            className="flex flex-wrap items-center justify-center gap-2"
-                          >
-                            <motion.button
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectFrameInEdit(null)}
+                          style={
+                            editData.equipped_frame_id === null
+                              ? {
+                                  background: "var(--accent-gradient)",
+                                  color: "var(--accent-on-primary)",
+                                }
+                              : {
+                                  backgroundColor: "var(--bg-surface)",
+                                  color: "var(--text-secondary)",
+                                  borderColor: "var(--border-subtle)",
+                                }
+                          }
+                          className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors"
+                        >
+                          {language === "en" ? "No frame" : "Sin marco"}
+                        </button>
+
+                        {PROFILE_FRAMES.map((frame) => {
+                          const isUnlocked = claimedFrameIds.has(frame.id);
+                          const isSelected =
+                            isUnlocked &&
+                            editData.equipped_frame_id === frame.id;
+                          const isLightLime =
+                            frame.lightTextOnBadge ||
+                            frame.color === "#D9F99D" ||
+                            frame.color === "#A3E635";
+
+                          if (!isUnlocked) {
+                            return (
+                              <button
+                                key={frame.id}
+                                type="button"
+                                disabled
+                                aria-disabled="true"
+                                style={{
+                                  backgroundColor: "var(--bg-pill)",
+                                  color: "var(--text-muted)",
+                                  borderColor: "var(--border-subtle)",
+                                }}
+                                className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold opacity-60"
+                              >
+                                <Lock size={12} />
+                                <span>{frame.name[lang]}</span>
+                              </button>
+                            );
+                          }
+
+                          return (
+                            <button
+                              key={frame.id}
                               type="button"
-                              variants={{
-                                hidden: { opacity: 0, y: 5, scale: 0.96 },
-                                visible: {
-                                  opacity: 1,
-                                  y: 0,
-                                  scale: 1,
-                                  transition: {
-                                    duration: 0.22,
-                                    ease: iosEase,
-                                  },
-                                },
-                              }}
-                              whileTap={{ scale: 0.96 }}
-                              onClick={() => handleSelectFrameInEdit(null)}
+                              onClick={() => handleSelectFrameInEdit(frame.id)}
                               style={
-                                editData.equipped_frame_id === null
+                                isSelected
                                   ? {
-                                      background: "var(--accent-gradient)",
-                                      color: "var(--accent-on-primary)",
+                                      background:
+                                        frame.badgeGradient || frame.color,
+                                      color: isLightLime
+                                        ? "#18181B"
+                                        : "#FFFFFF",
+                                      borderColor: frame.color,
+                                      boxShadow: frame.ringCss,
                                     }
                                   : {
                                       backgroundColor: "var(--bg-surface)",
-                                      color: "var(--text-secondary)",
-                                      borderColor: "var(--border-subtle)",
+                                      color: "var(--text-primary)",
+                                      borderColor: frame.color,
                                     }
                               }
-                              className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors"
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors"
                             >
-                              {language === "en" ? "No frame" : "Sin marco"}
-                            </motion.button>
-
-                            {PROFILE_FRAMES.map((frame) => {
-                              const isUnlocked = claimedFrameIds.has(frame.id);
-                              const isSelected =
-                                isUnlocked &&
-                                editData.equipped_frame_id === frame.id;
-                              const isLightLime =
-                                frame.lightTextOnBadge ||
-                                frame.color === "#D9F99D" ||
-                                frame.color === "#A3E635";
-
-                              if (!isUnlocked) {
-                                return (
-                                  <motion.button
-                                    key={frame.id}
-                                    type="button"
-                                    disabled
-                                    aria-disabled="true"
-                                    variants={{
-                                      hidden: { opacity: 0, y: 5, scale: 0.96 },
-                                      visible: {
-                                        opacity: 0.6,
-                                        y: 0,
-                                        scale: 1,
-                                        transition: {
-                                          duration: 0.22,
-                                          ease: iosEase,
-                                        },
-                                      },
-                                    }}
-                                    style={{
-                                      backgroundColor: "var(--bg-pill)",
-                                      color: "var(--text-muted)",
-                                      borderColor: "var(--border-subtle)",
-                                    }}
-                                    className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold"
-                                  >
-                                    <Lock size={12} />
-                                    <span>{frame.name[lang]}</span>
-                                  </motion.button>
-                                );
-                              }
-
-                              return (
-                                <motion.button
-                                  key={frame.id}
-                                  type="button"
-                                  variants={{
-                                    hidden: { opacity: 0, y: 5, scale: 0.96 },
-                                    visible: {
-                                      opacity: 1,
-                                      y: 0,
-                                      scale: 1,
-                                      transition: {
-                                        duration: 0.22,
-                                        ease: iosEase,
-                                      },
-                                    },
-                                  }}
-                                  whileTap={{ scale: 0.96 }}
-                                  onClick={() => handleSelectFrameInEdit(frame.id)}
-                                  style={
-                                    isSelected
-                                      ? {
-                                          background:
-                                            frame.badgeGradient || frame.color,
-                                          color: isLightLime
-                                            ? "#18181B"
-                                            : "#FFFFFF",
-                                          borderColor: frame.color,
-                                          boxShadow: frame.ringCss,
-                                        }
-                                      : {
-                                          backgroundColor: "var(--bg-surface)",
-                                          color: "var(--text-primary)",
-                                          borderColor: frame.color,
-                                        }
-                                  }
-                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors"
-                                >
-                                  <span
-                                    style={{
-                                      background:
-                                        frame.badgeGradient || frame.color,
-                                    }}
-                                    className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
-                                  />
-                                  <span>{frame.name[lang]}</span>
-                                </motion.button>
-                              );
-                            })}
-                          </motion.div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                              <span
+                                style={{
+                                  background:
+                                    frame.badgeGradient || frame.color,
+                                }}
+                                className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                              />
+                              <span>{frame.name[lang]}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="text-center">
                     {isEditing ? (
@@ -1448,21 +1380,13 @@ export default function ProfileTab() {
                           </div>
                         </div>
 
-                        <AnimatePresence>
-                          {isBioAtLimit && (
-                            <motion.p
-                              initial={{ opacity: 0, y: -4 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              exit={{ opacity: 0, y: -4 }}
-                              transition={{ duration: 0.18, ease: iosEase }}
-                              className="m-0 mt-1.5 px-1 text-center text-[11.5px] font-bold text-[#FF3B30]"
-                            >
-                              {language === "en"
-                                ? `Character limit reached (${BIO_MAX_LENGTH} max)`
-                                : `Llegaste al límite de caracteres (${BIO_MAX_LENGTH} máx.)`}
-                            </motion.p>
-                          )}
-                        </AnimatePresence>
+                        {isBioAtLimit && (
+                          <p className="m-0 mt-1.5 px-1 text-center text-[11.5px] font-bold text-[#FF3B30]">
+                            {language === "en"
+                              ? `Character limit reached (${BIO_MAX_LENGTH} max)`
+                              : `Llegaste al límite de caracteres (${BIO_MAX_LENGTH} máx.)`}
+                          </p>
+                        )}
                       </div>
                     ) : (
                       profile?.bio && (
@@ -1497,7 +1421,7 @@ export default function ProfileTab() {
                           backgroundColor: "var(--bg-subtle)",
                           borderColor: "var(--border-subtle)",
                         }}
-                        className="rounded-[20px] border px-2 py-3.5 text-center transition-transform duration-200 hover:-translate-y-0.5"
+                        className="rounded-[20px] border px-2 py-3.5 text-center"
                       >
                         <div className="text-[22px] font-black tracking-[-0.3px]">
                           {stat.value}
@@ -1512,168 +1436,102 @@ export default function ProfileTab() {
                     ))}
                   </div>
 
-                  <AnimatePresence initial={false}>
-                    {isEditing && (
-                      <motion.div
-                        key="profile-badges-picker"
-                        initial={{
-                          opacity: 0,
-                          maxHeight: 0,
-                          y: -6,
-                          scale: 0.985,
-                        }}
-                        animate={{
-                          opacity: 1,
-                          maxHeight: 340,
-                          y: 0,
-                          scale: 1,
-                        }}
-                        exit={{
-                          opacity: 0,
-                          maxHeight: 0,
-                          y: -4,
-                          scale: 0.985,
-                        }}
-                        transition={{
-                          duration: 0.32,
-                          ease: iosEase,
-                          opacity: { duration: 0.22, ease: iosEase },
-                        }}
-                        style={{
-                          backgroundColor: "var(--bg-subtle)",
-                          borderColor: "var(--border-subtle)",
-                        }}
-                        className="mt-3.5 overflow-hidden rounded-[22px] border text-center"
-                      >
-                        <div className="p-3">
-                          <div className="mb-2 flex items-center justify-between px-1">
-                            <span
-                              style={{ color: "var(--text-muted)" }}
-                              className="text-[11px] font-extrabold uppercase tracking-wider"
-                            >
-                              {lang === "en"
-                                ? "Showcase Badges (up to 3)"
-                                : "Insignias en perfil (hasta 3)"}
-                            </span>
-                            <span
-                              style={{ color: "var(--accent-text)" }}
-                              className="text-[11px] font-black"
-                            >
-                              {editData.equipped_badges.length}/
-                              {MAX_EQUIPPED_BADGES}
-                            </span>
-                          </div>
+                  {isEditing && (
+                    <div
+                      style={{
+                        backgroundColor: "var(--bg-subtle)",
+                        borderColor: "var(--border-subtle)",
+                      }}
+                      className="mt-3.5 rounded-[22px] border p-3 text-center"
+                    >
+                      <div className="mb-2 flex items-center justify-between px-1">
+                        <span
+                          style={{ color: "var(--text-muted)" }}
+                          className="text-[11px] font-extrabold uppercase tracking-wider"
+                        >
+                          {lang === "en"
+                            ? "Showcase Badges (up to 3)"
+                            : "Insignias en perfil (hasta 3)"}
+                        </span>
+                        <span
+                          style={{ color: "var(--accent-text)" }}
+                          className="text-[11px] font-black"
+                        >
+                          {editData.equipped_badges.length}/
+                          {MAX_EQUIPPED_BADGES}
+                        </span>
+                      </div>
 
-                          <motion.div
-                            initial="hidden"
-                            animate="visible"
-                            variants={{
-                              hidden: {},
-                              visible: {
-                                transition: {
-                                  staggerChildren: 0.025,
-                                  delayChildren: 0.05,
-                                },
-                              },
-                            }}
-                            className="flex flex-wrap items-center justify-center gap-2"
-                          >
-                            {BADGE_MILESTONES.map((badge) => {
-                              const isUnlocked = unlockedBadgeIds.has(
-                                badge.badgeId
-                              );
-                              const isSelected = editData.equipped_badges.includes(
-                                badge.badgeId
-                              );
-                              const isMaxReached =
-                                !isSelected &&
-                                editData.equipped_badges.length >=
-                                  MAX_EQUIPPED_BADGES;
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {BADGE_MILESTONES.map((badge) => {
+                          const isUnlocked = unlockedBadgeIds.has(
+                            badge.badgeId
+                          );
+                          const isSelected = editData.equipped_badges.includes(
+                            badge.badgeId
+                          );
+                          const isMaxReached =
+                            !isSelected &&
+                            editData.equipped_badges.length >=
+                              MAX_EQUIPPED_BADGES;
 
-                              if (!isUnlocked) {
-                                return (
-                                  <motion.button
-                                    key={badge.badgeId}
-                                    type="button"
-                                    disabled
-                                    aria-disabled="true"
-                                    variants={{
-                                      hidden: { opacity: 0, y: 5, scale: 0.96 },
-                                      visible: {
-                                        opacity: 0.55,
-                                        y: 0,
-                                        scale: 1,
-                                        transition: {
-                                          duration: 0.22,
-                                          ease: iosEase,
-                                        },
-                                      },
-                                    }}
-                                    style={{
-                                      backgroundColor: "var(--bg-pill)",
-                                      color: "var(--text-muted)",
-                                      borderColor: "var(--border-subtle)",
-                                    }}
-                                    className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold"
-                                  >
-                                    <Lock size={11} />
-                                    <span>{badge.badgeName[lang]}</span>
-                                  </motion.button>
-                                );
+                          if (!isUnlocked) {
+                            return (
+                              <button
+                                key={badge.badgeId}
+                                type="button"
+                                disabled
+                                aria-disabled="true"
+                                style={{
+                                  backgroundColor: "var(--bg-pill)",
+                                  color: "var(--text-muted)",
+                                  borderColor: "var(--border-subtle)",
+                                }}
+                                className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold opacity-55"
+                              >
+                                <Lock size={11} />
+                                <span>{badge.badgeName[lang]}</span>
+                              </button>
+                            );
+                          }
+
+                          return (
+                            <button
+                              key={badge.badgeId}
+                              type="button"
+                              disabled={isMaxReached}
+                              onClick={() =>
+                                handleToggleBadgeInEdit(badge.badgeId)
                               }
-
-                              return (
-                                <motion.button
-                                  key={badge.badgeId}
-                                  type="button"
-                                  variants={{
-                                    hidden: { opacity: 0, y: 5, scale: 0.96 },
-                                    visible: {
-                                      opacity: 1,
-                                      y: 0,
-                                      scale: 1,
-                                      transition: {
-                                        duration: 0.22,
-                                        ease: iosEase,
-                                      },
-                                    },
-                                  }}
-                                  whileTap={{ scale: 0.96 }}
-                                  disabled={isMaxReached}
-                                  onClick={() =>
-                                    handleToggleBadgeInEdit(badge.badgeId)
-                                  }
-                                  style={
-                                    isSelected
-                                      ? {
-                                          backgroundColor: `${badge.accentColor}24`,
-                                          color: "var(--text-primary)",
-                                          borderColor: badge.accentColor,
-                                        }
-                                      : {
-                                          backgroundColor: "var(--bg-surface)",
-                                          color: "var(--text-primary)",
-                                          borderColor: "var(--border-subtle)",
-                                        }
-                                  }
-                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-                                >
-                                  <span>{badge.emoji}</span>
-                                  <span>{badge.badgeName[lang]}</span>
-                                  {isSelected && (
-                                    <Check
-                                      size={12}
-                                      style={{ color: badge.accentColor }}
-                                    />
-                                  )}
-                                </motion.button>
-                              );
-                            })}
-                          </motion.div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                              style={
+                                isSelected
+                                  ? {
+                                      backgroundColor: `${badge.accentColor}24`,
+                                      color: "var(--text-primary)",
+                                      borderColor: badge.accentColor,
+                                    }
+                                  : {
+                                      backgroundColor: "var(--bg-surface)",
+                                      color: "var(--text-primary)",
+                                      borderColor: "var(--border-subtle)",
+                                    }
+                              }
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              <span>{badge.emoji}</span>
+                              <span>{badge.badgeName[lang]}</span>
+                              {isSelected && (
+                                <Check
+                                  size={12}
+                                  style={{ color: badge.accentColor }}
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {!isEditing && (
                     <ProfileBadgesShowcase
@@ -1684,13 +1542,10 @@ export default function ProfileTab() {
                     />
                   )}
                 </div>
-              </motion.div>
+              </div>
 
               {(isEditing || interests.length > 0) && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.34, ease: iosEase, delay: 0.04 }}
+                <div
                   style={{
                     backgroundColor: "var(--bg-surface)",
                     borderColor: "var(--border-subtle)",
@@ -1714,21 +1569,20 @@ export default function ProfileTab() {
                             isSelected
                           );
                           return (
-                            <motion.button
+                            <button
                               key={cat.id}
                               type="button"
-                              whileTap={{ scale: 0.95 }}
                               onClick={() => toggleEditInterest(cat.id)}
                               style={{
                                 backgroundColor: tagStyle.backgroundColor,
                                 color: tagStyle.color,
                                 borderColor: tagStyle.borderColor,
                               }}
-                              className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200"
+                              className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-transform duration-150 active:scale-95"
                             >
                               <span>{cat.emoji}</span>
                               <span>{cat.name[language]}</span>
-                            </motion.button>
+                            </button>
                           );
                         })
                       : interests.map((id) => {
@@ -1743,7 +1597,7 @@ export default function ProfileTab() {
                                 color: tagStyle.color,
                                 borderColor: tagStyle.borderColor,
                               }}
-                              className="flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-all duration-200 hover:-translate-y-0.5"
+                              className="flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-extrabold"
                             >
                               <span>{cat.emoji}</span>
                               <span>{cat.name[language]}</span>
@@ -1751,180 +1605,149 @@ export default function ProfileTab() {
                           );
                         })}
                   </div>
-                </motion.div>
+                </div>
               )}
             </div>
 
             <div className="lg:col-span-7">
-              <AnimatePresence mode="wait" initial={false}>
-                {!isEditing && (
-                  <motion.div
-                    key="profile-feed-and-recipes-section"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.28, ease: iosEase }}
-                  >
-                    <TwoPartSwitch
-                      mainSection={mainSection}
-                      activeTab={activeTab}
-                      onMainSectionChange={setMainSection}
-                      onActiveTabChange={setActiveTab}
-                      className="mb-4"
-                      labels={{
-                        firstMain: lang === "en" ? "Feed" : "Feed",
-                        secondMain: lang === "en" ? "Recipes" : "Recetas",
-                        firstSub: lang === "en" ? "My Recipes" : "Mis Recetas",
-                        secondSub: lang === "en" ? "Saved" : "Guardados",
-                        backToPrimaryAria: lang === 'en' ? 'Back to Feed' : 'Volver a Feed',
-                      }}
-                    />
+              {!isEditing && (
+                <div key="profile-feed-and-recipes-section">
+                  <TwoPartSwitch
+                    mainSection={mainSection}
+                    activeTab={activeTab}
+                    onMainSectionChange={handleMainSectionChange}
+                    onActiveTabChange={handleActiveTabChange}
+                    className="mb-4"
+                    labels={{
+                      firstMain: lang === "en" ? "Feed" : "Feed",
+                      secondMain: lang === "en" ? "Recipes" : "Recetas",
+                      firstSub: lang === "en" ? "My Recipes" : "Mis Recetas",
+                      secondSub: lang === "en" ? "Saved" : "Guardados",
+                      backToPrimaryAria:
+                        lang === "en" ? "Back to Feed" : "Volver a Feed",
+                    }}
+                  />
 
-                    <AnimatePresence mode="wait" initial={false}>
-                      {mainSection === "feed" ? (
-                        <ProfileFeedSection
-                          entries={combinedFeedEntries}
-                          feedPosts={feedPosts}
-                          feedReposts={feedReposts}
-                          setFeedPosts={setFeedPosts}
-                          setFeedReposts={setFeedReposts}
-                          userId={user?.id}
-                          actorDisplayName={actorDisplayName}
-                          actorHandle={actorHandle}
-                          actorAvatar={actorAvatar}
-                          lang={lang}
-                          onOpenRecipe={(r) => setOpenRecipe(r)}
-                          onShowToast={showTemporaryToast}
-                        />
-                      ) : activeTab === "saved" ? (
-                        <motion.div
-                          key="grid-saved"
-                          initial={{ opacity: 0, y: 10, scale: 0.99 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: -6, scale: 0.99 }}
-                          transition={{ duration: 0.25, ease: iosEase }}
+                  {mainSection === "feed" ? (
+                    <ProfileFeedSection
+                      entries={combinedFeedEntries}
+                      feedPosts={feedPosts}
+                      feedReposts={feedReposts}
+                      setFeedPosts={setFeedPosts}
+                      setFeedReposts={setFeedReposts}
+                      userId={user?.id}
+                      actorDisplayName={actorDisplayName}
+                      actorHandle={actorHandle}
+                      actorAvatar={actorAvatar}
+                      lang={lang}
+                      onOpenRecipe={(r) => setOpenRecipe(r)}
+                      onShowToast={showTemporaryToast}
+                    />
+                  ) : activeTab === "saved" ? (
+                    <div key={`grid-saved-${tabSwitchTick}`}>
+                      <SavedCollectionsSection
+                        savedList={savedList}
+                        lang={lang}
+                        onOpenRecipe={(r) => setOpenRecipe(r)}
+                        tabActivationKey={tabSwitchTick}
+                      />
+                    </div>
+                  ) : (
+                    <div key="grid-recipes">
+                      {myRecipes.length === 0 ? (
+                        <div
+                          style={{
+                            backgroundColor: "var(--bg-surface)",
+                            borderColor: "var(--border-subtle)",
+                          }}
+                          className="flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_4px_18px_rgba(0,0,0,0.03)]"
                         >
-                          <SavedCollectionsSection
-                            savedList={savedList}
-                            lang={lang}
-                            onOpenRecipe={(r) => setOpenRecipe(r)}
-                          />
-                        </motion.div>
+                          <div
+                            style={{ backgroundColor: "var(--bg-pill)" }}
+                            className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
+                          >
+                            🍳
+                          </div>
+
+                          <p className="m-0 text-[15px] font-extrabold">
+                            {t.emptyRecipesTitle ||
+                              (language === "en"
+                                ? "No recipes yet"
+                                : "Aún no hay recetas")}
+                          </p>
+
+                          <p
+                            style={{ color: "var(--text-muted)" }}
+                            className="m-0 mt-1 text-xs font-medium"
+                          >
+                            {t.emptyRecipesSubtitle ||
+                              (language === "en"
+                                ? "Share your first recipe"
+                                : "Comparte tu primera receta")}
+                          </p>
+                        </div>
                       ) : (
                         <motion.div
-                          key="grid-recipes"
-                          initial={{ opacity: 0, y: 10, scale: 0.99 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: -6, scale: 0.99 }}
-                          transition={{ duration: 0.25, ease: iosEase }}
+                          key={`my-recipes-grid-${tabSwitchTick}`}
+                          initial="hidden"
+                          animate="visible"
+                          className="grid grid-cols-3 gap-2 lg:grid-cols-4 lg:gap-3"
                         >
-                          {myRecipes.length === 0 ? (
-                            <motion.div
-                              initial={{ opacity: 0, scale: 0.985 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              transition={{ duration: 0.24, ease: iosEase }}
+                          {myRecipes.map((recipe, idx) => (
+                            <motion.button
+                              key={recipe.id}
+                              type="button"
+                              custom={idx}
+                              variants={iosGridItemFade}
+                              whileTap={{ scale: 0.95 }}
+                              onContextMenu={(e) => e.preventDefault()}
+                              onDragStart={(e) => e.preventDefault()}
+                              onClick={() => setOpenRecipe(recipe)}
                               style={{
                                 backgroundColor: "var(--bg-surface)",
                                 borderColor: "var(--border-subtle)",
+                                ...noIosCalloutStyle,
                               }}
-                              className="flex flex-col items-center justify-center rounded-[28px] border px-6 py-12 text-center shadow-[0_4px_18px_rgba(0,0,0,0.03)]"
+                              className="group relative aspect-square cursor-pointer overflow-hidden rounded-[22px] border p-0 shadow-[0_3px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.08)]"
                             >
-                              <div
-                                style={{ backgroundColor: "var(--bg-pill)" }}
-                                className="mb-2.5 flex h-14 w-14 items-center justify-center rounded-full text-[28px]"
-                              >
-                                🍳
-                              </div>
+                              <img
+                                src={recipe.image}
+                                alt={recipe.title}
+                                loading="eager"
+                                decoding="async"
+                                draggable={false}
+                                onContextMenu={(e) => e.preventDefault()}
+                                onDragStart={(e) => e.preventDefault()}
+                                style={noIosCalloutStyle}
+                                className="pointer-events-none h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                              />
 
-                              <p className="m-0 text-[15px] font-extrabold">
-                                {t.emptyRecipesTitle ||
-                                  (language === "en"
-                                    ? "No recipes yet"
-                                    : "Aún no hay recetas")}
-                              </p>
-
-                              <p
-                                style={{ color: "var(--text-muted)" }}
-                                className="m-0 mt-1 text-xs font-medium"
-                              >
-                                {t.emptyRecipesSubtitle ||
-                                  (language === "en"
-                                    ? "Share your first recipe"
-                                    : "Comparte tu primera receta")}
-                              </p>
-                            </motion.div>
-                          ) : (
-                            <motion.div
-                              initial="hidden"
-                              animate="visible"
-                              variants={{
-                                hidden: {},
-                                visible: {
-                                  transition: {
-                                    staggerChildren: 0.03,
-                                    delayChildren: 0.02,
-                                  },
-                                },
-                              }}
-                              className="grid grid-cols-3 gap-2 lg:grid-cols-4 lg:gap-3"
-                            >
-                              {myRecipes.map((recipe) => (
-                                <motion.button
-                                  key={recipe.id}
-                                  type="button"
-                                  variants={{
-                                    hidden: { opacity: 0, y: 10, scale: 0.96 },
-                                    visible: {
-                                      opacity: 1,
-                                      y: 0,
-                                      scale: 1,
-                                      transition: iosSoftSpring,
-                                    },
-                                  }}
-                                  whileHover={{ y: -2 }}
-                                  whileTap={{ scale: 0.96 }}
-                                  onClick={() => setOpenRecipe(recipe)}
-                                  style={{
-                                    backgroundColor: "var(--bg-surface)",
-                                    borderColor: "var(--border-subtle)",
-                                  }}
-                                  className="group relative aspect-square cursor-pointer overflow-hidden rounded-[22px] border p-0 shadow-[0_3px_12px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_8px_20px_rgba(0,0,0,0.08)]"
+                              {recipe.is_public === false && (
+                                <span
+                                  aria-label={
+                                    language === "en"
+                                      ? "Private recipe"
+                                      : "Receta privada"
+                                  }
+                                  className="pointer-events-none absolute right-2 top-2 z-[2] flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xs backdrop-blur-md"
                                 >
-                                  <img
-                                    src={recipe.image}
-                                    alt={recipe.title}
-                                    draggable={false}
-                                    className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                                  />
+                                  <Lock size={12} strokeWidth={2.5} />
+                                </span>
+                              )}
 
-                                  {recipe.is_public === false && (
-                                    <span
-                                      aria-label={
-                                        language === "en"
-                                          ? "Private recipe"
-                                          : "Receta privada"
-                                      }
-                                      className="pointer-events-none absolute right-2 top-2 z-[2] flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white shadow-xs backdrop-blur-md"
-                                    >
-                                      <Lock size={12} strokeWidth={2.5} />
-                                    </span>
-                                  )}
+                              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
 
-                                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-
-                                  <p className="pointer-events-none absolute inset-x-2.5 bottom-2.5 m-0 line-clamp-2 text-left text-[11px] font-extrabold leading-[1.25] text-white">
-                                    {recipe.title}
-                                  </p>
-                                </motion.button>
-                              ))}
-                            </motion.div>
-                          )}
+                              <p className="pointer-events-none absolute inset-x-2.5 bottom-2.5 m-0 line-clamp-2 text-left text-[11px] font-extrabold leading-[1.25] text-white">
+                                {recipe.title}
+                              </p>
+                            </motion.button>
+                          ))}
                         </motion.div>
                       )}
-                    </AnimatePresence>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
